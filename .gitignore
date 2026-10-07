@@ -1,0 +1,33 @@
+# Local secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+
+# Python and tool caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Local traces: retain on disk; review before any deliberate sharing
+runs/
+logs/
+*.log
+
+# Local visual review captures
+.impeccable/review/
+
+# Operating-system files
+.DS_Store
+Thumbs.db

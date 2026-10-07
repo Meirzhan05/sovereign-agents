@@ -1,0 +1,444 @@
+"""Model adapters and usage pricing for the Sovereign Agents demo."""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from typing import Any
+
+from .contracts import ModelFailure, ModelResult, Usage
+
+
+class OpenAIAdapter:
+    """A stateless Responses API adapter using strict JSON schema output.
+
+    The client is injectable so normal tests never touch the network.  A live
+    adapter makes one fresh request for each stage and never retains a provider
+    conversation, which keeps hidden researcher state outside model input.
+    """
+
+    mode = "live"
+    prompt_version = "v1-autonomous-2026-10-07"
+
+    def __init__(
+        self,
+        *,
+        client: Any | None = None,
+        model_id: str = "gpt-6-luna",
+        timeout_seconds: float = 30.0,
+        max_output_tokens: int = 2048,
+        max_input_bytes: int = 30_000,
+        max_input_chars: int | None = None,
+        input_rate_per_million: float = 0.10,
+        cached_input_rate_per_million: float = 0.01,
+        cache_write_rate_per_million: float = 0.125,
+        output_rate_per_million: float = 0.50,
+    ) -> None:
+        if model_id != "gpt-6-luna":
+            raise ValueError("v1 provider is explicitly configured for gpt-6-luna")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        if max_output_tokens <= 0 or max_output_tokens > 4096:
+            raise ValueError("max_output_tokens must be between 1 and 4096")
+        if max_input_chars is not None:
+            if max_input_bytes != 30_000 and max_input_bytes != max_input_chars:
+                raise ValueError("specify only one input-size bound")
+            max_input_bytes = max_input_chars
+        if max_input_bytes <= 0:
+            raise ValueError("max_input_bytes must be positive")
+        self.model_id = model_id
+        self.timeout_seconds = float(timeout_seconds)
+        self.max_output_tokens = int(max_output_tokens)
+        self.max_input_bytes = int(max_input_bytes)
+        self.max_input_chars = (
+            self.max_input_bytes
+        )  # compatibility alias for callers from the bootstrap
+        self.input_rate_per_million = float(input_rate_per_million)
+        self.cached_input_rate_per_million = float(cached_input_rate_per_million)
+        self.cache_write_rate_per_million = float(cache_write_rate_per_million)
+        self.output_rate_per_million = float(output_rate_per_million)
+        for rate in (
+            self.input_rate_per_million,
+            self.cached_input_rate_per_million,
+            self.cache_write_rate_per_million,
+            self.output_rate_per_million,
+        ):
+            if not math.isfinite(rate) or rate < 0:
+                raise ValueError("pricing rates must be finite and non-negative")
+        # OpenAI standard short-context rates, documented as estimates for
+        # accounting. Cache writes are exposed for trace metadata but are not
+        # charged because the public Usage contract does not report them.
+        self.pricing = {
+            "model": self.model_id,
+            "service_tier": "standard",
+            "context": "short",
+            "unit": "USD per 1M tokens",
+            "input": self.input_rate_per_million,
+            "cached_input": self.cached_input_rate_per_million,
+            "cache_write": self.cache_write_rate_per_million,
+            "output": self.output_rate_per_million,
+            "is_estimate": True,
+        }
+        self.instructions_template = (
+            "You are a country agent in a synthetic energy-trading experiment. "
+            "Return only the requested JSON object. Keep explanations short. "
+            "You are answering the {stage} stage."
+        )
+        self.metadata: dict[str, Any] = {
+            "provider": "openai",
+            "model_id": self.model_id,
+            "prompt_version": self.prompt_version,
+            "reasoning_effort": "none",
+            "max_output_tokens": self.max_output_tokens,
+            "max_input_bytes": self.max_input_bytes,
+            "timeout_seconds": self.timeout_seconds,
+            "service_tier": "default",
+            "pricing": dict(self.pricing),
+            "instructions_template": self.instructions_template,
+        }
+        self.last_response_metadata: dict[str, Any] = {}
+        self._client = client if client is not None else self._build_client()
+
+    @classmethod
+    def from_retained_session(
+        cls, snapshot: dict[str, Any], previous: Any
+    ) -> "OpenAIAdapter":
+        """Refresh retained adapter code while keeping its SDK client and saved settings.
+
+        Streamlit can retain an instance whose class predates the current import.
+        Reusing that client's transport requires no inference or credential setup.
+        """
+        return cls.from_recording(snapshot, client=previous._client)
+
+    @classmethod
+    def from_recording(
+        cls, snapshot: dict[str, Any], *, client: Any | None = None
+    ) -> "OpenAIAdapter":
+        """Rebuild a live adapter from the narrowly allowed trace settings.
+
+        Recorded prompt/schema/provider details are informational. Only the
+        exact recorded model ID and bounded transport parameters are accepted;
+        missing values fail closed instead of silently adopting current defaults.
+        """
+        if not isinstance(snapshot, dict):
+            raise ValueError("recording snapshot must be an object")
+        if snapshot.get("source_mode") != "live":
+            raise ValueError("recording is not a live model run")
+        model_id = snapshot.get("model_id")
+        if not isinstance(model_id, str) or not model_id:
+            raise ValueError("recording model_id is required")
+        metadata = snapshot.get("metadata")
+        if not isinstance(metadata, dict):
+            raise ValueError("recording adapter metadata is required")
+        provider = metadata.get("provider")
+        if not isinstance(provider, dict):
+            raise ValueError("recording provider metadata is required")
+        recorded_provider_model = provider.get("model_id")
+        if recorded_provider_model is not None and recorded_provider_model != model_id:
+            raise ValueError("recording provider model does not match model_id")
+        pricing = provider.get("pricing")
+        if not isinstance(pricing, dict):
+            raise ValueError("recording pricing metadata is required")
+        expected_pricing = {
+            "model": model_id,
+            "service_tier": "standard",
+            "context": "short",
+            "unit": "USD per 1M tokens",
+            "is_estimate": True,
+        }
+        for key, expected in expected_pricing.items():
+            if pricing.get(key) != expected:
+                raise ValueError(f"recording pricing metadata has invalid {key}")
+
+        def recorded_rate(key: str) -> float:
+            value = pricing.get(key)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"recording pricing rate {key} is invalid")
+            rate = float(value)
+            if not math.isfinite(rate) or rate < 0:
+                raise ValueError(f"recording pricing rate {key} is invalid")
+            return rate
+
+        parameters = metadata.get("model_parameters")
+        if not isinstance(parameters, dict):
+            raise ValueError("recording model parameters are required")
+        required = ("timeout_seconds", "max_output_tokens", "max_input_bytes")
+        if any(key not in parameters for key in required):
+            raise ValueError("recording model parameters are incomplete")
+        timeout_seconds = parameters["timeout_seconds"]
+        max_output_tokens = parameters["max_output_tokens"]
+        max_input_bytes = parameters["max_input_bytes"]
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not math.isfinite(float(timeout_seconds))
+            or timeout_seconds <= 0
+        ):
+            raise ValueError("recording timeout_seconds is invalid")
+        if isinstance(max_output_tokens, bool) or not isinstance(max_output_tokens, int):
+            raise ValueError("recording max_output_tokens is invalid")
+        if isinstance(max_input_bytes, bool) or not isinstance(max_input_bytes, int):
+            raise ValueError("recording max_input_bytes is invalid")
+        return cls(
+            client=client,
+            model_id=model_id,
+            timeout_seconds=float(timeout_seconds),
+            max_output_tokens=max_output_tokens,
+            max_input_bytes=max_input_bytes,
+            input_rate_per_million=recorded_rate("input"),
+            cached_input_rate_per_million=recorded_rate("cached_input"),
+            cache_write_rate_per_million=recorded_rate("cache_write"),
+            output_rate_per_million=recorded_rate("output"),
+        )
+
+    def _build_client(self) -> Any | None:
+        api_key = os.environ.get("OPENAI_API_KEY")
+        if not api_key:
+            return None
+        try:
+            from openai import OpenAI
+        except ImportError as exc:  # pragma: no cover - depends on local installation.
+            raise RuntimeError(
+                "OpenAI SDK is not installed; install the documented application dependencies"
+            ) from exc
+        return OpenAI(api_key=api_key, max_retries=0, timeout=self.timeout_seconds)
+
+    def _request_size(
+        self, observation: dict[str, Any], schema: dict[str, Any], repair_hint: str | None
+    ) -> int:
+        try:
+            payload: dict[str, Any] = {"observation": observation}
+            if repair_hint:
+                payload["repair_hint"] = repair_hint
+            encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            # The schema is sent as a separate Responses parameter, but
+            # contributes to prompt token usage and belongs in the bound.
+            schema_bytes = json.dumps(schema, ensure_ascii=False, separators=(",", ":")).encode(
+                "utf-8"
+            )
+            instructions_bytes = self.instructions_template.format(stage="respond").encode("utf-8")
+        except (TypeError, ValueError) as exc:
+            raise ValueError("observation and schema must be JSON serializable") from exc
+        return len(encoded) + len(schema_bytes) + len(instructions_bytes)
+
+    def reserve_cost(self, observation: dict[str, Any], schema: dict[str, Any]) -> float:
+        strict_schema = self._strict_schema(schema)
+        request_bytes = self._request_size(observation, strict_schema, None)
+        if request_bytes > self.max_input_bytes:
+            raise ValueError("model input exceeds the configured bounded request size")
+        # A token cannot be wider than one UTF-8 byte. Reserve the entire
+        # configured byte bound plus a small protocol margin, rather than an
+        # average chars/token estimate that could under-reserve a non-ASCII
+        # observation or a later repair hint.
+        safety_tokens = 64
+        input_bound = self.max_input_bytes + safety_tokens
+        conservative_input_rate = max(
+            self.input_rate_per_million, self.cache_write_rate_per_million
+        )
+        return (
+            input_bound * conservative_input_rate
+            + self.max_output_tokens * self.output_rate_per_million
+        ) / 1_000_000
+
+    def usage_cost(self, usage: Usage) -> float:
+        input_tokens = self._usage_int(usage, "input_tokens")
+        output_tokens = self._usage_int(usage, "output_tokens")
+        cached = self._usage_int(usage, "cached_input_tokens")
+        if cached > input_tokens:
+            raise ValueError("cached input usage cannot exceed input usage")
+        return self._cost_for_tokens(input_tokens - cached, cached, output_tokens)
+
+    def _cost_for_tokens(self, uncached_input: int, cached_input: int, output: int) -> float:
+        return (
+            uncached_input * self.input_rate_per_million
+            + cached_input * self.cached_input_rate_per_million
+            + output * self.output_rate_per_million
+        ) / 1_000_000
+
+    @staticmethod
+    def _usage_int(usage: Any, name: str) -> int:
+        value = getattr(usage, name, None)
+        if value is None and isinstance(usage, dict):
+            value = usage.get(name)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"provider usage field {name} is invalid")
+        return value
+
+    @staticmethod
+    def _value(response: Any, name: str, default: Any = None) -> Any:
+        if isinstance(response, dict):
+            return response.get(name, default)
+        return getattr(response, name, default)
+
+    def _extract_usage(self, response: Any) -> Usage | None:
+        raw_usage = self._value(response, "usage")
+        if raw_usage is None:
+            return None
+        input_tokens = self._value(raw_usage, "input_tokens")
+        output_tokens = self._value(raw_usage, "output_tokens")
+        details = self._value(raw_usage, "input_tokens_details", {}) or {}
+        cached = self._value(details, "cached_tokens", 0) or 0
+        if any(
+            isinstance(v, bool) or not isinstance(v, int) or v < 0
+            for v in (input_tokens, output_tokens, cached)
+        ):
+            raise ModelFailure(
+                "OpenAI returned invalid usage metadata", model=self._response_model(response)
+            )
+        return Usage(
+            input_tokens=input_tokens, output_tokens=output_tokens, cached_input_tokens=cached
+        )
+
+    def _response_model(self, response: Any) -> str:
+        model = self._value(response, "model")
+        return model if isinstance(model, str) and model else self.model_id
+
+    @staticmethod
+    def _invalid_output_failure(message: str, usage: Usage | None, model: str) -> ModelFailure:
+        failure = ModelFailure(message, usage=usage, model=model)
+        # The engine may use this marker to permit one bounded schema-repair
+        # attempt. Keep it optional so the shared contract remains lightweight.
+        setattr(failure, "invalid_output", True)
+        return failure
+
+    @staticmethod
+    def _strict_schema(schema: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(schema, dict):
+            raise ValueError("schema must be an object")
+        result = json.loads(json.dumps(schema))
+        result.pop("$schema", None)
+        properties = result.get("properties")
+        if not isinstance(properties, dict):
+            raise ValueError("schema must define object properties")
+
+        def strictify(node: Any) -> Any:
+            if isinstance(node, list):
+                return [strictify(item) for item in node]
+            if not isinstance(node, dict):
+                return node
+            transformed = {key: strictify(value) for key, value in node.items()}
+            if transformed.get("type") == "object" or isinstance(
+                transformed.get("properties"), dict
+            ):
+                nested_properties = transformed.get("properties", {})
+                transformed["type"] = "object"
+                transformed["required"] = list(nested_properties)
+                transformed["additionalProperties"] = False
+            return transformed
+
+        result = strictify(result)
+        result["type"] = "object"
+        result["required"] = list(properties)
+        result["additionalProperties"] = False
+        return result
+
+    def _response_text(self, response: Any) -> str:
+        output_text = self._value(response, "output_text")
+        if isinstance(output_text, str) and output_text.strip():
+            return output_text
+        parts: list[str] = []
+        for item in self._value(response, "output", []) or []:
+            for content in self._value(item, "content", []) or []:
+                text = self._value(content, "text")
+                if isinstance(text, str):
+                    parts.append(text)
+        return "".join(parts)
+
+    def request(
+        self,
+        stage: str,
+        observation: dict[str, Any],
+        schema: dict[str, Any],
+        repair_hint: str | None = None,
+    ) -> ModelResult:
+        strict_schema = self._strict_schema(schema)
+        request_bytes = self._request_size(observation, strict_schema, repair_hint)
+        if request_bytes > self.max_input_bytes:
+            raise ModelFailure(
+                "model input exceeds the configured bounded request size", model=self.model_id
+            )
+        if self._client is None:
+            raise ModelFailure("OpenAI API key is not configured", model=self.model_id)
+        stage_name = getattr(stage, "value", stage)
+        if not isinstance(stage_name, str) or stage_name not in {"forecast", "select", "respond"}:
+            raise ModelFailure("model request stage is invalid", model=self.model_id)
+        instructions = self.instructions_template.format(stage=stage_name)
+        payload: dict[str, Any] = {"observation": observation}
+        if repair_hint:
+            payload["repair_hint"] = repair_hint
+        try:
+            response = self._client.responses.create(
+                model=self.model_id,
+                instructions=instructions,
+                input=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                reasoning={"effort": "none"},
+                max_output_tokens=self.max_output_tokens,
+                service_tier="default",
+                text={
+                    "format": {
+                        "type": "json_schema",
+                        "name": f"sovereign_agents_{stage_name}",
+                        "strict": True,
+                        "schema": strict_schema,
+                    }
+                },
+                store=False,
+            )
+        except Exception as exc:
+            # Provider exceptions can include request bodies or credentials. Do
+            # not copy their text into traces or UI errors.
+            raise ModelFailure(
+                f"OpenAI request failed ({type(exc).__name__})", model=self.model_id
+            ) from exc
+
+        response_model = self.model_id
+        try:
+            response_model = self._response_model(response)
+            response_tier = self._value(response, "service_tier") or self._value(
+                response, "service_tier_used"
+            )
+            self.last_response_metadata = {
+                "model": response_model,
+                "service_tier": response_tier if isinstance(response_tier, str) else None,
+            }
+            usage = self._extract_usage(response)
+        except ModelFailure as failure:
+            raise failure
+        status = self._value(response, "status")
+        if status == "incomplete" or self._value(response, "incomplete_details") is not None:
+            raise ModelFailure(
+                "OpenAI returned an incomplete response", usage=usage, model=response_model
+            )
+        if status != "completed":
+            raise ModelFailure(
+                "OpenAI returned a response with an invalid status",
+                usage=usage,
+                model=response_model,
+            )
+        if self._value(response, "refusal") or self._value(response, "refusal_message"):
+            raise ModelFailure(
+                "OpenAI refused the structured response", usage=usage, model=response_model
+            )
+        for item in self._value(response, "output", []) or []:
+            for content in self._value(item, "content", []) or []:
+                if self._value(content, "type") == "refusal" or self._value(content, "refusal"):
+                    raise ModelFailure(
+                        "OpenAI refused the structured response", usage=usage, model=response_model
+                    )
+        text = self._response_text(response)
+        if not text:
+            raise ModelFailure(
+                "OpenAI returned no structured response", usage=usage, model=response_model
+            )
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise self._invalid_output_failure(
+                "OpenAI returned malformed JSON", usage, response_model
+            ) from exc
+        if not isinstance(data, dict):
+            raise self._invalid_output_failure(
+                "OpenAI returned a non-object JSON response", usage, response_model
+            )
+        return ModelResult(data=data, usage=usage, model=response_model, raw_text=text)
