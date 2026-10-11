@@ -37,7 +37,7 @@ class TraceStore:
 
     def load(self, path: Path) -> dict[str, Any]:
         value = json.loads(Path(path).read_text(encoding="utf-8"))
-        if value.get("schema_version") != 1 or not isinstance(value.get("run_id"), str):
+        if value.get("schema_version") not in (1, 2) or not isinstance(value.get("run_id"), str):
             raise ValueError("unsupported or invalid trace")
         return value
 

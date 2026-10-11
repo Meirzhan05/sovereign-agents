@@ -7,6 +7,7 @@ import os
 import re
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -14,11 +15,19 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from sovereign_agents.budget import BudgetLedger
-from sovereign_agents.config import EpisodeConfig
+from sovereign_agents.config import (
+    EpisodeConfig,
+    M1EpisodeConfig,
+    parse_config_json,
+    preset_config,
+)
 from sovereign_agents.dashboard import (
     country_name,
     outcome_label,
+    render_config_preview,
     render_exchange,
+    render_m1_country_state,
+    render_m1_performance,
     render_progress,
     render_round_end,
     render_turn_details,
@@ -27,7 +36,6 @@ from sovereign_agents.dashboard import (
 from sovereign_agents.episode import EpisodeController
 from sovereign_agents.providers import OpenAIAdapter
 
-load_dotenv(Path(__file__).with_name(".env"), override=False)
 st.set_page_config(page_title="Sovereign Agents", page_icon="⚡", layout="wide")
 st.markdown(
     """<style>
@@ -89,6 +97,19 @@ class NonLiveRecording(ValueError):
     """The product opens recordings from live model runs only."""
 
 
+class LiveConfigurationError(ValueError):
+    """The user explicitly requested live work without local credentials."""
+
+
+def load_live_environment() -> None:
+    """Load credentials only after an explicit live action has been selected."""
+    load_dotenv(Path(__file__).with_name(".env"), override=False)
+    if not os.environ.get("OPENAI_API_KEY"):
+        raise LiveConfigurationError(
+            "Set OPENAI_API_KEY in local environment configuration; do not paste it into chat."
+        )
+
+
 def load_live_replay(text: str) -> EpisodeController:
     recorded = EpisodeController.load_replay(text)
     if recorded.snapshot()["source_mode"] != "live":
@@ -127,7 +148,10 @@ def recorded_attempts() -> list[dict[str, Any]]:
                 "Rounds": len(recorded["rounds"]),
                 "Configured rounds": recorded["config"]["rounds"],
                 "Status": recorded["status"],
-                "Energy change": recorded["metrics"]["energy_improvement"],
+                "Rules": "M1" if recorded.get("schema_version") == 2 else "v1",
+                "Needs-met change": recorded["metrics"].get(
+                    "overall_improvement", recorded["metrics"].get("energy_improvement")
+                ),
                 "Forecast improvement": recorded["metrics"]["forecast_improvement"],
                 "Joint comparison": recorded["metrics"]["joint_status"],
             }
@@ -135,14 +159,17 @@ def recorded_attempts() -> list[dict[str, Any]]:
     return sorted(attempts, key=lambda attempt: attempt["Created"])
 
 
-def new_episode(rounds: int, seed: int) -> EpisodeController:
+def new_episode(config: EpisodeConfig | M1EpisodeConfig) -> EpisodeController:
     ledger = BudgetLedger(
         run_directory() / "budget.json",
         ceiling=float(os.environ.get("SOVEREIGN_BUDGET_USD", "5")),
     )
-    adapter = OpenAIAdapter(model_id=os.environ.get("OPENAI_MODEL", "gpt-6-luna"))
+    adapter = OpenAIAdapter(
+        model_id=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
+        rules_version="M1" if isinstance(config, M1EpisodeConfig) else "v1",
+    )
     return EpisodeController(
-        EpisodeConfig(rounds=rounds, seed=seed),
+        config,
         adapter,
         trace_dir=run_directory() / "traces",
         ledger=ledger,
@@ -158,6 +185,8 @@ def perform(action: Callable[[], Any]) -> None:
         action()
     except NonLiveRecording:
         st.session_state["ui_error"] = "Only live LLM recordings can be opened."
+    except LiveConfigurationError as error:
+        st.session_state["ui_error"] = str(error)
     except (ValueError, OSError, RuntimeError, KeyError, TypeError):
         st.session_state["ui_error"] = (
             "The operation could not finish. Check the local configuration or run file. "
@@ -167,11 +196,12 @@ def perform(action: Callable[[], Any]) -> None:
         st.session_state["busy"] = False
 
 
-def initialize(rounds: int, seed: int) -> None:
+def initialize(config: EpisodeConfig | M1EpisodeConfig) -> None:
+    load_live_environment()
     existing = st.session_state.get("episode")
     if existing is not None and existing.snapshot()["mode"] != "replay":
         existing.export()
-    st.session_state["episode"] = new_episode(rounds, seed)
+    st.session_state["episode"] = new_episode(config)
     st.session_state.pop("loaded_text", None)
     clear_recording_link()
 
@@ -179,11 +209,27 @@ def initialize(rounds: int, seed: int) -> None:
 def run_remaining(
     episode: EpisodeController, on_progress: Callable[[dict[str, Any]], None]
 ) -> None:
+    prepare_live_action(episode)
     while episode.snapshot()["status"] == "ready":
         snapshot = episode.snapshot()
         episode.advance_round(
             f"{snapshot['run_id']}:round:{snapshot['round']}", on_progress=on_progress
         )
+
+
+def prepare_live_action(episode: EpisodeController) -> None:
+    """Ensure a retained live controller has a client before model work.
+
+    A stale Streamlit session may retain a valid controller whose adapter lost
+    its SDK client during a code reload. Rendering keeps that controller intact;
+    this helper is called only by an explicit live operation.
+    """
+    if not isinstance(episode.adapter, OpenAIAdapter):
+        raise RuntimeError("Live inference is unavailable for this run.")
+    if getattr(episode.adapter, "_client", None) is not None:
+        return
+    load_live_environment()
+    episode.adapter = OpenAIAdapter.from_recording(episode.snapshot())
 
 
 if "episode" in st.session_state:
@@ -195,8 +241,7 @@ if "episode" in st.session_state:
         st.session_state.pop("opened_run", None)
         st.session_state.pop("loaded_text", None)
     elif type(previous) is not EpisodeController or (
-        previous.snapshot()["mode"] != "replay"
-        and not isinstance(previous.adapter, OpenAIAdapter)
+        previous.snapshot()["mode"] != "replay" and not isinstance(previous.adapter, OpenAIAdapter)
     ):
         # Streamlit retains objects from the previous module across code reloads.
         try:
@@ -207,9 +252,7 @@ if "episode" in st.session_state:
             recovered = (
                 load_live_replay(text)
                 if previous.snapshot()["mode"] == "replay"
-                else EpisodeController.resume(
-                    text, adapter, previous.ledger, previous.trace_dir
-                )
+                else EpisodeController.resume(text, adapter, previous.ledger, previous.trace_dir)
             )
         except (ValueError, OSError, RuntimeError, KeyError, TypeError, AttributeError):
             st.session_state["ui_error"] = (
@@ -223,13 +266,6 @@ if "episode" in st.session_state:
             st.session_state["recovery_notice"] = (
                 "Your existing run has been recovered. Its data and spending have been preserved."
             )
-
-if "episode" not in st.session_state:
-    try:
-        st.session_state["episode"] = new_episode(12, 42)
-    except (ValueError, OSError, RuntimeError):
-        st.error("Cannot open the spending ledger. Check local configuration before initializing.")
-        st.stop()
 
 requested_run = st.query_params.get("run")
 if requested_run and st.session_state.get("opened_run") != requested_run:
@@ -250,86 +286,62 @@ if requested_run and st.session_state.get("opened_run") != requested_run:
         st.session_state["ui_error"] = "The requested recording identifier is invalid."
         clear_recording_link()
 
-episode: EpisodeController = st.session_state["episode"]
-snapshot = episode.snapshot()
-busy = st.session_state.get("busy", False)
-
 st.title("Sovereign Agents")
-st.caption(
-    "Four AI countries trading synthetic energy and credits. Country names are case-study labels."
-)
-activity_area = st.empty()
-
-
-def show_progress(current: dict[str, Any]) -> None:
-    with activity_area.container():
-        render_progress(current)
-
-
+st.caption("Autonomous countries trading synthetic resources and credits.")
+busy = st.session_state.get("busy", False)
+selected_config: EpisodeConfig | M1EpisodeConfig | None = None
 with st.sidebar:
     st.header("Run controls")
-    st.caption("New runs use genuine LLM inference for all four countries.")
-    rounds = int(st.number_input("Rounds", min_value=1, max_value=30, value=12))
-    seed = int(st.number_input("Turn-order seed", min_value=0, max_value=2**31 - 1, value=42))
-    paid = st.checkbox("Allow paid inference within the remaining budget", value=False)
-    key_ready = bool(os.environ.get("OPENAI_API_KEY"))
-    st.caption(
-        "Application key configured locally."
-        if key_ready
-        else "Set OPENAI_API_KEY locally for live inference."
+    st.caption("New runs use genuine LLM inference for each configured country.")
+    preset = st.selectbox(
+        "Economic preset",
+        ["m1", "v1"],
+        format_func=lambda value: "M1 · Food and energy" if value == "m1" else "v1 · Energy only",
     )
+    configuration_upload = st.file_uploader("Economic configuration JSON", type=["json"])
+    try:
+        if configuration_upload is not None:
+            if configuration_upload.size > 1_000_000:
+                raise ValueError("Configuration exceeds the 1 MB import limit.")
+            selected_config = parse_config_json(configuration_upload.getvalue())
+        else:
+            selected_config = preset_config(preset)
+    except (ValueError, TypeError, UnicodeError, KeyError):
+        st.error(
+            "Invalid economic configuration. Check the JSON fields, resource grids and versions."
+        )
+    if selected_config is not None:
+        identity = json.dumps(selected_config.as_dict(), sort_keys=True)
+        rounds = int(
+            st.number_input(
+                "Rounds",
+                min_value=1,
+                max_value=1000,
+                value=selected_config.rounds,
+                key=f"rounds:{identity}",
+            )
+        )
+        seed_text = st.text_input(
+            "Turn-order seed", value=str(selected_config.seed), key=f"seed:{identity}"
+        )
+        try:
+            selected_config = replace(selected_config, rounds=rounds, seed=int(seed_text))
+        except ValueError:
+            selected_config = None
+            st.error("Turn-order seed must be an integer.")
+    paid = st.checkbox("Allow paid inference within the remaining budget", value=False)
+    st.caption("Local credentials are checked only after an explicit live action.")
     if st.button(
         "Initialize new run",
         key="initialize",
-        disabled=busy or not paid or not key_ready,
+        disabled=busy or not paid or selected_config is None,
     ):
-        perform(lambda: initialize(rounds, seed))
-        episode = st.session_state["episode"]
-        snapshot = episode.snapshot()
-    st.caption("Settings above apply to a new run. Reset restores the current configuration.")
-
-    read_only = snapshot["mode"] == "replay"
-    controller_ready = type(episode) is EpisodeController and (
-        read_only or isinstance(episode.adapter, OpenAIAdapter)
+        assert selected_config is not None
+        prepared_config = selected_config
+        perform(lambda: initialize(prepared_config))
+    st.caption(
+        "The selected configuration applies to a new run. Reset restores the active configuration."
     )
-    can_step = (
-        not busy
-        and controller_ready
-        and not read_only
-        and snapshot["status"] == "ready"
-        and paid
-        and key_ready
-    )
-    if st.button(
-        "Advance one round",
-        key=f"advance_round:{snapshot['run_id']}:{snapshot['round']}",
-        type="primary",
-        disabled=not can_step,
-    ):
-        operation = f"{snapshot['run_id']}:round:{snapshot['round']}"
-        with st.spinner("Forecasting, choosing, responding and settling…"):
-            perform(lambda: episode.advance_round(operation, on_progress=show_progress))
-        snapshot = episode.snapshot()
-    if st.button("Run remaining rounds", key="run_remaining", disabled=not can_step):
-        with st.spinner("Running the remaining rounds…"):
-            perform(lambda: run_remaining(episode, show_progress))
-        snapshot = episode.snapshot()
-    if st.button(
-        "Retry failed stage",
-        key=f"retry_stage:{snapshot['run_id']}:{len(snapshot['requests'])}",
-        disabled=busy
-        or not controller_ready
-        or read_only
-        or snapshot["status"] != "error"
-        or not paid
-        or not key_ready,
-    ):
-        perform(lambda: episode.retry(f"retry:{uuid.uuid4().hex}", on_progress=show_progress))
-        st.rerun()
-    if st.button("Reset run", key="reset_run", disabled=busy or not controller_ready or read_only):
-        perform(episode.reset)
-        snapshot = episode.snapshot()
-
     st.subheader("Recorded runs")
     paths = saved_live_paths()
     if paths:
@@ -344,8 +356,6 @@ with st.sidebar:
                 st.query_params["run"] = st.session_state["episode"].run_id
 
             perform(load_saved)
-            episode = st.session_state["episode"]
-            snapshot = episode.snapshot()
     uploaded = st.file_uploader("Load exported run", type=["json"])
     if uploaded is not None and st.button("Load uploaded run", key="load_uploaded", disabled=busy):
 
@@ -360,16 +370,86 @@ with st.sidebar:
             st.query_params["run"] = st.session_state["episode"].run_id
 
         perform(load_uploaded)
-        episode = st.session_state["episode"]
+
+if selected_config is not None:
+    with st.expander("Selected configuration preview", expanded="episode" not in st.session_state):
+        render_config_preview(selected_config)
+if "episode" not in st.session_state:
+    if st.session_state.get("ui_error"):
+        st.error(st.session_state["ui_error"])
+    st.info("Preview a scenario, then initialize a new run or load a recorded real-model run.")
+    st.caption("Previewing settings makes no model request and does not open the spending ledger.")
+    st.stop()
+
+episode: EpisodeController = st.session_state["episode"]
+snapshot = episode.snapshot()
+activity_area = st.empty()
+
+
+def show_progress(current: dict[str, Any]) -> None:
+    with activity_area.container():
+        render_progress(current)
+
+
+with st.sidebar:
+    read_only = snapshot["mode"] == "replay"
+    controller_ready = type(episode) is EpisodeController and (
+        read_only or isinstance(episode.adapter, OpenAIAdapter)
+    )
+    can_step = (
+        not busy
+        and controller_ready
+        and not read_only
+        and snapshot["status"] == "ready"
+        and paid
+    )
+    if st.button(
+        "Advance one round",
+        key=f"advance_round:{snapshot['run_id']}:{snapshot['round']}",
+        type="primary",
+        disabled=not can_step,
+    ):
+        operation = f"{snapshot['run_id']}:round:{snapshot['round']}"
+
+        def advance_one_round() -> None:
+            prepare_live_action(episode)
+            episode.advance_round(operation, on_progress=show_progress)
+
+        with st.spinner("Forecasting, choosing, responding and settling…"):
+            perform(advance_one_round)
         snapshot = episode.snapshot()
+    if st.button("Run remaining rounds", key="run_remaining", disabled=not can_step):
+        with st.spinner("Running the remaining rounds…"):
+            perform(lambda: run_remaining(episode, show_progress))
+        snapshot = episode.snapshot()
+    if st.button(
+        "Retry failed stage",
+        key=f"retry_stage:{snapshot['run_id']}:{len(snapshot['requests'])}",
+        disabled=busy
+        or not controller_ready
+        or read_only
+        or snapshot["status"] != "error"
+        or not paid,
+    ):
+        def retry_failed_stage() -> None:
+            prepare_live_action(episode)
+            episode.retry(f"retry:{uuid.uuid4().hex}", on_progress=show_progress)
+
+        perform(retry_failed_stage)
+        st.rerun()
+    if st.button("Reset run", key="reset_run", disabled=busy or not controller_ready or read_only):
+        perform(episode.reset)
+        snapshot = episode.snapshot()
+
     if snapshot["mode"] == "replay" and snapshot["status"] != "complete":
         if st.button(
             "Resume interrupted run",
             key="resume_saved",
-            disabled=busy or (snapshot["source_mode"] == "live" and (not paid or not key_ready)),
+            disabled=busy or (snapshot["source_mode"] == "live" and not paid),
         ):
 
             def resume_saved() -> None:
+                load_live_environment()
                 adapter = OpenAIAdapter.from_recording(snapshot)
                 ledger = BudgetLedger(
                     run_directory() / "budget.json",
@@ -401,12 +481,13 @@ with st.sidebar:
 if snapshot["mode"] == "replay":
     label = "Recorded real-model run" if snapshot["requests"] else "Recorded live setup"
 else:
-    label = "Live inference: four LLM-controlled countries"
+    label = f"Live inference: {len(snapshot['countries'])} LLM-controlled countries"
 completed = len(snapshot["rounds"])
 with activity_area.container():
     st.subheader("Round activity")
     st.caption(
         f"{label} · {completed}/{snapshot['config']['rounds']} rounds completed. "
+        f"Rules: {'M1' if snapshot.get('schema_version') == 2 else 'v1'}. "
         f"Turn-order seed {snapshot['config']['seed']}. Model: {snapshot.get('model_id', 'recorded')}. "
         f"Status: {snapshot['status']}."
     )
@@ -464,10 +545,12 @@ if notice := st.session_state.pop("recovery_notice", None):
     st.success(notice)
 if not snapshot["requests"]:
     st.caption("No LLM requests have run yet. Execution begins only when you advance a round.")
-if snapshot["mode"] != "replay" and not key_ready:
-    st.error(
-        "Live inference is unavailable until OPENAI_API_KEY is configured locally. You can load a saved real-model run."
-    )
+if (
+    snapshot["mode"] != "replay"
+    and isinstance(episode.adapter, OpenAIAdapter)
+    and getattr(episode.adapter, "_client", None) is None
+):
+    st.warning("Live credentials will be checked when you explicitly start or resume inference.")
 if snapshot["source_mode"] == "live":
     returned_models = sorted(
         {request["model"] for request in snapshot["requests"] if request.get("model")}
@@ -485,85 +568,94 @@ countries, performance, history = st.tabs(
     ["Country state", "Performance", "History and observations"]
 )
 with countries:
-    st.caption(
-        "Current world balances at the saved checkpoint. The interaction above shows state at that turn."
-    )
-    latest_round = snapshot["rounds"][-1]["countries"] if snapshot["rounds"] else {}
-    for column, (code, state) in zip(st.columns(4), snapshot["countries"].items(), strict=True):
-        with column.container(border=True):
-            st.markdown(f"#### {state['name']}")
-            profile = "Importer" if state["production"] < state["need"] else "Exporter"
-            st.caption(f"{profile}. LLM controller.")
-            st.metric("Energy in reserve", state["energy"])
-            st.write(f"{state['credits']} credits")
-            st.caption(f"Produces {state['production']}; needs {state['need']} each round.")
-            if code in latest_round:
-                outcome = latest_round[code]
-                st.progress(
-                    outcome["consumed"] / outcome["need"],
-                    text=f"Last round: {outcome['consumed']}/{outcome['need']} needs met",
-                )
-                st.caption(f"Last-round shortage: {outcome['shortfall']} energy units.")
+    if snapshot.get("schema_version") == 2:
+        render_m1_country_state(snapshot)
+    else:
+        st.caption(
+            "Current world balances at the saved checkpoint. The interaction above shows state at that turn."
+        )
+        latest_round = snapshot["rounds"][-1]["countries"] if snapshot["rounds"] else {}
+        for column, (code, state) in zip(st.columns(4), snapshot["countries"].items(), strict=True):
+            with column.container(border=True):
+                st.markdown(f"#### {state['name']}")
+                profile = "Importer" if state["production"] < state["need"] else "Exporter"
+                st.caption(f"{profile}. LLM controller.")
+                st.metric("Energy in reserve", state["energy"])
+                st.write(f"{state['credits']} credits")
+                st.caption(f"Produces {state['production']}; needs {state['need']} each round.")
+                if code in latest_round:
+                    outcome = latest_round[code]
+                    st.progress(
+                        outcome["consumed"] / outcome["need"],
+                        text=f"Last round: {outcome['consumed']}/{outcome['need']} needs met",
+                    )
+                    st.caption(f"Last-round shortage: {outcome['shortfall']} energy units.")
 
 with performance:
-    metrics = snapshot.get("metrics", {})
-    early, late = metrics.get("early", {}), metrics.get("late", {})
-    left, right = st.columns(2)
-    with left:
-        st.subheader("First four rounds")
-        st.metric("Energy needs met", percentage(early.get("energy_fulfillment")))
-        st.metric("Execution forecast error", number(early.get("forecast_error")))
+    if snapshot.get("schema_version") == 2:
+        render_m1_performance(snapshot)
+    else:
+        metrics = snapshot.get("metrics", {})
+        early, late = metrics.get("early", {}), metrics.get("late", {})
+        left, right = st.columns(2)
+        with left:
+            st.subheader("First four rounds")
+            st.metric("Energy needs met", percentage(early.get("energy_fulfillment")))
+            st.metric("Execution forecast error", number(early.get("forecast_error")))
+            st.caption(
+                f"{early.get('energy_count', 0)} country-rounds; {early.get('forecast_count', 0)} observed offers."
+            )
+        with right:
+            st.subheader("Last four rounds")
+            st.metric("Energy needs met", percentage(late.get("energy_fulfillment")))
+            st.metric("Execution forecast error", number(late.get("forecast_error")))
+            st.caption(
+                f"{late.get('energy_count', 0)} country-rounds; {late.get('forecast_count', 0)} observed offers."
+            )
+        st.write(f"Two-metric comparison: **{metrics.get('joint_status', 'unavailable')}**")
         st.caption(
-            f"{early.get('energy_count', 0)} country-rounds; {early.get('forecast_count', 0)} observed offers."
+            "Energy improvement: "
+            + number(metrics.get("energy_improvement"))
+            + ". Forecast-error improvement: "
+            + number(metrics.get("forecast_improvement"))
+            + "."
         )
-    with right:
-        st.subheader("Last four rounds")
-        st.metric("Energy needs met", percentage(late.get("energy_fulfillment")))
-        st.metric("Execution forecast error", number(late.get("forecast_error")))
+        series = metrics.get("per_round", [])
+        if series:
+            st.line_chart(
+                [
+                    {"Round": row["round"], "Energy fulfillment": row["energy_fulfillment"]}
+                    for row in series
+                ],
+                x="Round",
+                y="Energy fulfillment",
+                color="#237665",
+            )
+            st.line_chart(
+                [
+                    {"Round": row["round"], "Forecast error": row["forecast_error"]}
+                    for row in series
+                ],
+                x="Round",
+                y="Forecast error",
+                color="#235E82",
+            )
+            st.dataframe(
+                [
+                    {
+                        "Country": state["name"],
+                        "Early fulfillment": early.get("per_country", {}).get(code),
+                        "Late fulfillment": late.get("per_country", {}).get(code),
+                    }
+                    for code, state in snapshot["countries"].items()
+                ],
+                hide_index=True,
+                width="stretch",
+            )
         st.caption(
-            f"{late.get('energy_count', 0)} country-rounds; {late.get('forecast_count', 0)} observed offers."
+            "This is a descriptive within-run comparison. Inventories, offer mix and partner behavior "
+            "change together; accumulated energy can improve fulfillment. It does not isolate a memory effect."
         )
-    st.write(f"Two-metric comparison: **{metrics.get('joint_status', 'unavailable')}**")
-    st.caption(
-        "Energy improvement: "
-        + number(metrics.get("energy_improvement"))
-        + ". Forecast-error improvement: "
-        + number(metrics.get("forecast_improvement"))
-        + "."
-    )
-    series = metrics.get("per_round", [])
-    if series:
-        st.line_chart(
-            [
-                {"Round": row["round"], "Energy fulfillment": row["energy_fulfillment"]}
-                for row in series
-            ],
-            x="Round",
-            y="Energy fulfillment",
-            color="#237665",
-        )
-        st.line_chart(
-            [{"Round": row["round"], "Forecast error": row["forecast_error"]} for row in series],
-            x="Round",
-            y="Forecast error",
-            color="#235E82",
-        )
-        st.dataframe(
-            [
-                {
-                    "Country": state["name"],
-                    "Early fulfillment": early.get("per_country", {}).get(code),
-                    "Late fulfillment": late.get("per_country", {}).get(code),
-                }
-                for code, state in snapshot["countries"].items()
-            ],
-            hide_index=True,
-            width="stretch",
-        )
-    st.caption(
-        "This is a descriptive within-run comparison. Inventories, offer mix and partner behavior "
-        "change together; accumulated energy can improve fulfillment. It does not isolate a memory effect."
-    )
     with st.expander("All genuine attempts and development versions"):
         attempts = recorded_attempts()
         st.caption(
@@ -583,9 +675,12 @@ with history:
                 "Choice": (turn.get("choice") or {}).get("action_id"),
                 "Response": (turn.get("response") or {}).get("decision"),
                 "Executed": turn.get("executed"),
-                "Energy units": turn["offers"][
-                    (turn.get("choice") or {}).get("action_id", "HOLD")
-                ].get("quantity", 0),
+                "Resource": turn["offers"][(turn.get("choice") or {}).get("action_id", "HOLD")].get(
+                    "resource", "energy" if snapshot.get("schema_version") != 2 else ""
+                ),
+                ("Resource units" if snapshot.get("schema_version") == 2 else "Energy units"): turn[
+                    "offers"
+                ][(turn.get("choice") or {}).get("action_id", "HOLD")].get("quantity", 0),
                 "Payment": turn["offers"][(turn.get("choice") or {}).get("action_id", "HOLD")].get(
                     "payment", 0
                 ),

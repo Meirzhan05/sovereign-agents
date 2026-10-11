@@ -7,8 +7,249 @@ from typing import Any
 
 import streamlit as st
 
+from .config import RESOURCES, EpisodeConfig, M1EpisodeConfig
+
 Snapshot = dict[str, Any]
 Turn = dict[str, Any]
+
+
+def _error_labels(snapshot: Snapshot) -> tuple[str, str]:
+    return {
+        "settlement_error": (
+            "Stopped · settlement failed",
+            "Settlement stopped — use Retry failed stage",
+        ),
+        "interruption": (
+            "Paused · interrupted stage",
+            "Interrupted stage — use Retry failed stage",
+        ),
+    }.get(
+        str((snapshot.get("error") or {}).get("kind", "")),
+        ("Stopped · request failed", "Request stopped — use Retry failed stage"),
+    )
+
+
+def render_config_preview(config: EpisodeConfig | M1EpisodeConfig) -> None:
+    """Display a validated scenario without creating or changing an episode."""
+    m1 = isinstance(config, M1EpisodeConfig)
+    st.caption(
+        f"Synthetic scenario · rules {'M1' if m1 else 'v1'} · "
+        f"configuration version {2 if m1 else 1} · {config.rounds} rounds · seed {config.seed}. "
+        "Country names are case-study labels, not calibrated national statistics."
+    )
+    if m1:
+        assert isinstance(config, M1EpisodeConfig)
+        st.dataframe(
+            [
+                {
+                    "Code": country.code,
+                    "Country": country.name,
+                    "Starting treasury": country.initial_credits,
+                    **{
+                        f"{resource.title()} {label}": values[resource]
+                        for resource in RESOURCES
+                        for label, values in (
+                            ("reserve", country.initial_reserves),
+                            ("production", country.production),
+                            ("need", country.needs),
+                        )
+                    },
+                }
+                for country in config.countries
+            ],
+            hide_index=True,
+            width="stretch",
+        )
+        st.dataframe(
+            [
+                {
+                    "Resource": resource.title(),
+                    "Production / round": sum(
+                        country.production[resource] for country in config.countries
+                    ),
+                    "Need / round": sum(country.needs[resource] for country in config.countries),
+                    "Starting reserves": sum(
+                        country.initial_reserves[resource] for country in config.countries
+                    ),
+                    "Quantities": ", ".join(map(str, config.trade_grids[resource].quantities)),
+                    "Prices / unit": ", ".join(map(str, config.trade_grids[resource].prices)),
+                }
+                for resource in RESOURCES
+            ],
+            hide_index=True,
+            width="stretch",
+        )
+    else:
+        assert isinstance(config, EpisodeConfig)
+        st.dataframe(
+            [
+                {
+                    "Code": country.code,
+                    "Country": country.name,
+                    "Starting treasury": country.initial_credits,
+                    "Energy reserve": country.initial_energy,
+                    "Energy production": country.production,
+                    "Energy need": country.need,
+                }
+                for country in config.countries
+            ],
+            hide_index=True,
+            width="stretch",
+        )
+        st.caption(f"Energy quantities: {config.quantity}. Prices / unit: {config.prices}.")
+    st.write(
+        f"**Starting liquidity:** {sum(country.initial_credits for country in config.countries)} credits"
+    )
+    st.caption(
+        "Matching aggregate supply and need does not guarantee feasible distribution or cooperation."
+    )
+
+
+def render_m1_country_state(snapshot: Snapshot) -> None:
+    st.caption("M1 food-and-energy state at this checkpoint. Each resource has its own profile.")
+    latest = snapshot["rounds"][-1]["countries"] if snapshot["rounds"] else {}
+    countries = list(snapshot["countries"].items())
+    for start in range(0, len(countries), 4):
+        batch = countries[start : start + 4]
+        for column, (code, state) in zip(st.columns(len(batch)), batch, strict=True):
+            with column.container(border=True):
+                st.markdown(f"#### {state['name']}")
+                st.metric("Treasury (credits)", state["credits"])
+                for resource in RESOURCES:
+                    production, need = state["production"][resource], state["needs"][resource]
+                    profile = "Importer" if production < need else "Exporter"
+                    st.metric(f"{resource.title()} in reserve", state["reserves"][resource])
+                    st.caption(
+                        f"{resource.title()}: {profile}. Produces {production}; needs {need} per round."
+                    )
+                    if code in latest:
+                        outcome = latest[code]
+                        consumed = outcome["consumed"][resource]
+                        st.progress(
+                            consumed / need,
+                            text=f"Last round {resource}: {consumed}/{need} needs met",
+                        )
+                        st.caption(
+                            f"Last-round {resource} shortage: {outcome['shortfall'][resource]} units."
+                        )
+
+
+def render_m1_performance(snapshot: Snapshot) -> None:
+    metrics = snapshot.get("metrics", {})
+    for column, key, title in zip(
+        st.columns(2), ("early", "late"), ("First four rounds", "Last four rounds"), strict=True
+    ):
+        window = metrics.get(key, {})
+        with column:
+            st.subheader(title)
+            overall = window.get("overall_fulfillment")
+            st.metric("Overall needs met", "Unavailable" if overall is None else f"{overall:.2%}")
+            for resource in RESOURCES:
+                fulfilled = window.get("fulfillment", {}).get(resource)
+                st.metric(
+                    f"{resource.title()} needs met",
+                    "Unavailable" if fulfilled is None else f"{fulfilled:.2%}",
+                )
+            error = window.get("forecast_error")
+            st.metric(
+                "Execution forecast error", "Unavailable" if error is None else f"{error:.3f}"
+            )
+            st.caption(
+                f"{window.get('country_round_count', 0)} country-rounds; "
+                f"{window.get('resource_count', 0)} resource observations; "
+                f"{window.get('forecast_count', 0)} observed offers."
+            )
+            st.dataframe(
+                [
+                    {
+                        "Resource": resource.title(),
+                        "Shortfall (units)": window.get("shortages", {}).get(resource, 0),
+                        "Forecast MSE": window.get("forecast_by_resource", {})
+                        .get(resource, {})
+                        .get("error"),
+                        "Observed offers": window.get("forecast_by_resource", {})
+                        .get(resource, {})
+                        .get("count", 0),
+                    }
+                    for resource in RESOURCES
+                ],
+                hide_index=True,
+                width="stretch",
+            )
+    st.write(f"Descriptive joint comparison: **{metrics.get('joint_status', 'unavailable')}**")
+    st.caption(
+        "M1 joint improvement requires a complete episode, strictly higher overall needs met "
+        "and strictly lower pooled forecast error on unrounded values."
+    )
+    st.dataframe(
+        [
+            {
+                "Measure": "Overall needs met (late − early)",
+                "Change": metrics.get("overall_improvement"),
+            },
+            *[
+                {
+                    "Measure": f"{resource.title()} needs met (late − early)",
+                    "Change": metrics.get("resource_improvement", {}).get(resource),
+                }
+                for resource in RESOURCES
+            ],
+            {
+                "Measure": "Forecast MSE reduction (early − late)",
+                "Change": metrics.get("forecast_improvement"),
+            },
+        ],
+        hide_index=True,
+        width="stretch",
+    )
+    series = metrics.get("per_round", [])
+    if series:
+        st.line_chart(
+            [
+                {
+                    "Round": row["round"],
+                    "Overall fulfillment": row["overall_fulfillment"],
+                    **{
+                        f"{resource.title()} fulfillment": row["fulfillment"][resource]
+                        for resource in RESOURCES
+                    },
+                }
+                for row in series
+            ],
+            x="Round",
+            y=["Overall fulfillment", "Food fulfillment", "Energy fulfillment"],
+        )
+        st.line_chart(
+            [{"Round": row["round"], "Forecast error": row["forecast_error"]} for row in series],
+            x="Round",
+            y="Forecast error",
+        )
+        st.dataframe(
+            [
+                {
+                    "Country": state["name"],
+                    "Resource": resource.title(),
+                    "Early fulfillment": metrics.get("early", {})
+                    .get("per_country", {})
+                    .get(code, {})
+                    .get("fulfillment", {})
+                    .get(resource),
+                    "Late fulfillment": metrics.get("late", {})
+                    .get("per_country", {})
+                    .get(code, {})
+                    .get("fulfillment", {})
+                    .get(resource),
+                }
+                for code, state in snapshot["countries"].items()
+                for resource in RESOURCES
+            ],
+            hide_index=True,
+            width="stretch",
+        )
+    st.caption(
+        "Descriptive within-run comparison: stocks, liquidity, offer mix and partner behavior "
+        "change together. It does not isolate a causal memory effect. Empty samples are unavailable."
+    )
 
 
 def country_name(snapshot: Snapshot, code: str) -> str:
@@ -27,9 +268,11 @@ def offer_label(snapshot: Snapshot, offer: dict[str, Any]) -> str:
     if offer.get("action_id") == "HOLD":
         return "Hold — make no offer"
     direction = "Buy from" if offer["direction"] == "BUY" else "Sell to"
+    resource = offer.get("resource", "energy")
+    price = f" ({offer['unit_price']} credits/unit)" if "resource" in offer else ""
     return (
         f"{direction} {country_name(snapshot, offer['partner'])}: "
-        f"{offer['quantity']} energy for {offer['payment']} credits"
+        f"{offer['quantity']} {resource} for {offer['payment']} credits{price}"
     )
 
 
@@ -63,12 +306,22 @@ def render_exchange(snapshot: Snapshot, turn: Turn, position: int, *, active: bo
     status = outcome_label(turn)
     state_class = "settled" if turn.get("executed") else "neutral"
     if snapshot["status"] == "error" and active:
-        status, state_class = "Stopped · request failed", "failed"
+        status = _error_labels(snapshot)[0]
+        state_class = "failed"
     heading = offer_label(snapshot, offer) if action else "Reviewing possible offers"
-    context = (
-        f"{own['energy']} energy available · {own['need']} needed this round · "
-        f"{own['credits']} credits"
-    )
+    if "reserves" in own:
+        context = (
+            " · ".join(
+                f"{own['reserves'][resource]} {resource} available, {own['needs'][resource]} needed"
+                for resource in RESOURCES
+            )
+            + f" · {own['credits']} credits"
+        )
+    else:
+        context = (
+            f"{own['energy']} energy available · {own['need']} needed this round · "
+            f"{own['credits']} credits"
+        )
     initiator = (
         f'<section class="exchange-message"><h4>{escape(name)} · Offer decision</h4>'
         f'<p class="exchange-note">Stated reason</p>{_quote(choice.get("explanation", ""))}</section>'
@@ -105,17 +358,19 @@ def render_exchange(snapshot: Snapshot, turn: Turn, position: int, *, active: bo
             (actor, offer["partner"]) if offer["direction"] == "BUY" else (offer["partner"], actor)
         )
         result = (
-            f"{country_name(snapshot, seller)} transferred {offer['quantity']} energy to "
+            f"{country_name(snapshot, seller)} transferred {offer['quantity']} {offer.get('resource', 'energy')} to "
             f"{country_name(snapshot, buyer)}. {country_name(snapshot, buyer)} paid "
             f"{offer['payment']} credits to {country_name(snapshot, seller)}."
         )
     elif turn.get("executed") is False:
         result = (
-            "The engine could not settle the accepted offer: affordability or energy reserves failed. "
+            "The engine could not settle the accepted offer: affordability or resource reserves failed. "
             "No resources transferred."
             if response and response["decision"] == "ACCEPT"
             else "No resources transferred."
         )
+    elif active and (snapshot.get("error") or {}).get("kind") == "settlement_error":
+        result = "The accepted offer is retained. Settlement stopped without transfers; retry rechecks the same offer."
     footer = (
         f'<p class="exchange-result"><strong>Result</strong> {escape(result)}</p>' if result else ""
     )
@@ -214,6 +469,27 @@ def render_turn_details(snapshot: Snapshot, turn: Turn) -> None:
 def render_round_end(snapshot: Snapshot, round_number: int) -> None:
     result = next((row for row in snapshot["rounds"] if row["round"] == round_number), None)
     if result:
+        if snapshot.get("schema_version") == 2:
+            st.write(f"**Round {round_number} finished · Resource flows**")
+            st.dataframe(
+                [
+                    {
+                        "Country": country_name(snapshot, code),
+                        "Resource": resource,
+                        "Opening reserve": state["opening_reserves"][resource],
+                        "Produced": state["produced"][resource],
+                        "Consumed": state["consumed"][resource],
+                        "Need": state["needs"][resource],
+                        "Shortfall": state["shortfall"][resource],
+                        "Closing reserve": state["closing_reserves"][resource],
+                    }
+                    for code, state in result["countries"].items()
+                    for resource in RESOURCES
+                ],
+                hide_index=True,
+                width="stretch",
+            )
+            return
         summary = " · ".join(
             f"{country_name(snapshot, code)} {state['consumed']}/{state['need']}"
             for code, state in result["countries"].items()
@@ -255,7 +531,7 @@ def render_progress(snapshot: Snapshot) -> None:
     elif turn and turn.get("forecast_committed") and stage == "forecast":
         label = "Forecast recorded"
     if snapshot["status"] == "error":
-        label = "Request stopped — use Retry failed stage"
+        label = _error_labels(snapshot)[1]
     actor_text = country_name(snapshot, actor) + " · " if actor else ""
     st.subheader(f"Round {round_number} · {actor_text}{label}")
     st.caption(

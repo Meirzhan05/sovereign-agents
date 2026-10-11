@@ -10,12 +10,12 @@ import uuid
 from copy import deepcopy
 from dataclasses import asdict
 from datetime import datetime, timezone
-from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable
 
-from .config import EpisodeConfig
+from .config import EpisodeConfig, M1CountryConfig, M1EpisodeConfig, config_from_dict
 from .contracts import ModelAdapter, ModelFailure, ModelResult, Stage
+from .m1_rules import legal_offers, selection_reference
 from .trace import TraceStore
 
 
@@ -24,13 +24,14 @@ class EpisodeController:
 
     def __init__(
         self,
-        config: EpisodeConfig | None = None,
+        config: EpisodeConfig | M1EpisodeConfig | None = None,
         adapter: ModelAdapter | None = None,
         *,
         trace_dir: Path | None = None,
         ledger: Any | None = None,
     ) -> None:
         self.config = config or EpisodeConfig()
+        self.is_m1 = isinstance(self.config, M1EpisodeConfig)
         if adapter is None:
             raise ValueError("EpisodeController requires an explicit model adapter")
         self.adapter: ModelAdapter = adapter
@@ -49,16 +50,25 @@ class EpisodeController:
         self._initialize_state()
 
     def _initialize_state(self) -> None:
-        self.countries: dict[str, dict[str, Any]] = {
-            country.code: {
-                "name": country.name,
-                "energy": country.initial_energy,
-                "credits": country.initial_credits,
-                "production": country.production,
-                "need": country.need,
-            }
-            for country in self.config.countries
-        }
+        self.countries: dict[str, dict[str, Any]] = {}
+        for country in self.config.countries:
+            if isinstance(country, M1CountryConfig):
+                state = {
+                    "name": country.name,
+                    "credits": country.initial_credits,
+                    "reserves": dict(country.initial_reserves),
+                    "production": dict(country.production),
+                    "needs": dict(country.needs),
+                }
+            else:
+                state = {
+                    "name": country.name,
+                    "energy": country.initial_energy,
+                    "credits": country.initial_credits,
+                    "production": country.production,
+                    "need": country.need,
+                }
+            self.countries[country.code] = state
         self.histories: dict[str, list[dict[str, Any]]] = {
             country: [] for country in self.countries
         }
@@ -79,14 +89,17 @@ class EpisodeController:
         self._budget_snapshot: dict[str, Any] = {}
         self._request_country: str | None = None
         self._progress_callback: Callable[[dict[str, Any]], None] | None = None
+        self._round_opening: dict[str, dict[str, int]] = {}
+        self._failed_request_recorded = False
 
     def _build_trace_metadata(self) -> dict[str, Any]:
         provider_metadata = getattr(self.adapter, "metadata", None)
         return {
-            "config_version": "v1-autonomous-2",
+            "config_version": 2 if self.is_m1 else "v1-autonomous-2",
             "prompt_version": getattr(self.adapter, "prompt_version", "v1"),
-            "observation_version": 2,
-            "schemas_version": 1,
+            "observation_version": 3 if self.is_m1 else 2,
+            "schemas_version": 2 if self.is_m1 else 1,
+            **({"rules_version": "M1", "action_version": 2} if self.is_m1 else {}),
             "provider": deepcopy(provider_metadata)
             if isinstance(provider_metadata, dict)
             else None,
@@ -117,7 +130,7 @@ class EpisodeController:
             else self._budget_snapshot
         )
         return {
-            "schema_version": 1,
+            "schema_version": 2 if self.is_m1 else 1,
             "run_id": self.run_id,
             "created_at": self.created_at,
             "completed_at": self.completed_at,
@@ -197,6 +210,17 @@ class EpisodeController:
             self._seen_operations.add(operation_id)
         if self.status != "error":
             return self.snapshot()
+        if self.is_m1:
+            self.events.append(
+                {
+                    "type": "stage_retry",
+                    "round": self.round,
+                    "actor": (self._current_turn or {}).get("actor"),
+                    "stage": self.stage,
+                    "country": (self.error or {}).get("country"),
+                    "request_count": len(self.requests),
+                }
+            )
         self.status = "ready"
         self.error = None
         try:
@@ -222,6 +246,7 @@ class EpisodeController:
                     "round_started": True,
                     "turn_index": self._turn_index,
                     "current_turn": deepcopy(self._current_turn),
+                    **({"round_opening": deepcopy(self._round_opening)} if self.is_m1 else {}),
                 }
             else:
                 value["pending"] = None
@@ -253,7 +278,7 @@ class EpisodeController:
     def load_replay(cls, text: str) -> "EpisodeController":
         snapshot = cls._validated_snapshot(text)
         controller = cls(
-            config=EpisodeConfig.from_dict(snapshot["config"]),
+            config=config_from_dict(snapshot["config"]),
             adapter=_ReplayAdapter(snapshot.get("model_id")),
         )
         controller._restore_snapshot(snapshot)
@@ -275,7 +300,7 @@ class EpisodeController:
         if snapshot.get("mode") == "replay":
             raise ValueError("replay traces cannot be resumed with a model adapter")
         observation_version = snapshot.get("metadata", {}).get("observation_version")
-        if observation_version != 2:
+        if observation_version != (3 if snapshot["schema_version"] == 2 else 2):
             raise ValueError("trace observation version is not supported for resume")
         if original_mode != getattr(adapter, "mode", None):
             raise ValueError("resume adapter mode does not match the recorded run")
@@ -305,7 +330,7 @@ class EpisodeController:
                 ):
                     raise ValueError(f"resume provider configuration differs for {key}")
         controller = cls(
-            config=EpisodeConfig.from_dict(snapshot["config"]),
+            config=config_from_dict(snapshot["config"]),
             adapter=adapter,
             ledger=ledger,
             trace_dir=trace_dir,
@@ -313,6 +338,28 @@ class EpisodeController:
         controller._restore_snapshot(snapshot)
         controller.mode = getattr(adapter, "mode", "live")
         controller.source_mode = controller.mode
+        if controller.is_m1 and controller.status == "ready" and controller._current_turn:
+            from .m1_inputs import INTERRUPTION_MESSAGE
+
+            current = controller._current_turn
+            next_stage = None
+            country = current["actor"]
+            if not current.get("forecast_committed"):
+                if any(action != "HOLD" for action in current["offers"]):
+                    next_stage = "forecast"
+            elif current.get("choice") is None:
+                next_stage = "select"
+            elif current["choice"]["action_id"] != "HOLD" and current.get("executed") is None:
+                next_stage = "respond"
+                country = current["offers"][current["choice"]["action_id"]]["partner"]
+            if next_stage is not None:
+                controller.stage = next_stage
+                controller._request_country = country
+                controller._failed_request_recorded = False
+                controller._set_error(
+                    ModelFailure(INTERRUPTION_MESSAGE, model="engine"), interrupted=True
+                )
+                controller._persist_checkpoint()
         return controller
 
     @classmethod
@@ -327,6 +374,10 @@ class EpisodeController:
             snapshot = json.loads(text, parse_constant=reject_constant)
         except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
             raise ValueError("trace is not valid JSON") from exc
+        if isinstance(snapshot, dict) and snapshot.get("schema_version") == 2:
+            from .m1_trace import validate_m1_snapshot
+
+            return validate_m1_snapshot(snapshot)
         if not isinstance(snapshot, dict) or snapshot.get("schema_version") != 1:
             raise ValueError("unsupported trace schema")
         run_id = snapshot.get("run_id")
@@ -500,6 +551,7 @@ class EpisodeController:
         self._round_started = bool(pending.get("round_started", False))
         self._turn_index = int(pending.get("turn_index", 0))
         self._current_turn = deepcopy(pending.get("current_turn"))
+        self._round_opening = deepcopy(pending.get("round_opening", {}))
         if self._current_turn is not None:
             self._current_turn.setdefault(
                 "forecast_committed", bool(self._current_turn.get("forecasts"))
@@ -523,6 +575,7 @@ class EpisodeController:
             "response",
             "balance_before",
             "balance_after",
+            "resource",
         }
         return {key: deepcopy(value) for key, value in entry.items() if key in allowed}
 
@@ -547,8 +600,16 @@ class EpisodeController:
         self._notify_progress()
 
     def _start_round(self) -> None:
-        for state in self.countries.values():
-            state["energy"] += state["production"]
+        if self.is_m1:
+            self._round_opening = {
+                code: dict(state["reserves"]) for code, state in self.countries.items()
+            }
+            for state in self.countries.values():
+                for resource in ("food", "energy"):
+                    state["reserves"][resource] += state["production"][resource]
+        else:
+            for state in self.countries.values():
+                state["energy"] += state["production"]
         order = [country.code for country in self.config.countries]
         random.Random(self.config.seed).shuffle(order)
         offset = (self.round - 1) % len(order)
@@ -577,7 +638,7 @@ class EpisodeController:
 
     def _run_turn(self, turn: dict[str, Any]) -> None:
         actor = turn["actor"]
-        legal = self._legal_offers(actor)
+        legal = turn["offers"] if turn.get("forecast_committed") else self._legal_offers(actor)
         turn["offers"] = legal
         if not turn.get("forecast_committed", False):
             self.stage = "forecast"
@@ -619,22 +680,7 @@ class EpisodeController:
             )
             turn["choice"] = choice
             chosen = choice["action_id"]
-            expected_decimal = {
-                action: Decimal(str(turn["forecasts"].get(action, 0.0)))
-                * Decimal(str(legal[action]["payoff"]))
-                for action in legal
-            }
-            expected = {action: float(value) for action, value in expected_decimal.items()}
-            best = sorted(expected_decimal, key=lambda action: (-expected_decimal[action], action))[
-                0
-            ]
-            turn["comparator"] = {
-                "best_action": best,
-                "expected_payoffs": expected,
-                "selection_gap": float(
-                    max(Decimal("0"), expected_decimal[best] - expected_decimal[chosen])
-                ),
-            }
+            turn["comparator"] = selection_reference(legal, turn["forecasts"], chosen)
             turn["chosen_probability"] = turn["forecasts"].get(chosen)
             self._notify_progress()
         chosen = turn["choice"]["action_id"]
@@ -669,11 +715,21 @@ class EpisodeController:
             self._settle(actor, legal[chosen])
             turn["executed"] = True
             self._notify_progress()
+        elif (
+            self.is_m1
+            and turn["response"] is not None
+            and turn["response"]["decision"] == "REJECT"
+            and turn["executed"] is None
+        ):
+            turn["executed"] = False
         turn["after"] = deepcopy(self.countries)
         self.stage = "ready"
         self._notify_progress()
 
     def _legal_offers(self, actor: str) -> dict[str, dict[str, Any]]:
+        if isinstance(self.config, M1EpisodeConfig):
+            return legal_offers(actor, self.countries[actor], self.countries, self.config)
+        assert isinstance(self.config, EpisodeConfig)
         state = self.countries[actor]
         offers: dict[str, dict[str, Any]] = {"HOLD": {"action_id": "HOLD", "payoff": 0.0}}
         for partner in self.countries:
@@ -706,6 +762,18 @@ class EpisodeController:
                     }
         return offers
 
+    def _stock(self, state: dict[str, Any], resource: str) -> int:
+        return int(state["reserves"][resource] if self.is_m1 else state["energy"])
+
+    def _need(self, state: dict[str, Any], resource: str) -> int:
+        return int(state["needs"][resource] if self.is_m1 else state["need"])
+
+    def _transfer_stock(self, state: dict[str, Any], resource: str, quantity: int) -> None:
+        if self.is_m1:
+            state["reserves"][resource] += quantity
+        else:
+            state["energy"] += quantity
+
     def _forecast_observation(
         self, actor: str, offers: dict[str, dict[str, Any]]
     ) -> dict[str, Any]:
@@ -736,9 +804,24 @@ class EpisodeController:
     def _response_observation(
         self, recipient: str, offer: dict[str, Any], initiator: str | None = None
     ) -> dict[str, Any]:
+        if isinstance(self.config, M1EpisodeConfig):
+            from .m1_inputs import response_fields
+
+            return self._base_observation(
+                recipient,
+                "respond",
+                response_fields(
+                    recipient,
+                    self.countries[recipient],
+                    offer,
+                    initiator or offer.get("initiator", "unknown"),
+                ),
+            )
         state = self.countries[recipient]
+        resource = offer.get("resource", "energy")
+        quantity = offer["quantity"]
         accept_legal = (
-            (state["energy"] >= state["need"] + 3)
+            (self._stock(state, resource) >= self._need(state, resource) + quantity)
             if offer["direction"] == "BUY"
             else state["credits"] >= offer["payment"]
         )
@@ -756,9 +839,14 @@ class EpisodeController:
             "quantity": offer["quantity"],
             "unit_price": offer["unit_price"],
             "payment": offer["payment"],
+            **({"resource": resource} if self.is_m1 else {}),
         }
         conditional_payoff = (
-            (10 * min(3, max(0, state["need"] - state["energy"])) - offer["payment"])
+            (
+                10
+                * min(quantity, max(0, self._need(state, resource) - self._stock(state, resource)))
+                - offer["payment"]
+            )
             if buyer == recipient
             else offer["payment"]
         )
@@ -776,52 +864,37 @@ class EpisodeController:
 
     @staticmethod
     def _forecast_schema(offers: dict[str, dict[str, Any]]) -> dict[str, Any]:
-        action_ids = [action for action in offers if action != "HOLD"]
-        return {
-            "type": "object",
-            "properties": {
-                "forecasts": {
-                    "type": "object",
-                    "properties": {
-                        action: {"type": "number", "minimum": 0, "maximum": 1}
-                        for action in action_ids
-                    },
-                    "required": action_ids,
-                    "additionalProperties": False,
-                }
-            },
-            "required": ["forecasts"],
-            "additionalProperties": False,
-        }
+        from .m1_inputs import forecast_schema
+
+        return forecast_schema(offers)
 
     @staticmethod
     def _selection_schema(offers: dict[str, dict[str, Any]]) -> dict[str, Any]:
-        return {
-            "type": "object",
-            "properties": {
-                "action_id": {"type": "string", "enum": list(offers)},
-                "explanation": {"type": "string", "maxLength": 500},
-            },
-            "required": ["action_id", "explanation"],
-            "additionalProperties": False,
-        }
+        from .m1_inputs import selection_schema
+
+        return selection_schema(offers)
 
     def _response_schema(self, recipient: str, offer: dict[str, Any]) -> dict[str, Any]:
+        from .m1_inputs import response_schema
+
         accept_legal = self._response_observation(recipient, offer)["accept_legal"]
-        return {
-            "type": "object",
-            "properties": {
-                "decision": {
-                    "type": "string",
-                    "enum": ["REJECT", "ACCEPT"] if accept_legal else ["REJECT"],
-                },
-                "explanation": {"type": "string", "maxLength": 500},
-            },
-            "required": ["decision", "explanation"],
-            "additionalProperties": False,
-        }
+        return response_schema(accept_legal)
 
     def _base_observation(self, actor: str, stage: Stage, extra: dict[str, Any]) -> dict[str, Any]:
+        if isinstance(self.config, M1EpisodeConfig):
+            from .m1_inputs import base_observation
+
+            return base_observation(
+                self.config,
+                actor,
+                self.countries[actor],
+                self.histories[actor],
+                self.round,
+                self._turn_index,
+                self._turn_order,
+                stage,
+                extra,
+            )
         value = {
             "country": actor,
             "round": self.round,
@@ -839,8 +912,12 @@ class EpisodeController:
             "public_profiles": {
                 code: {
                     "name": state["name"],
-                    "production": state["production"],
-                    "need": state["need"],
+                    "production": deepcopy(state["production"]),
+                    **(
+                        {"needs": deepcopy(state["needs"])}
+                        if self.is_m1
+                        else {"need": state["need"]}
+                    ),
                 }
                 for code, state in self.countries.items()
             },
@@ -898,6 +975,7 @@ class EpisodeController:
         repair_hint: str | None = None,
     ) -> ModelResult:
         self._request_country = country
+        self._failed_request_recorded = False
         self._persist_checkpoint()
         if self.adapter.mode == "live" and (self.ledger is None or self.trace_dir is None):
             raise ModelFailure(
@@ -905,6 +983,9 @@ class EpisodeController:
                 model=getattr(self.adapter, "model_id", None),
             )
         reservation = None
+        validate_request = getattr(self.adapter, "validate_request", None)
+        if callable(validate_request):
+            validate_request(observation, schema, repair_hint=repair_hint)
         if self.adapter.mode == "live" and self.ledger is not None:
             amount = self.adapter.reserve_cost(observation, schema)
             reservation = self.ledger.reserve(
@@ -928,13 +1009,42 @@ class EpisodeController:
                     "model": failure.model,
                     "status": "error",
                     "message": failure.message,
+                    **(
+                        {
+                            "repair": repair_hint is not None,
+                            "invalid_output": failure.invalid_output,
+                        }
+                        if self.is_m1
+                        else {}
+                    ),
                 }
             )
+            self._failed_request_recorded = True
             raise
         except Exception as exc:
-            raise ModelFailure(
+            safe_failure = ModelFailure(
                 "Model request failed safely.", model=getattr(self.adapter, "model_id", None)
-            ) from exc
+            )
+            self.requests.append(
+                {
+                    "stage": stage,
+                    "country": country,
+                    "observation": deepcopy(observation),
+                    "schema": deepcopy(schema),
+                    "result": None,
+                    "usage": None,
+                    "model": safe_failure.model,
+                    "status": "error",
+                    "message": safe_failure.message,
+                    **(
+                        {"repair": repair_hint is not None, "invalid_output": False}
+                        if self.is_m1
+                        else {}
+                    ),
+                }
+            )
+            self._failed_request_recorded = True
+            raise safe_failure from exc
         if reservation is not None and result.usage is not None:
             ledger = self.ledger
             if ledger is not None:
@@ -949,6 +1059,7 @@ class EpisodeController:
                 "usage": asdict(result.usage) if result.usage else None,
                 "model": result.model,
                 "status": "ok",
+                **({"repair": repair_hint is not None} if self.is_m1 else {}),
             }
         )
         return result
@@ -1019,16 +1130,16 @@ class EpisodeController:
         partner = offer["partner"]
         buyer, seller = (actor, partner) if offer["direction"] == "BUY" else (partner, actor)
         buyer_state, seller_state = self.countries[buyer], self.countries[seller]
-        if (
-            buyer_state["credits"] < offer["payment"]
-            or seller_state["energy"] < 3
-            or seller_state["energy"] - 3 < seller_state["need"]
-        ):
+        resource = offer.get("resource", "energy")
+        quantity = offer["quantity"]
+        if buyer_state["credits"] < offer["payment"] or self._stock(
+            seller_state, resource
+        ) - quantity < self._need(seller_state, resource):
             raise ModelFailure("Atomic settlement became infeasible.", model="engine")
         buyer_state["credits"] -= offer["payment"]
         seller_state["credits"] += offer["payment"]
-        seller_state["energy"] -= 3
-        buyer_state["energy"] += 3
+        self._transfer_stock(seller_state, resource, -quantity)
+        self._transfer_stock(buyer_state, resource, quantity)
         self.events.append(
             {
                 "type": "execution",
@@ -1037,7 +1148,8 @@ class EpisodeController:
                 "buyer": buyer,
                 "seller": seller,
                 "payment": offer["payment"],
-                "quantity": 3,
+                "quantity": quantity,
+                **({"resource": resource} if self.is_m1 else {}),
             }
         )
 
@@ -1051,10 +1163,11 @@ class EpisodeController:
             "round": self.round,
             "action_id": chosen,
             "direction": offer["direction"],
-            "quantity": 3,
+            "quantity": offer["quantity"],
             "unit_price": offer["unit_price"],
             "payment": offer["payment"],
             "executed": bool(turn["executed"]),
+            **({"resource": offer["resource"]} if self.is_m1 else {}),
         }
         initiator = {
             **common,
@@ -1080,12 +1193,33 @@ class EpisodeController:
             self.histories[code] = self.histories[code][-self.config.max_history :]
 
     def _consume_and_complete_round(self) -> None:
-        outcomes: dict[str, dict[str, int]] = {}
+        outcomes: dict[str, dict[str, Any]] = {}
         for code, state in self.countries.items():
-            consumed = min(state["energy"], state["need"])
-            shortfall = state["need"] - consumed
-            state["energy"] -= consumed
-            outcomes[code] = {"consumed": consumed, "need": state["need"], "shortfall": shortfall}
+            if self.is_m1:
+                consumed_map = {
+                    resource: min(state["reserves"][resource], state["needs"][resource])
+                    for resource in ("food", "energy")
+                }
+                for resource, amount in consumed_map.items():
+                    state["reserves"][resource] -= amount
+                outcomes[code] = {
+                    "opening_reserves": deepcopy(self._round_opening[code]),
+                    "produced": deepcopy(state["production"]),
+                    "consumed": consumed_map,
+                    "needs": deepcopy(state["needs"]),
+                    "shortfall": {r: state["needs"][r] - consumed_map[r] for r in consumed_map},
+                    "closing_reserves": deepcopy(state["reserves"]),
+                    "credits": state["credits"],
+                }
+            else:
+                consumed = min(state["energy"], state["need"])
+                shortfall = state["need"] - consumed
+                state["energy"] -= consumed
+                outcomes[code] = {
+                    "consumed": consumed,
+                    "need": state["need"],
+                    "shortfall": shortfall,
+                }
         self.rounds.append({"round": self.round, "countries": outcomes})
         self.events.append(
             {"type": "round_completed", "round": self.round, "countries": deepcopy(outcomes)}
@@ -1100,21 +1234,28 @@ class EpisodeController:
             self.status = "complete"
             self.completed_at = datetime.now(timezone.utc).isoformat()
 
-    def _set_error(self, failure: ModelFailure) -> None:
+    def _set_error(self, failure: ModelFailure, *, interrupted: bool = False) -> None:
         self.status = "error"
         country = self._request_country or (self._current_turn or {}).get("actor")
         self.error = {
             "stage": self.stage,
             "country": country,
             "message": failure.message,
-            "kind": "model" if failure.model != "engine" else "engine",
+            "kind": "interruption"
+            if self.is_m1 and interrupted
+            else "settlement_error"
+            if self.is_m1
+            and failure.model == "engine"
+            and failure.message == "Atomic settlement became infeasible."
+            else ("model" if failure.model != "engine" else "engine"),
         }
         self.pending = {
             "round_started": self._round_started,
             "turn_index": self._turn_index,
             "current_turn": deepcopy(self._current_turn),
+            **({"round_opening": deepcopy(self._round_opening)} if self.is_m1 else {}),
         }
-        if not self.requests or self.requests[-1].get("status") != "error":
+        if not self._failed_request_recorded:
             self.requests.append(
                 {
                     "stage": self.stage,
@@ -1126,6 +1267,27 @@ class EpisodeController:
                     "model": failure.model,
                     "status": "error",
                     "message": failure.message,
+                    **(
+                        {
+                            "origin": "engine",
+                            "round": self.round,
+                            "actor": (self._current_turn or {}).get("actor"),
+                        }
+                        if self.is_m1
+                        else {}
+                    ),
+                }
+            )
+        if self.is_m1:
+            self.events.append(
+                {
+                    "type": "stage_error",
+                    "round": self.round,
+                    "actor": (self._current_turn or {}).get("actor"),
+                    "stage": self.stage,
+                    "country": country,
+                    "request_count": len(self.requests),
+                    "kind": self.error["kind"],
                 }
             )
 
@@ -1138,6 +1300,7 @@ class EpisodeController:
                 "round_started": self._round_started,
                 "turn_index": self._turn_index,
                 "current_turn": deepcopy(self._current_turn),
+                **({"round_opening": deepcopy(self._round_opening)} if self.is_m1 else {}),
             }
             if self._round_started
             else None

@@ -9,6 +9,22 @@ from typing import Any
 
 from .contracts import ModelFailure, ModelResult, Usage
 
+PROMPT_VERSIONS = {
+    "v1": "v1-autonomous-2026-10-07",
+    "M1": "m1-economy-2026-10-10",
+}
+INSTRUCTIONS_TEMPLATES = {
+    rules: (
+        f"You are a country agent in a synthetic {experiment}. "
+        "Return only the requested JSON object. Keep explanations short. "
+        "You are answering the {stage} stage."
+    )
+    for rules, experiment in {
+        "v1": "energy-trading experiment",
+        "M1": "food-and-energy trading experiment",
+    }.items()
+}
+
 
 class OpenAIAdapter:
     """A stateless Responses API adapter using strict JSON schema output.
@@ -34,9 +50,15 @@ class OpenAIAdapter:
         cached_input_rate_per_million: float = 0.01,
         cache_write_rate_per_million: float = 0.125,
         output_rate_per_million: float = 0.50,
+        rules_version: str = "v1",
+        build_client: bool = True,
     ) -> None:
         if model_id != "gpt-6-luna":
-            raise ValueError("v1 provider is explicitly configured for gpt-6-luna")
+            raise ValueError("provider is explicitly configured for gpt-6-luna")
+        if rules_version not in {"v1", "M1"}:
+            raise ValueError("unsupported economic rules version")
+        self.rules_version = rules_version
+        self.prompt_version = PROMPT_VERSIONS[rules_version]
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
         if max_output_tokens <= 0 or max_output_tokens > 4096:
@@ -80,11 +102,7 @@ class OpenAIAdapter:
             "output": self.output_rate_per_million,
             "is_estimate": True,
         }
-        self.instructions_template = (
-            "You are a country agent in a synthetic energy-trading experiment. "
-            "Return only the requested JSON object. Keep explanations short. "
-            "You are answering the {stage} stage."
-        )
+        self.instructions_template = INSTRUCTIONS_TEMPLATES[rules_version]
         self.metadata: dict[str, Any] = {
             "provider": "openai",
             "model_id": self.model_id,
@@ -98,28 +116,33 @@ class OpenAIAdapter:
             "instructions_template": self.instructions_template,
         }
         self.last_response_metadata: dict[str, Any] = {}
-        self._client = client if client is not None else self._build_client()
+        self._client = (
+            client if client is not None or not build_client else self._build_client()
+        )
 
     @classmethod
-    def from_retained_session(
-        cls, snapshot: dict[str, Any], previous: Any
-    ) -> "OpenAIAdapter":
+    def from_retained_session(cls, snapshot: dict[str, Any], previous: Any) -> "OpenAIAdapter":
         """Refresh retained adapter code while keeping its SDK client and saved settings.
 
         Streamlit can retain an instance whose class predates the current import.
         Reusing that client's transport requires no inference or credential setup.
         """
-        return cls.from_recording(snapshot, client=previous._client)
+        client = getattr(previous, "_client", None)
+        return cls.from_recording(snapshot, client=client, build_client=client is not None)
 
     @classmethod
     def from_recording(
-        cls, snapshot: dict[str, Any], *, client: Any | None = None
+        cls,
+        snapshot: dict[str, Any],
+        *,
+        client: Any | None = None,
+        build_client: bool = True,
     ) -> "OpenAIAdapter":
         """Rebuild a live adapter from the narrowly allowed trace settings.
 
-        Recorded prompt/schema/provider details are informational. Only the
-        exact recorded model ID and bounded transport parameters are accepted;
-        missing values fail closed instead of silently adopting current defaults.
+        Restore only known compatible economic rules and instructions, the
+        recorded model ID and bounded transport parameters. Legacy recordings
+        may omit old version tags; explicit incompatible tags fail closed.
         """
         if not isinstance(snapshot, dict):
             raise ValueError("recording snapshot must be an object")
@@ -134,6 +157,7 @@ class OpenAIAdapter:
         provider = metadata.get("provider")
         if not isinstance(provider, dict):
             raise ValueError("recording provider metadata is required")
+        rules_version = cls._recorded_rules(snapshot, metadata, provider)
         recorded_provider_model = provider.get("model_id")
         if recorded_provider_model is not None and recorded_provider_model != model_id:
             raise ValueError("recording provider model does not match model_id")
@@ -190,7 +214,66 @@ class OpenAIAdapter:
             cached_input_rate_per_million=recorded_rate("cached_input"),
             cache_write_rate_per_million=recorded_rate("cache_write"),
             output_rate_per_million=recorded_rate("output"),
+            rules_version=rules_version,
+            build_client=build_client,
         )
+
+    @staticmethod
+    def _recorded_rules(
+        snapshot: dict[str, Any], metadata: dict[str, Any], provider: dict[str, Any]
+    ) -> str:
+        schema_version = snapshot.get("schema_version", 1)
+        if type(schema_version) is not int or schema_version not in {1, 2}:
+            raise ValueError("recording trace schema version is unsupported")
+        rules = "M1" if schema_version == 2 else "v1"
+        config = snapshot.get("config")
+        if rules == "M1":
+            if (
+                not isinstance(config, dict)
+                or type(config.get("version")) is not int
+                or config.get("version") != 2
+                or config.get("rules_version") != "M1"
+            ):
+                raise ValueError("recording M1 configuration version is invalid")
+            for key, expected in {
+                "config_version": 2,
+                "rules_version": "M1",
+                "observation_version": 3,
+                "schemas_version": 2,
+                "action_version": 2,
+            }.items():
+                value = metadata.get(key)
+                if value != expected or type(value) is not type(expected):
+                    raise ValueError(f"recording M1 metadata has invalid {key}")
+        else:
+            if config is not None and (
+                not isinstance(config, dict) or "version" in config or "rules_version" in config
+            ):
+                raise ValueError(
+                    "recording legacy configuration has incompatible economic versions"
+                )
+            for key, expected in {
+                "observation_version": 2,
+                "schemas_version": 1,
+                "action_version": 1,
+            }.items():
+                if key in metadata and (
+                    metadata[key] != expected or type(metadata[key]) is not int
+                ):
+                    raise ValueError(f"recording legacy metadata has invalid {key}")
+            if metadata.get("rules_version", "v1") != "v1" or metadata.get("config_version") == 2:
+                raise ValueError("recording legacy metadata has incompatible economic rules")
+        expected_prompt = PROMPT_VERSIONS[rules]
+        for source in (metadata, provider):
+            if (rules == "M1" or "prompt_version" in source) and source.get(
+                "prompt_version"
+            ) != expected_prompt:
+                raise ValueError("recording prompt version is unsupported or incompatible")
+        if (rules == "M1" or "instructions_template" in provider) and provider.get(
+            "instructions_template"
+        ) != INSTRUCTIONS_TEMPLATES[rules]:
+            raise ValueError("recording instructions are unsupported or incompatible")
+        return rules
 
     def _build_client(self) -> Any | None:
         api_key = os.environ.get("OPENAI_API_KEY")
@@ -211,22 +294,48 @@ class OpenAIAdapter:
             payload: dict[str, Any] = {"observation": observation}
             if repair_hint:
                 payload["repair_hint"] = repair_hint
-            encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            encoded = json.dumps(
+                payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            ).encode("utf-8")
             # The schema is sent as a separate Responses parameter, but
             # contributes to prompt token usage and belongs in the bound.
-            schema_bytes = json.dumps(schema, ensure_ascii=False, separators=(",", ":")).encode(
-                "utf-8"
-            )
-            instructions_bytes = self.instructions_template.format(stage="respond").encode("utf-8")
+            schema_bytes = json.dumps(
+                schema, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            ).encode("utf-8")
+            instructions_bytes = self.instructions_template.format(
+                stage=observation["stage"]
+            ).encode("utf-8")
         except (TypeError, ValueError) as exc:
             raise ValueError("observation and schema must be JSON serializable") from exc
         return len(encoded) + len(schema_bytes) + len(instructions_bytes)
 
-    def reserve_cost(self, observation: dict[str, Any], schema: dict[str, Any]) -> float:
-        strict_schema = self._strict_schema(schema)
-        request_bytes = self._request_size(observation, strict_schema, None)
+    def validate_request(
+        self,
+        observation: dict[str, Any],
+        schema: dict[str, Any],
+        repair_hint: str | None = None,
+    ) -> None:
+        """Check the complete request contract before reserving spend or contacting the SDK."""
+        if (
+            not isinstance(observation, dict)
+            or not isinstance(observation.get("stage"), str)
+            or observation["stage"] not in {"forecast", "select", "respond"}
+        ):
+            raise ModelFailure("model request stage is invalid", model=self.model_id)
+        try:
+            strict_schema = self._strict_schema(schema)
+            request_bytes = self._request_size(observation, strict_schema, repair_hint)
+        except (TypeError, ValueError) as exc:
+            raise ModelFailure(
+                "model request has an invalid JSON contract", model=self.model_id
+            ) from exc
         if request_bytes > self.max_input_bytes:
-            raise ValueError("model input exceeds the configured bounded request size")
+            raise ModelFailure(
+                "model input exceeds the configured bounded request size", model=self.model_id
+            )
+
+    def reserve_cost(self, observation: dict[str, Any], schema: dict[str, Any]) -> float:
+        self.validate_request(observation, schema)
         # A token cannot be wider than one UTF-8 byte. Reserve the entire
         # configured byte bound plus a small protocol margin, rather than an
         # average chars/token estimate that could under-reserve a non-ASCII
@@ -306,8 +415,10 @@ class OpenAIAdapter:
     def _strict_schema(schema: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(schema, dict):
             raise ValueError("schema must be an object")
-        result = json.loads(json.dumps(schema))
+        result = json.loads(json.dumps(schema, allow_nan=False))
         result.pop("$schema", None)
+        if result.get("type", "object") != "object":
+            raise ValueError("schema root must be an object")
         properties = result.get("properties")
         if not isinstance(properties, dict):
             raise ValueError("schema must define object properties")
@@ -322,6 +433,8 @@ class OpenAIAdapter:
                 transformed.get("properties"), dict
             ):
                 nested_properties = transformed.get("properties", {})
+                if not isinstance(nested_properties, dict):
+                    raise ValueError("object schema properties must be an object")
                 transformed["type"] = "object"
                 transformed["required"] = list(nested_properties)
                 transformed["additionalProperties"] = False
@@ -352,17 +465,17 @@ class OpenAIAdapter:
         schema: dict[str, Any],
         repair_hint: str | None = None,
     ) -> ModelResult:
+        self.validate_request(observation, schema, repair_hint)
         strict_schema = self._strict_schema(schema)
-        request_bytes = self._request_size(observation, strict_schema, repair_hint)
-        if request_bytes > self.max_input_bytes:
-            raise ModelFailure(
-                "model input exceeds the configured bounded request size", model=self.model_id
-            )
-        if self._client is None:
-            raise ModelFailure("OpenAI API key is not configured", model=self.model_id)
         stage_name = getattr(stage, "value", stage)
         if not isinstance(stage_name, str) or stage_name not in {"forecast", "select", "respond"}:
             raise ModelFailure("model request stage is invalid", model=self.model_id)
+        if stage_name != observation["stage"]:
+            raise ModelFailure(
+                "model request stage does not match its observation", model=self.model_id
+            )
+        if self._client is None:
+            raise ModelFailure("OpenAI API key is not configured", model=self.model_id)
         instructions = self.instructions_template.format(stage=stage_name)
         payload: dict[str, Any] = {"observation": observation}
         if repair_hint:
