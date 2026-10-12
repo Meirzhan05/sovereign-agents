@@ -5,7 +5,26 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
-Stage = Literal["forecast", "select", "respond"]
+Stage = Literal["forecast", "select", "respond", "revise_notebook"]
+FailureCategory = Literal[
+    "connection",
+    "timeout",
+    "rate_limit",
+    "conflict",
+    "server",
+    "authentication",
+    "permission",
+    "quota",
+    "invalid_request",
+    "configuration",
+    "refusal",
+    "incomplete",
+    "budget",
+    "interruption",
+    "settlement_error",
+    "engine",
+    "unknown",
+]
 
 
 @dataclass(frozen=True)
@@ -26,12 +45,25 @@ class ModelResult:
 class ModelFailure(RuntimeError):
     """A safe, user-facing provider or model failure."""
 
-    def __init__(self, message: str, usage: Usage | None = None, model: str | None = None, invalid_output: bool = False) -> None:
+    def __init__(
+        self,
+        message: str,
+        usage: Usage | None = None,
+        model: str | None = None,
+        invalid_output: bool = False,
+        *,
+        category: FailureCategory = "unknown",
+        retryable: bool = False,
+        retry_after_seconds: float | None = None,
+    ) -> None:
         super().__init__(message)
         self.message = message
         self.usage = usage
         self.model = model
         self.invalid_output = invalid_output
+        self.category = category
+        self.retryable = retryable
+        self.retry_after_seconds = retry_after_seconds
 
 
 class ModelAdapter(Protocol):

@@ -33,6 +33,20 @@ def legal_offers(
                             if direction == "BUY"
                             else payment
                         )
+                        if "reserve_weights" in own_state:
+                            from .m4_rules import conditional_payoff
+
+                            payoff = conditional_payoff(
+                                own_state,
+                                {
+                                    "buyer": actor if direction == "BUY" else partner,
+                                    "seller": partner if direction == "BUY" else actor,
+                                    "resource": resource,
+                                    "quantity": quantity,
+                                    "payment": payment,
+                                },
+                                actor,
+                            )
                         offers[action] = {
                             "action_id": action,
                             "partner": partner,

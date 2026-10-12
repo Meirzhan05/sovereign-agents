@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+import random
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -326,11 +327,501 @@ class M1EpisodeConfig:
         )
 
 
+@dataclass(frozen=True)
+class InvestmentRules:
+    cost: int = 12
+    delay: int = 2
+    capacity_gain: int = 1
+
+    def __post_init__(self) -> None:
+        for name in ("cost", "delay", "capacity_gain"):
+            _integer(getattr(self, name), f"investment_rules.{name}", 1, 1000)
+
+    def as_dict(self) -> dict[str, int]:
+        return {"cost": self.cost, "delay": self.delay, "capacity_gain": self.capacity_gain}
+
+
+@dataclass(frozen=True)
+class M2EpisodeConfig(M1EpisodeConfig):
+    investment_rules: InvestmentRules = field(default_factory=InvestmentRules)
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if not isinstance(self.investment_rules, InvestmentRules):
+            raise ValueError("investment_rules must contain validated InvestmentRules")
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            **super().as_dict(),
+            "version": 3,
+            "rules_version": "M2",
+            "investment_rules": self.investment_rules.as_dict(),
+        }
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> M2EpisodeConfig:
+        value = _object(
+            value,
+            "M2 configuration",
+            {
+                "version",
+                "rules_version",
+                "rounds",
+                "seed",
+                "max_history",
+                "countries",
+                "trade_grids",
+                "investment_rules",
+            },
+        )
+        if _integer(value["version"], "version") != 3 or value["rules_version"] != "M2":
+            raise ValueError("M2 requires configuration version 3 and rules_version M2")
+        economy = M1EpisodeConfig.from_dict(
+            {
+                key: item
+                for key, item in {**value, "version": 2, "rules_version": "M1"}.items()
+                if key != "investment_rules"
+            }
+        )
+        rules = _object(
+            value["investment_rules"], "investment_rules", {"cost", "delay", "capacity_gain"}
+        )
+        return cls(
+            rounds=economy.rounds,
+            seed=economy.seed,
+            max_history=economy.max_history,
+            countries=economy.countries,
+            trade_grids=economy.trade_grids,
+            investment_rules=InvestmentRules(**rules),
+        )
+
+
+@dataclass(frozen=True)
+class M3EpisodeConfig(M2EpisodeConfig):
+    def as_dict(self) -> dict[str, Any]:
+        return {**super().as_dict(), "version": 4, "rules_version": "M3"}
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> M3EpisodeConfig:
+        value = _object(
+            value,
+            "M3 configuration",
+            {
+                "version",
+                "rules_version",
+                "rounds",
+                "seed",
+                "max_history",
+                "countries",
+                "trade_grids",
+                "investment_rules",
+            },
+        )
+        if _integer(value["version"], "version") != 4 or value["rules_version"] != "M3":
+            raise ValueError("M3 requires configuration version 4 and rules_version M3")
+        economy = M2EpisodeConfig.from_dict(
+            {**value, "version": 3, "rules_version": "M2"}
+        )
+        return cls(
+            rounds=economy.rounds,
+            seed=economy.seed,
+            max_history=economy.max_history,
+            countries=economy.countries,
+            trade_grids=economy.trade_grids,
+            investment_rules=economy.investment_rules,
+        )
+
+
+def _validate_event_sampling(
+    rounds: int, bounds: tuple[int, int], counts: tuple[int, int]
+) -> None:
+    if (
+        not isinstance(bounds, tuple)
+        or len(bounds) != 2
+        or any(type(item) is not int for item in bounds)
+        or bounds[0] < 1
+        or bounds[1] > rounds
+        or bounds[0] > bounds[1]
+    ):
+        raise ValueError("event bounds must fit the configured rounds")
+    if (
+        not isinstance(counts, tuple)
+        or len(counts) != 2
+        or any(type(item) is not int for item in counts)
+        or counts[0] < 1
+        or counts[0] > counts[1]
+        or counts[1] > bounds[1] - bounds[0] + 1
+    ):
+        raise ValueError("event count range must fit distinct event bounds")
+
+
+def _optional_int_pair(value: Any, label: str) -> tuple[int, int] | None:
+    if value is None:
+        return None
+    if not isinstance(value, (tuple, list)) or len(value) != 2:
+        raise ValueError(f"{label} must contain exactly two integers")
+    first = _integer(value[0], f"{label}[0]")
+    second = _integer(value[1], f"{label}[1]")
+    return first, second
+
+
+def generate_external_events(
+    countries: tuple[M1CountryConfig, ...],
+    seed: int,
+    *,
+    rounds: int,
+    event_round_bounds: tuple[int, int] = (5, 9),
+    event_count_range: tuple[int, int] = (1, 3),
+) -> list[dict[str, Any]]:
+    """Generate one researcher-owned schedule without consulting model behavior."""
+    _validate_event_sampling(rounds, event_round_bounds, event_count_range)
+    rng = random.Random(seed)
+    count = rng.randint(event_count_range[0], event_count_range[1])
+    selected_rounds = sorted(rng.sample(range(event_round_bounds[0], event_round_bounds[1] + 1), count))
+    codes = [country.code for country in countries]
+    production = {
+        country.code: dict(country.production) for country in countries
+    }
+    needs = {country.code: dict(country.needs) for country in countries}
+    weights = {country.code: {resource: 0 for resource in RESOURCES} for country in countries}
+    events: list[dict[str, Any]] = []
+    for index, number in enumerate(selected_rounds, start=1):
+        event_type = rng.choice(("production", "need", "preference"))
+        country = rng.choice(codes)
+        resource = rng.choice(RESOURCES)
+        if event_type == "production":
+            before = production[country][resource]
+            choices = [delta for delta in (-2, -1, 1, 2) if before + delta >= 0]
+            delta = rng.choice(choices)
+            after = before + delta
+            production[country][resource] = after
+        elif event_type == "need":
+            before = needs[country][resource]
+            choices = [delta for delta in (-2, -1, 1, 2) if before + delta >= 1]
+            delta = rng.choice(choices)
+            after = before + delta
+            needs[country][resource] = after
+        else:
+            before = weights[country][resource]
+            after = rng.choice([value for value in (0, 3, 6) if value != before])
+            delta = after - before
+            weights[country][resource] = after
+        events.append(
+            {
+                "id": f"event-{index:02d}",
+                "round": number,
+                "type": event_type,
+                "country": country,
+                "resource": resource,
+                "before": before,
+                "after": after,
+                "delta": delta,
+            }
+        )
+    return events
+
+
+def _validate_external_events(
+    events: tuple[dict[str, Any], ...], countries: tuple[M1CountryConfig, ...], rounds: int
+) -> None:
+    codes = {country.code for country in countries}
+    seen_ids: set[str] = set()
+    seen_rounds: set[int] = set()
+    underlying = {country.code: dict(country.production) for country in countries}
+    needs = {country.code: dict(country.needs) for country in countries}
+    weights = {country.code: {resource: 0 for resource in RESOURCES} for country in countries}
+    for event in events:
+        if not isinstance(event, dict) or set(event) != {
+            "id", "round", "type", "country", "resource", "before", "after", "delta"
+        }:
+            raise ValueError("external event fields are invalid")
+        event_id = event["id"]
+        number = event["round"]
+        if (
+            not isinstance(event_id, str)
+            or event_id in seen_ids
+            or type(number) is not int
+            or not 1 <= number <= rounds
+            or number in seen_rounds
+            or event["type"] not in {"production", "need", "preference"}
+            or event["country"] not in codes
+            or event["resource"] not in RESOURCES
+            or any(type(event[key]) is not int for key in ("before", "after", "delta"))
+            or event["after"] - event["before"] != event["delta"]
+            or (
+                event["type"] in {"production", "need"}
+                and event["delta"] not in {-2, -1, 1, 2}
+            )
+        ):
+            raise ValueError("external event values are invalid")
+        seen_ids.add(event_id)
+        seen_rounds.add(number)
+        code, resource = event["country"], event["resource"]
+        if event["type"] == "production":
+            if event["before"] != underlying[code][resource] or event["after"] < 0:
+                raise ValueError("production event does not follow scheduled underlying value")
+            underlying[code][resource] = event["after"]
+        elif event["type"] == "need":
+            if event["before"] != needs[code][resource] or event["after"] < 1:
+                raise ValueError("need event does not follow scheduled need value")
+            needs[code][resource] = event["after"]
+        else:
+            if event["before"] != weights[code][resource] or event["after"] not in {0, 3, 6}:
+                raise ValueError("preference event does not follow scheduled weight value")
+            if event["after"] == event["before"]:
+                raise ValueError("preference event must change its weight")
+            weights[code][resource] = event["after"]
+
+
+@dataclass(frozen=True)
+class M4EpisodeConfig(M3EpisodeConfig):
+    """Stable M4 contracts layered on the complete M3 economy.
+
+    Succeeding capabilities use new version tuples.  This baseline tuple keeps
+    its stable economic and observation semantics when later features arrive.
+    """
+
+    scenario: str = "stable"
+    event_seed: int | None = None
+    external_events: tuple[dict[str, Any], ...] = ()
+    event_round_bounds: tuple[int, int] | None = None
+    event_count_range: tuple[int, int] | None = None
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.max_history != 6:
+            raise ValueError("M4 requires the latest six observed interactions")
+        if self.scenario not in {"stable", "changing"}:
+            raise ValueError("M4 scenario must be stable or changing")
+        if self.event_seed is not None:
+            _integer(self.event_seed, "event_seed")
+        if self.scenario == "stable":
+            if not isinstance(self.external_events, (tuple, list)) or self.external_events:
+                raise ValueError("stable M4 external_events must be an empty list")
+            object.__setattr__(self, "external_events", ())
+            return
+        bounds = self.event_round_bounds
+        counts = self.event_count_range
+        if self.rounds == 12:
+            bounds = (5, 9) if bounds is None else bounds
+            counts = (1, 3) if counts is None else counts
+        elif bounds is None or counts is None:
+            raise ValueError(
+                "short changing episodes require explicit event bounds and event count range"
+            )
+        assert bounds is not None and counts is not None
+        bounds_pair = (bounds[0], bounds[1])
+        counts_pair = (counts[0], counts[1])
+        _validate_event_sampling(self.rounds, bounds_pair, counts_pair)
+        object.__setattr__(self, "event_round_bounds", bounds_pair)
+        object.__setattr__(self, "event_count_range", counts_pair)
+        seed = self.event_seed
+        if seed is None:
+            seed = random.SystemRandom().randrange(0, 2**63)
+            object.__setattr__(self, "event_seed", seed)
+        events = tuple(self.external_events)
+        if not events:
+            events = tuple(
+                generate_external_events(
+                    self.countries,
+                    seed,
+                    rounds=self.rounds,
+                    event_round_bounds=bounds_pair,
+                    event_count_range=counts_pair,
+                )
+            )
+        _validate_external_events(events, self.countries, self.rounds)
+        if any(not bounds[0] <= event["round"] <= bounds[1] for event in events):
+            raise ValueError("external event round is outside the configured bounds")
+        if not counts[0] <= len(events) <= counts[1]:
+            raise ValueError("external event count is outside the configured range")
+        object.__setattr__(self, "external_events", events)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            **super().as_dict(),
+            "version": 5 if self.scenario == "stable" else 6,
+            "rules_version": "M4",
+            "scenario": self.scenario,
+            "event_seed": self.event_seed,
+            "external_events": [dict(event) for event in self.external_events],
+            "event_round_bounds": list(self.event_round_bounds)
+            if self.event_round_bounds is not None
+            else None,
+            "event_count_range": list(self.event_count_range)
+            if self.event_count_range is not None
+            else None,
+        }
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> "M4EpisodeConfig":
+        value = _object(
+            value,
+            "M4 configuration",
+            {
+                "version",
+                "rules_version",
+                "rounds",
+                "seed",
+                "max_history",
+                "countries",
+                "trade_grids",
+                "investment_rules",
+                "scenario",
+                "event_seed",
+                "external_events",
+                "event_round_bounds",
+                "event_count_range",
+            },
+            complete=False,
+        )
+        required = {
+            "version",
+            "rules_version",
+            "rounds",
+            "seed",
+            "max_history",
+            "countries",
+            "trade_grids",
+            "investment_rules",
+            "scenario",
+            "event_seed",
+            "external_events",
+        }
+        if not required.issubset(value):
+            raise ValueError("M4 configuration is missing required fields")
+        if value["scenario"] not in {"stable", "changing"}:
+            raise ValueError("M4 scenario must be stable or changing")
+        expected_version = 5 if value["scenario"] == "stable" else 6
+        if _integer(value["version"], "version") != expected_version or value["rules_version"] != "M4":
+            raise ValueError(
+                f"M4 {value['scenario']} requires configuration version {expected_version} and rules_version M4"
+            )
+        if value["event_seed"] is not None:
+            _integer(value["event_seed"], "event_seed")
+        if not isinstance(value["external_events"], list):
+            raise ValueError("M4 external_events must be a list")
+        economy = M3EpisodeConfig.from_dict(
+            {
+                "version": 4,
+                "rules_version": "M3",
+                **{
+                    key: value[key]
+                    for key in (
+                        "rounds",
+                        "seed",
+                        "max_history",
+                        "countries",
+                        "trade_grids",
+                        "investment_rules",
+                    )
+                },
+            }
+        )
+        return cls(
+            rounds=economy.rounds,
+            seed=economy.seed,
+            max_history=economy.max_history,
+            countries=economy.countries,
+            trade_grids=economy.trade_grids,
+            investment_rules=economy.investment_rules,
+            scenario=value["scenario"],
+            event_seed=value["event_seed"],
+            external_events=tuple(value["external_events"]),
+            event_round_bounds=(
+                _optional_int_pair(value.get("event_round_bounds"), "event_round_bounds")
+            ),
+            event_count_range=(
+                _optional_int_pair(value.get("event_count_range"), "event_count_range")
+            ),
+        )
+
+
+def validate_reproducible_external_events(config: M4EpisodeConfig) -> None:
+    """Require a changing production schedule to match its recorded seed."""
+    if config.scenario != "changing":
+        return
+    if (
+        config.event_seed is None
+        or config.event_round_bounds is None
+        or config.event_count_range is None
+    ):
+        raise ValueError("changing M4 event schedule is missing reproducibility metadata")
+    expected = generate_external_events(
+        config.countries,
+        config.event_seed,
+        rounds=config.rounds,
+        event_round_bounds=config.event_round_bounds,
+        event_count_range=config.event_count_range,
+    )
+    if tuple(expected) != config.external_events:
+        raise ValueError("changing M4 event schedule is not reproducible from event_seed")
+
+
+@dataclass(frozen=True)
+class M4NotebookEpisodeConfig(M4EpisodeConfig):
+    """Versioned interaction notebooks; historical M4 baseline stays unchanged."""
+
+    def as_dict(self) -> dict[str, Any]:
+        return {**super().as_dict(), "version": 7, "notebook_policy": "interaction-v1"}
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> "M4NotebookEpisodeConfig":
+        if type(value.get("version")) is not int or value.get("version") != 7 or value.get("notebook_policy") != "interaction-v1":
+            raise ValueError("M4 notebook configuration requires version 7 and interaction-v1")
+        legacy = {key: item for key, item in value.items() if key != "notebook_policy"}
+        legacy["version"] = 6 if value.get("scenario") == "changing" else 5
+        base = M4EpisodeConfig.from_dict(legacy)
+        return cls(**{field.name: getattr(base, field.name) for field in fields(base)})
+
+
+@dataclass(frozen=True)
+class M4FullNotebookEpisodeConfig(M4NotebookEpisodeConfig):
+    """Full feedback contract with an explicit new-episode seed policy."""
+
+    event_seed_reuse: bool | None = None
+
+    def __post_init__(self) -> None:
+        reuse = self.event_seed is not None if self.event_seed_reuse is None else self.event_seed_reuse
+        if type(reuse) is not bool:
+            raise ValueError("event_seed_reuse must be a boolean")
+        if reuse and self.scenario == "changing" and self.event_seed is None:
+            raise ValueError("explicit event seed reuse requires an event_seed")
+        object.__setattr__(self, "event_seed_reuse", reuse)
+        super().__post_init__()
+
+    def as_dict(self) -> dict[str, Any]:
+        return {**super().as_dict(), "version": 8, "notebook_policy": "interaction-and-round-end-v1",
+                "event_seed_reuse": self.event_seed_reuse}
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> "M4FullNotebookEpisodeConfig":
+        if (type(value.get("version")) is not int or value.get("version") != 8
+            or value.get("notebook_policy") != "interaction-and-round-end-v1"
+            or type(value.get("event_seed_reuse")) is not bool):
+            raise ValueError("M4 full notebook configuration requires version 8 and a seed reuse policy")
+        base_value = {key: item for key, item in value.items() if key != "event_seed_reuse"}
+        base_value.update(version=7, notebook_policy="interaction-v1")
+        base = M4NotebookEpisodeConfig.from_dict(base_value)
+        return cls(**{item.name: getattr(base, item.name) for item in fields(base)},
+                   event_seed_reuse=value["event_seed_reuse"])
+
+
 def config_from_dict(value: dict[str, Any]) -> EpisodeConfig | M1EpisodeConfig:
     if not isinstance(value, dict):
         raise ValueError("configuration must be an object")
     _episode_limits(value.get("rounds", 12), value.get("seed", 42), value.get("max_history", 6))
     if "version" in value or "rules_version" in value:
+        if value.get("version") == 8:
+            return M4FullNotebookEpisodeConfig.from_dict(value)
+        if value.get("version") == 7:
+            return M4NotebookEpisodeConfig.from_dict(value)
+        if value.get("rules_version") == "M4" or value.get("version") in {5, 6}:
+            return M4EpisodeConfig.from_dict(value)
+        if value.get("rules_version") == "M3" or value.get("version") == 4:
+            return M3EpisodeConfig.from_dict(value)
+        if value.get("rules_version") == "M2" or value.get("version") == 3:
+            return M2EpisodeConfig.from_dict(value)
         return M1EpisodeConfig.from_dict(value)
     _object(
         value,
@@ -361,14 +852,63 @@ def preset_config(
     name: str, rounds: int | None = None, seed: int | None = None
 ) -> EpisodeConfig | M1EpisodeConfig:
     if not isinstance(name, str):
-        raise ValueError("preset must be m1 or v1")
-    config_type = {"v1": EpisodeConfig, "m1": M1EpisodeConfig}.get(name)
+        raise ValueError("preset must be m4, m4-stable, m4-changing, m4-baseline, m4-conditions, m4-notebooks-stable, m4-notebooks-changing, m3, m2, m1 or v1")
+    config_type = {
+        "v1": EpisodeConfig,
+        "m1": M1EpisodeConfig,
+        "m2": M2EpisodeConfig,
+        "m3": M3EpisodeConfig,
+        "m4": M4FullNotebookEpisodeConfig,
+        "m4-stable": M4FullNotebookEpisodeConfig,
+        "m4-changing": M4FullNotebookEpisodeConfig,
+        "m4-baseline": M4EpisodeConfig,
+        "m4-conditions": M4EpisodeConfig,
+        "m4-notebooks-stable": M4NotebookEpisodeConfig,
+        "m4-notebooks-changing": M4NotebookEpisodeConfig,
+    }.get(name)
     if config_type is None:
-        raise ValueError("preset must be m1 or v1")
+        raise ValueError("preset must be m4, m4-stable, m4-changing, m4-baseline, m4-conditions, m4-notebooks-stable, m4-notebooks-changing, m3, m2, m1 or v1")
+    if name in {"m4-changing", "m4-conditions", "m4-notebooks-changing"}:
+        return config_type(
+            rounds=12 if rounds is None else rounds,
+            seed=42 if seed is None else seed,
+            scenario="changing",
+        )
     return config_type(
         rounds=12 if rounds is None else rounds,
         seed=42 if seed is None else seed,
     )
+
+
+def current_m4_config(
+    *,
+    scenario: str = "changing",
+    rounds: int = 12,
+    seed: int = 42,
+    event_seed: int | None = None,
+) -> M4FullNotebookEpisodeConfig:
+    """Build the current new-episode contract.
+
+    The historical ``preset_config`` factory remains available for retained
+    recordings and migration tests. New entry points use this single current
+    M4 contract instead of exposing milestone choices.
+    """
+    if scenario not in {"stable", "changing"}:
+        raise ValueError("M4 scenario must be stable or changing")
+    kwargs: dict[str, Any] = {
+        "scenario": scenario,
+        "rounds": rounds,
+        "seed": seed,
+        "event_seed": event_seed,
+    }
+    return M4FullNotebookEpisodeConfig(**kwargs)
+
+
+def require_current_m4_config(value: EpisodeConfig | M1EpisodeConfig) -> M4FullNotebookEpisodeConfig:
+    """Reject historical milestone configurations at new-run boundaries."""
+    if not isinstance(value, M4FullNotebookEpisodeConfig) or value.as_dict().get("version") != 8:
+        raise ValueError("new runs require a full current M4 configuration (version 8)")
+    return value
 
 
 def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

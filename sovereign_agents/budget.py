@@ -12,7 +12,7 @@ import uuid
 from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, cast
 
 
 class BudgetError(RuntimeError):
@@ -20,7 +20,7 @@ class BudgetError(RuntimeError):
 
 
 class BudgetExceededError(BudgetError):
-    """Raised when a new reservation would exceed the configured ceiling."""
+    """Raised when a new reservation would exceed a retained numeric ceiling."""
 
 
 class BudgetStateError(BudgetError):
@@ -36,6 +36,18 @@ def _finite_number(value: Any, *, name: str, allow_zero: bool = True) -> float:
     return number
 
 
+def _budget_totals(state: dict[str, Any]) -> tuple[float, float, float, float | None]:
+    """Compute usage estimates and retained reservations from validated state."""
+    spent = sum(
+        entry.get("cost", 0.0) for entry in state["entries"] if entry["status"] == "reconciled"
+    )
+    reserved = sum(entry["estimate"] for entry in state["entries"] if entry["status"] == "pending")
+    total = spent + reserved
+    limit = state.get("ceiling")
+    remaining = None if limit is None else max(0.0, limit - total)
+    return spent, reserved, total, remaining
+
+
 class BudgetLedger:
     """An atomic JSON ledger whose reservations survive episode resets.
 
@@ -44,21 +56,36 @@ class BudgetLedger:
     second reservation rather than silently returning the unknown amount.
     """
 
-    _VERSION = 1
+    _VERSION = 2
+    _LEGACY_VERSION = 1
 
-    def __init__(self, path: Path | str | None = None, ceiling: float = 5.0) -> None:
+    def __init__(self, path: Path | str | None = None, ceiling: float | None = None) -> None:
         self.path = Path(path) if path is not None else None
         self._lock = threading.RLock()
-        self._requested_ceiling = self._validate_ceiling(ceiling)
+        self._requested_ceiling = (
+            None if ceiling is None else self._validate_ceiling(ceiling)
+        )
         with self._file_lock(reload=False):
             if self.path is not None and self.path.exists():
                 self._state = self._read_state(self._requested_ceiling)
             else:
-                self._state = {
-                    "version": self._VERSION,
-                    "ceiling": self._requested_ceiling,
-                    "entries": [],
-                }
+                if self._requested_ceiling is None:
+                    self._state = {
+                        "version": self._VERSION,
+                        "policy": {"kind": "uncapped", "limit": None},
+                        "ceiling": None,
+                        "entries": [],
+                    }
+                else:
+                    self._state = {
+                        "version": self._LEGACY_VERSION,
+                        "policy": {
+                            "kind": "legacy_ceiling",
+                            "limit": self._requested_ceiling,
+                        },
+                        "ceiling": self._requested_ceiling,
+                        "entries": [],
+                    }
                 self._atomic_write()
 
     @staticmethod
@@ -70,32 +97,101 @@ class BudgetLedger:
             raise BudgetStateError("ceiling must be finite and positive")
         return number
 
-    def _read_state(self, requested_ceiling: float) -> dict[str, Any]:
+    def _read_state(self, requested_ceiling: float | None) -> dict[str, Any]:
         assert self.path is not None
+        return self._read_existing_state(self.path, requested_ceiling)
+
+    @classmethod
+    def _read_existing_state(cls, path: Path, requested_ceiling: float | None) -> dict[str, Any]:
         try:
-            raw = self.path.read_text(encoding="utf-8")
+            raw = path.read_text(encoding="utf-8")
             decoded = json.loads(raw)
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise BudgetStateError("budget ledger is unreadable") from exc
         if not isinstance(decoded, dict):
             raise BudgetStateError("budget ledger must contain an object")
-        version = decoded.get("version", self._VERSION)
-        if version != self._VERSION:
+        version = decoded.get("version", cls._LEGACY_VERSION)
+        persisted_ceiling: float | None
+        if version == cls._LEGACY_VERSION:
+            persisted_ceiling = cls._validate_ceiling(decoded.get("ceiling"))
+            policy = {"kind": "legacy_ceiling", "limit": persisted_ceiling}
+        elif version == cls._VERSION:
+            policy = cls._validate_policy(decoded.get("policy"))
+            persisted_ceiling = cast(float | None, policy["limit"])
+            if persisted_ceiling is not None:
+                persisted_ceiling = cls._validate_ceiling(persisted_ceiling)
+        else:
             raise BudgetStateError("unsupported budget ledger version")
-        persisted_ceiling = self._validate_ceiling(decoded.get("ceiling"))
-        # A caller may not accidentally reconfigure an existing ledger.  The
-        # constructor's default is also checked, so a custom ledger cannot be
-        # opened with a different ceiling and silently changed.
-        if not math.isclose(persisted_ceiling, requested_ceiling, rel_tol=0, abs_tol=1e-12):
-            raise BudgetStateError("ledger ceiling does not match requested ceiling")
+        # A finite constructor argument remains an explicit fixture/legacy
+        # compatibility mode.  The uncapped default accepts either a new
+        # ledger or a legacy ledger for read-only inspection and migration.
+        if requested_ceiling is not None:
+            if persisted_ceiling is None or not math.isclose(
+                persisted_ceiling, requested_ceiling, rel_tol=0, abs_tol=1e-12
+            ):
+                raise BudgetStateError("ledger ceiling does not match requested ceiling")
         entries = decoded.get("entries")
         if not isinstance(entries, list):
             raise BudgetStateError("budget ledger entries must be a list")
         normalized: list[dict[str, Any]] = []
         ids: set[str] = set()
         for entry in entries:
-            normalized.append(self._validate_entry(entry, ids))
-        return {"version": self._VERSION, "ceiling": persisted_ceiling, "entries": normalized}
+            normalized.append(cls._validate_entry(entry, ids))
+        state = {
+            "version": version,
+            "ceiling": persisted_ceiling,
+            "entries": normalized,
+            "policy": policy,
+        }
+        if version == cls._VERSION:
+            previous = decoded.get("previous_policy")
+            if previous is None:
+                # Accept the short-lived development representation while
+                # keeping the public active policy normalized.
+                previous = decoded.get("policy", {}).get("previous")
+            if previous is not None:
+                state["previous_policy"] = cls._validate_policy(previous)
+                if state["previous_policy"]["kind"] != "legacy_ceiling":
+                    raise BudgetStateError("previous budget policy must be legacy")
+        return state
+
+    @staticmethod
+    def _validate_policy(value: Any) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            raise BudgetStateError("budget policy must be an object")
+        kind = value.get("kind")
+        limit = value.get("limit")
+        if kind == "uncapped":
+            if limit is not None:
+                raise BudgetStateError("uncapped budget policy limit must be null")
+            return {"kind": "uncapped", "limit": None}
+        if kind == "legacy_ceiling":
+            return {"kind": kind, "limit": BudgetLedger._validate_ceiling(limit)}
+        raise BudgetStateError("budget policy kind is invalid")
+
+    @classmethod
+    def peek(cls, path: Path | str, ceiling: float | None = None) -> dict[str, Any] | None:
+        """Read one coherent atomic-file snapshot without creating a ledger/lock.
+
+        This is display-only capacity. Reservation still uses the locked writer
+        boundary, so concurrent changes cannot bypass the ceiling.
+        """
+        target = Path(path)
+        if not target.exists():
+            return None
+        requested = None if ceiling is None else cls._validate_ceiling(ceiling)
+        state = cls._read_existing_state(target, requested)
+        spent, reserved, total, remaining = _budget_totals(state)
+        return {
+            "ceiling": state["ceiling"],
+            "policy": deepcopy(state["policy"]),
+            "limit": state["ceiling"],
+            "spent_estimate": spent,
+            "reserved": reserved,
+            "total_committed": total,
+            "remaining": remaining,
+            "entries": [dict(entry) for entry in state["entries"]],
+        }
 
     @staticmethod
     def _validate_entry(entry: Any, ids: set[str]) -> dict[str, Any]:
@@ -130,10 +226,14 @@ class BudgetLedger:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
-            "version": self._VERSION,
+            "version": self._state["version"],
             "ceiling": self._state["ceiling"],
             "entries": self._state["entries"],
         }
+        if self._state["version"] == self._VERSION:
+            payload["policy"] = self._state["policy"]
+            if self._state.get("previous_policy") is not None:
+                payload["previous_policy"] = self._state["previous_policy"]
         fd, temporary = tempfile.mkstemp(prefix=f".{self.path.name}.", dir=str(self.path.parent))
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -171,30 +271,23 @@ class BudgetLedger:
                 finally:
                     fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
-    def _totals(self) -> tuple[float, float, float, float]:
-        spent = sum(
-            entry.get("cost", 0.0)
-            for entry in self._state["entries"]
-            if entry["status"] == "reconciled"
-        )
-        reserved = sum(
-            entry["estimate"] for entry in self._state["entries"] if entry["status"] == "pending"
-        )
-        total = spent + reserved
-        remaining = max(0.0, self._state["ceiling"] - total)
-        return spent, reserved, total, remaining
-
     def snapshot(self) -> dict[str, Any]:
         with self._file_lock():
-            spent, reserved, total, remaining = self._totals()
-            return {
-                "ceiling": self._state["ceiling"],
-                "spent_estimate": spent,
-                "reserved": reserved,
-                "total_committed": total,
-                "remaining": remaining,
-                "entries": [dict(entry) for entry in self._state["entries"]],
-            }
+            return self._snapshot_unlocked()
+
+    def _snapshot_unlocked(self) -> dict[str, Any]:
+        spent, reserved, total, remaining = _budget_totals(self._state)
+        return {
+            "ceiling": self._state["ceiling"],
+            "policy": deepcopy(self._state["policy"]),
+            "previous_policy": deepcopy(self._state.get("previous_policy")),
+            "limit": self._state["ceiling"],
+            "spent_estimate": spent,
+            "reserved": reserved,
+            "total_committed": total,
+            "remaining": remaining,
+            "entries": [dict(entry) for entry in self._state["entries"]],
+        }
 
     def reserve(self, amount: float, metadata: dict[str, Any] | None = None) -> str:
         if isinstance(amount, bool) or not isinstance(amount, (int, float)):
@@ -208,8 +301,8 @@ class BudgetLedger:
         except (TypeError, ValueError) as exc:
             raise BudgetError("reservation metadata must be JSON serializable") from exc
         with self._file_lock():
-            _, _, _, remaining = self._totals()
-            if amount_float > remaining + 1e-12:
+            _, _, _, remaining = _budget_totals(self._state)
+            if remaining is not None and amount_float > remaining + 1e-12:
                 raise BudgetExceededError("budget ceiling would be exceeded")
             old_entries = deepcopy(self._state["entries"])
             reservation_id = uuid.uuid4().hex
@@ -268,4 +361,59 @@ class BudgetLedger:
         if not math.isfinite(value) or value <= 0:
             return False
         with self._file_lock():
-            return value <= self._totals()[3] + 1e-12
+            remaining = _budget_totals(self._state)[3]
+            return remaining is None or value <= remaining + 1e-12
+
+    def adopt_uncapped_policy(self, *, expected_ceiling: float | None = None) -> dict[str, Any]:
+        """Atomically migrate a legacy numeric policy to the uncapped policy.
+
+        The caller supplies the policy it observed when it prepared the writer
+        action.  A second writer that already changed the ledger is rejected,
+        rather than silently treating an old observation as current.
+        """
+        expected = None if expected_ceiling is None else self._validate_ceiling(expected_ceiling)
+        with self._file_lock():
+            current = self._state["policy"]
+            if current["kind"] != "legacy_ceiling":
+                raise BudgetStateError("stale uncapped-policy migration: ledger is already uncapped")
+            if expected is not None and not math.isclose(
+                current["limit"], expected, rel_tol=0, abs_tol=1e-12
+            ):
+                raise BudgetStateError("stale uncapped-policy migration")
+            old_state = deepcopy(self._state)
+            self._state["version"] = self._VERSION
+            self._state["policy"] = {
+                "kind": "uncapped",
+                "limit": None,
+            }
+            self._state["previous_policy"] = deepcopy(current)
+            self._state["ceiling"] = None
+            try:
+                self._atomic_write()
+            except Exception:
+                self._state = old_state
+                raise
+            return self._snapshot_unlocked()
+
+    def ensure_uncapped_policy(self) -> dict[str, Any]:
+        """Adopt the current legacy policy when needed for an explicit app action."""
+        with self._file_lock():
+            if self._state["policy"]["kind"] == "uncapped":
+                return self._snapshot_unlocked()
+            expected = self._state["policy"]["limit"]
+        return self.adopt_uncapped_policy(expected_ceiling=expected)
+
+
+# Keep this noncreating read boundary independent of the paid writer constructor.
+read_existing_budget = BudgetLedger.peek
+
+
+def open_application_ledger(path: Path | str) -> BudgetLedger:
+    """Open the shared ledger for an explicit paid application action.
+
+    New ledgers are already uncapped.  A legacy numeric policy is migrated at
+    this writer boundary, while read-only callers continue using ``peek``.
+    """
+    ledger = BudgetLedger(path)
+    ledger.ensure_uncapped_policy()
+    return ledger

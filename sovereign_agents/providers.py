@@ -8,11 +8,9 @@ import os
 from typing import Any
 
 from .contracts import ModelFailure, ModelResult, Usage
+from .recovery import classify_provider_exception
+from .versions import PROMPT_VERSIONS
 
-PROMPT_VERSIONS = {
-    "v1": "v1-autonomous-2026-10-07",
-    "M1": "m1-economy-2026-10-10",
-}
 INSTRUCTIONS_TEMPLATES = {
     rules: (
         f"You are a country agent in a synthetic {experiment}. "
@@ -22,8 +20,35 @@ INSTRUCTIONS_TEMPLATES = {
     for rules, experiment in {
         "v1": "energy-trading experiment",
         "M1": "food-and-energy trading experiment",
+        "M2": "food-and-energy trading and domestic-development experiment",
+        "M3": "food-and-energy trading, domestic-development and bounded-negotiation experiment",
+        "M4": "food-and-energy trading, domestic-development and bounded-negotiation experiment under changing-conditions contracts",
     }.items()
 }
+
+
+NOTEBOOK_INSTRUCTION_SUFFIXES = {
+    7: (
+        " Revise a private strategy notebook only at revise_notebook stages. "
+        "Its beliefs and plans are nonbinding; current state and legal rules take precedence. "
+        "Use only supplied observable evidence IDs and at most 200 words across its prose."
+    ),
+    8: (
+        " Revise a private strategy notebook only at revise_notebook stages, after each completed interaction "
+        "and after each own round-end consumption/shortage outcome. "
+        "Its beliefs and plans are nonbinding; current state and legal rules take precedence. "
+        "Use only supplied observable evidence IDs and at most 200 words across its prose."
+    ),
+}
+
+
+def _instructions_template(rules: str, contract_version: int | None) -> str:
+    suffix = (
+        NOTEBOOK_INSTRUCTION_SUFFIXES.get(contract_version, "")
+        if contract_version is not None
+        else ""
+    )
+    return INSTRUCTIONS_TEMPLATES[rules] + suffix
 
 
 class OpenAIAdapter:
@@ -51,14 +76,19 @@ class OpenAIAdapter:
         cache_write_rate_per_million: float = 0.125,
         output_rate_per_million: float = 0.50,
         rules_version: str = "v1",
+        contract_version: int | None = None,
         build_client: bool = True,
     ) -> None:
         if model_id != "gpt-6-luna":
             raise ValueError("provider is explicitly configured for gpt-6-luna")
-        if rules_version not in {"v1", "M1"}:
+        if rules_version not in PROMPT_VERSIONS:
             raise ValueError("unsupported economic rules version")
         self.rules_version = rules_version
-        self.prompt_version = PROMPT_VERSIONS[rules_version]
+        if contract_version is not None and (type(contract_version) is not int or contract_version not in {5, 6, 7, 8} or rules_version != "M4"):
+            raise ValueError("M4 contract version must be 5, 6, 7 or 8")
+        self.contract_version = contract_version
+        prompt_key = "M4-full-notebooks" if contract_version == 8 else "M4-notebooks" if contract_version == 7 else "M4-changing" if contract_version == 6 else rules_version
+        self.prompt_version = PROMPT_VERSIONS[prompt_key]
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
         if max_output_tokens <= 0 or max_output_tokens > 4096:
@@ -102,7 +132,7 @@ class OpenAIAdapter:
             "output": self.output_rate_per_million,
             "is_estimate": True,
         }
-        self.instructions_template = INSTRUCTIONS_TEMPLATES[rules_version]
+        self.instructions_template = _instructions_template(rules_version, contract_version)
         self.metadata: dict[str, Any] = {
             "provider": "openai",
             "model_id": self.model_id,
@@ -116,9 +146,7 @@ class OpenAIAdapter:
             "instructions_template": self.instructions_template,
         }
         self.last_response_metadata: dict[str, Any] = {}
-        self._client = (
-            client if client is not None or not build_client else self._build_client()
-        )
+        self._client = client if client is not None or not build_client else self._build_client()
 
     @classmethod
     def from_retained_session(cls, snapshot: dict[str, Any], previous: Any) -> "OpenAIAdapter":
@@ -215,6 +243,7 @@ class OpenAIAdapter:
             cache_write_rate_per_million=recorded_rate("cache_write"),
             output_rate_per_million=recorded_rate("output"),
             rules_version=rules_version,
+            contract_version=snapshot["schema_version"] if rules_version == "M4" else None,
             build_client=build_client,
         )
 
@@ -223,28 +252,28 @@ class OpenAIAdapter:
         snapshot: dict[str, Any], metadata: dict[str, Any], provider: dict[str, Any]
     ) -> str:
         schema_version = snapshot.get("schema_version", 1)
-        if type(schema_version) is not int or schema_version not in {1, 2}:
+        if type(schema_version) is not int or schema_version not in {1, 2, 3, 4, 5, 6, 7, 8}:
             raise ValueError("recording trace schema version is unsupported")
-        rules = "M1" if schema_version == 2 else "v1"
+        rules = {1: "v1", 2: "M1", 3: "M2", 4: "M3", 5: "M4", 6: "M4", 7: "M4", 8: "M4"}[schema_version]
         config = snapshot.get("config")
-        if rules == "M1":
+        if rules != "v1":
             if (
                 not isinstance(config, dict)
                 or type(config.get("version")) is not int
-                or config.get("version") != 2
-                or config.get("rules_version") != "M1"
+                or config.get("version") != schema_version
+                or config.get("rules_version") != rules
             ):
-                raise ValueError("recording M1 configuration version is invalid")
+                raise ValueError(f"recording {rules} configuration version is invalid")
             for key, expected in {
-                "config_version": 2,
-                "rules_version": "M1",
-                "observation_version": 3,
-                "schemas_version": 2,
-                "action_version": 2,
+                "config_version": schema_version,
+                "rules_version": rules,
+                "observation_version": schema_version + 1,
+                "schemas_version": schema_version,
+                "action_version": schema_version,
             }.items():
                 value = metadata.get(key)
                 if value != expected or type(value) is not type(expected):
-                    raise ValueError(f"recording M1 metadata has invalid {key}")
+                    raise ValueError(f"recording {rules} metadata has invalid {key}")
         else:
             if config is not None and (
                 not isinstance(config, dict) or "version" in config or "rules_version" in config
@@ -263,15 +292,16 @@ class OpenAIAdapter:
                     raise ValueError(f"recording legacy metadata has invalid {key}")
             if metadata.get("rules_version", "v1") != "v1" or metadata.get("config_version") == 2:
                 raise ValueError("recording legacy metadata has incompatible economic rules")
-        expected_prompt = PROMPT_VERSIONS[rules]
+        expected_prompt = PROMPT_VERSIONS["M4-full-notebooks" if schema_version == 8 else "M4-notebooks" if schema_version == 7 else "M4-changing" if schema_version == 6 else rules]
         for source in (metadata, provider):
-            if (rules == "M1" or "prompt_version" in source) and source.get(
+            if (rules != "v1" or "prompt_version" in source) and source.get(
                 "prompt_version"
             ) != expected_prompt:
                 raise ValueError("recording prompt version is unsupported or incompatible")
-        if (rules == "M1" or "instructions_template" in provider) and provider.get(
+        expected_instructions = _instructions_template(rules, schema_version)
+        if (rules != "v1" or "instructions_template" in provider) and provider.get(
             "instructions_template"
-        ) != INSTRUCTIONS_TEMPLATES[rules]:
+        ) != expected_instructions:
             raise ValueError("recording instructions are unsupported or incompatible")
         return rules
 
@@ -319,7 +349,7 @@ class OpenAIAdapter:
         if (
             not isinstance(observation, dict)
             or not isinstance(observation.get("stage"), str)
-            or observation["stage"] not in {"forecast", "select", "respond"}
+            or observation["stage"] not in ({"forecast", "select", "respond", "revise_notebook"} if self.contract_version in {7, 8} else {"forecast", "select", "respond"})
         ):
             raise ModelFailure("model request stage is invalid", model=self.model_id)
         try:
@@ -468,7 +498,10 @@ class OpenAIAdapter:
         self.validate_request(observation, schema, repair_hint)
         strict_schema = self._strict_schema(schema)
         stage_name = getattr(stage, "value", stage)
-        if not isinstance(stage_name, str) or stage_name not in {"forecast", "select", "respond"}:
+        allowed_stages = {"forecast", "select", "respond"}
+        if self.contract_version in {7, 8}:
+            allowed_stages.add("revise_notebook")
+        if not isinstance(stage_name, str) or stage_name not in allowed_stages:
             raise ModelFailure("model request stage is invalid", model=self.model_id)
         if stage_name != observation["stage"]:
             raise ModelFailure(
@@ -501,8 +534,13 @@ class OpenAIAdapter:
         except Exception as exc:
             # Provider exceptions can include request bodies or credentials. Do
             # not copy their text into traces or UI errors.
+            info = classify_provider_exception(exc)
             raise ModelFailure(
-                f"OpenAI request failed ({type(exc).__name__})", model=self.model_id
+                f"OpenAI request failed ({type(exc).__name__})",
+                model=self.model_id,
+                category=info.category,
+                retryable=info.retryable,
+                retry_after_seconds=info.retry_after_seconds,
             ) from exc
 
         response_model = self.model_id
@@ -521,7 +559,10 @@ class OpenAIAdapter:
         status = self._value(response, "status")
         if status == "incomplete" or self._value(response, "incomplete_details") is not None:
             raise ModelFailure(
-                "OpenAI returned an incomplete response", usage=usage, model=response_model
+                "OpenAI returned an incomplete response",
+                usage=usage,
+                model=response_model,
+                category="incomplete",
             )
         if status != "completed":
             raise ModelFailure(
@@ -531,22 +572,31 @@ class OpenAIAdapter:
             )
         if self._value(response, "refusal") or self._value(response, "refusal_message"):
             raise ModelFailure(
-                "OpenAI refused the structured response", usage=usage, model=response_model
+                "OpenAI refused the structured response",
+                usage=usage,
+                model=response_model,
+                category="refusal",
             )
         for item in self._value(response, "output", []) or []:
             for content in self._value(item, "content", []) or []:
                 if self._value(content, "type") == "refusal" or self._value(content, "refusal"):
                     raise ModelFailure(
-                        "OpenAI refused the structured response", usage=usage, model=response_model
+                        "OpenAI refused the structured response",
+                        usage=usage,
+                        model=response_model,
+                        category="refusal",
                     )
         text = self._response_text(response)
         if not text:
             raise ModelFailure(
                 "OpenAI returned no structured response", usage=usage, model=response_model
             )
+        def reject_constant(value: str) -> None:
+            raise ValueError(f"invalid numeric constant {value}")
+
         try:
-            data = json.loads(text)
-        except json.JSONDecodeError as exc:
+            data = json.loads(text, parse_constant=reject_constant)
+        except (json.JSONDecodeError, ValueError) as exc:
             raise self._invalid_output_failure(
                 "OpenAI returned malformed JSON", usage, response_model
             ) from exc

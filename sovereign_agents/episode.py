@@ -6,17 +6,31 @@ import json
 import math
 import random
 import re
+import time
 import uuid
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from .config import EpisodeConfig, M1CountryConfig, M1EpisodeConfig, config_from_dict
+from .config import (
+    EpisodeConfig,
+    M1CountryConfig,
+    M1EpisodeConfig,
+    M2EpisodeConfig,
+    M3EpisodeConfig,
+    M4EpisodeConfig,
+    M4FullNotebookEpisodeConfig,
+    M4NotebookEpisodeConfig,
+    config_from_dict,
+    validate_reproducible_external_events,
+)
 from .contracts import ModelAdapter, ModelFailure, ModelResult, Stage
 from .m1_rules import legal_offers, selection_reference
-from .trace import TraceStore
+from .recovery import automatic_retry_delay
+from .trace import MAX_TRACE_BYTES, TraceStore, encode_trace
+from .versions import PROMPT_VERSIONS
 
 
 class EpisodeController:
@@ -29,14 +43,56 @@ class EpisodeController:
         *,
         trace_dir: Path | None = None,
         ledger: Any | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+        _restore_recording: bool = False,
     ) -> None:
         self.config = config or EpisodeConfig()
+        if isinstance(self.config, M4FullNotebookEpisodeConfig) and self.config.scenario == "changing" and not self.config.event_seed_reuse and not _restore_recording:
+            self.config = replace(self.config, event_seed=None, external_events=(), event_seed_reuse=False)
         self.is_m1 = isinstance(self.config, M1EpisodeConfig)
+        self.is_m2 = isinstance(self.config, M2EpisodeConfig)
+        self.is_m3 = isinstance(self.config, M3EpisodeConfig)
+        self.is_m4 = isinstance(self.config, M4EpisodeConfig)
+        self.has_notebooks = isinstance(self.config, M4NotebookEpisodeConfig)
+        self.has_round_feedback = isinstance(self.config, M4FullNotebookEpisodeConfig)
+        self.schema_version = (
+            8 if self.has_round_feedback else 7 if self.has_notebooks
+            else 6 if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing"
+            else 5 if self.is_m4
+            else 4 if self.is_m3
+            else 3 if self.is_m2
+            else 2 if self.is_m1
+            else 1
+        )
         if adapter is None:
             raise ValueError("EpisodeController requires an explicit model adapter")
+        if self.is_m2:
+            rules = self.config.as_dict()["rules_version"]
+            configured_rules = getattr(adapter, "rules_version", None)
+            if configured_rules is not None:
+                if configured_rules != rules:
+                    raise ValueError("configured model adapter rules do not match the episode")
+                expected_prompt = PROMPT_VERSIONS[
+                    "M4-full-notebooks" if self.has_round_feedback else "M4-notebooks" if self.has_notebooks
+                    else "M4-changing"
+                    if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing"
+                    else rules
+                ]
+                if getattr(adapter, "prompt_version", None) != expected_prompt:
+                    raise ValueError("configured model adapter prompt does not match the episode")
         self.adapter: ModelAdapter = adapter
+        if self.is_m3:
+            declared_prompt = getattr(adapter, "prompt_version", None)
+            expected_prompt = PROMPT_VERSIONS[
+                "M4-full-notebooks" if self.has_round_feedback else "M4-notebooks" if self.has_notebooks else "M4-changing" if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing" else "M4" if self.is_m4 else "M3"
+            ]
+            if declared_prompt is not None and declared_prompt != expected_prompt:
+                raise ValueError(
+                    f"{'M4' if self.is_m4 else 'M3'} adapter prompt version does not match the episode contract"
+                )
         self.trace_dir = Path(trace_dir) if trace_dir else None
         self.ledger = ledger
+        self._sleep = sleep
         if self.adapter.mode == "live" and self.trace_dir is None:
             ledger_path = getattr(ledger, "path", None)
             if ledger_path is not None:
@@ -46,6 +102,8 @@ class EpisodeController:
         self.completed_at: str | None = None
         self.source_mode = self.adapter.mode
         self.mode = self.source_mode
+        if self.source_mode == "live" and isinstance(self.config, M4EpisodeConfig):
+            validate_reproducible_external_events(self.config)
         self.trace_metadata = self._build_trace_metadata()
         self._initialize_state()
 
@@ -69,6 +127,16 @@ class EpisodeController:
                     "need": country.need,
                 }
             self.countries[country.code] = state
+            if self.is_m2:
+                state["investments"] = []
+            if self.is_m4:
+                assert isinstance(self.config, M4EpisodeConfig)
+                assert isinstance(country, M1CountryConfig)
+                state["underlying_production"] = dict(country.production)
+                state["investment_production"] = {resource: 0 for resource in ("food", "energy")}
+                if self.config.scenario == "changing" or self.has_notebooks:
+                    state["reserve_weights"] = {resource: 0 for resource in ("food", "energy")}
+                    state["condition_changes"] = []
         self.histories: dict[str, list[dict[str, Any]]] = {
             country: [] for country in self.countries
         }
@@ -91,15 +159,35 @@ class EpisodeController:
         self._progress_callback: Callable[[dict[str, Any]], None] | None = None
         self._round_opening: dict[str, dict[str, int]] = {}
         self._failed_request_recorded = False
+        self.notebooks: dict[str, dict[str, Any] | None] = {code: None for code in self.countries}
+        self.notebook_revisions: list[dict[str, Any]] = []
+        self.notebook_queue: list[dict[str, Any]] = []
 
     def _build_trace_metadata(self) -> dict[str, Any]:
         provider_metadata = getattr(self.adapter, "metadata", None)
+        m4 = self.is_m4
+        m4_prompt = (
+            "M4-full-notebooks" if self.has_round_feedback else "M4-notebooks" if self.has_notebooks else "M4-changing" if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing" else "M4"
+        ) if m4 else "M3"
         return {
-            "config_version": 2 if self.is_m1 else "v1-autonomous-2",
-            "prompt_version": getattr(self.adapter, "prompt_version", "v1"),
-            "observation_version": 3 if self.is_m1 else 2,
-            "schemas_version": 2 if self.is_m1 else 1,
-            **({"rules_version": "M1", "action_version": 2} if self.is_m1 else {}),
+            "config_version": self.schema_version if self.is_m1 else "v1-autonomous-2",
+            "prompt_version": (
+                PROMPT_VERSIONS[m4_prompt]
+                if m4
+                else PROMPT_VERSIONS[self.config.as_dict()["rules_version"]]
+                if self.is_m2
+                else getattr(self.adapter, "prompt_version", "v1")
+            ),
+            "observation_version": self.schema_version + 1 if self.is_m1 else 2,
+            "schemas_version": self.schema_version,
+            **(
+                {
+                    "rules_version": self.config.as_dict()["rules_version"],
+                    "action_version": self.schema_version,
+                }
+                if self.is_m1
+                else {}
+            ),
             "provider": deepcopy(provider_metadata)
             if isinstance(provider_metadata, dict)
             else None,
@@ -130,7 +218,7 @@ class EpisodeController:
             else self._budget_snapshot
         )
         return {
-            "schema_version": 2 if self.is_m1 else 1,
+            "schema_version": self.schema_version,
             "run_id": self.run_id,
             "created_at": self.created_at,
             "completed_at": self.completed_at,
@@ -153,6 +241,14 @@ class EpisodeController:
             "budget": deepcopy(budget),
             "turn_order": list(self._turn_order),
             "operation_ids": sorted(self._seen_operations),
+            **({
+                "notebooks": deepcopy(self.notebooks),
+                "notebook_revisions": deepcopy(self.notebook_revisions),
+                "notebook_queue": deepcopy(self.notebook_queue),
+            } if self.has_notebooks else {}),
+            **({"economic_rounds_completed": len(self.rounds),
+                "notebook_rounds_completed": sum(event["type"] == "round_feedback_completed" for event in self.events)}
+               if self.has_round_feedback else {}),
         }
 
     def advance_round(
@@ -219,6 +315,7 @@ class EpisodeController:
                     "stage": self.stage,
                     "country": (self.error or {}).get("country"),
                     "request_count": len(self.requests),
+                    **self._notebook_operation_fields(self.stage),
                 }
             )
         self.status = "ready"
@@ -259,6 +356,8 @@ class EpisodeController:
         if self.mode == "replay":
             return self.snapshot()
         self.export()
+        if isinstance(self.config, M4FullNotebookEpisodeConfig) and self.config.scenario == "changing" and not self.config.event_seed_reuse:
+            self.config = replace(self.config, event_seed=None, external_events=(), event_seed_reuse=False)
         self.run_id = uuid.uuid4().hex
         self.created_at = datetime.now(timezone.utc).isoformat()
         self.completed_at = None
@@ -269,7 +368,7 @@ class EpisodeController:
 
     def export(self) -> str:
         snapshot = self.snapshot()
-        text = json.dumps(snapshot, sort_keys=True, indent=2)
+        text = encode_trace(snapshot)
         if self.trace_dir is not None:
             TraceStore(self.trace_dir).save(self.run_id, snapshot)
         return text
@@ -280,6 +379,7 @@ class EpisodeController:
         controller = cls(
             config=config_from_dict(snapshot["config"]),
             adapter=_ReplayAdapter(snapshot.get("model_id")),
+            _restore_recording=True,
         )
         controller._restore_snapshot(snapshot)
         controller.source_mode = snapshot["source_mode"]
@@ -300,7 +400,7 @@ class EpisodeController:
         if snapshot.get("mode") == "replay":
             raise ValueError("replay traces cannot be resumed with a model adapter")
         observation_version = snapshot.get("metadata", {}).get("observation_version")
-        if observation_version != (3 if snapshot["schema_version"] == 2 else 2):
+        if observation_version != snapshot["schema_version"] + 1:
             raise ValueError("trace observation version is not supported for resume")
         if original_mode != getattr(adapter, "mode", None):
             raise ValueError("resume adapter mode does not match the recorded run")
@@ -334,10 +434,21 @@ class EpisodeController:
             adapter=adapter,
             ledger=ledger,
             trace_dir=trace_dir,
+            _restore_recording=True,
         )
         controller._restore_snapshot(snapshot)
         controller.mode = getattr(adapter, "mode", "live")
         controller.source_mode = controller.mode
+        if controller.has_notebooks and controller.status == "ready" and controller.notebook_queue:
+            from .m1_inputs import INTERRUPTION_MESSAGE
+
+            controller.stage = "revise_notebook"
+            controller._request_country = controller.notebook_queue[0]["country"]
+            controller._set_error(
+                ModelFailure(INTERRUPTION_MESSAGE, model="engine", category="interruption"),
+                interrupted=True,
+            )
+            controller._persist_checkpoint()
         if controller.is_m1 and controller.status == "ready" and controller._current_turn:
             from .m1_inputs import INTERRUPTION_MESSAGE
 
@@ -345,27 +456,51 @@ class EpisodeController:
             next_stage = None
             country = current["actor"]
             if not current.get("forecast_committed"):
-                if any(action != "HOLD" for action in current["offers"]):
+                from .m2_rules import trade_actions
+
+                if any(action != "HOLD" for action in trade_actions(current["offers"])):
                     next_stage = "forecast"
+                elif controller.is_m2:
+                    current["forecast_committed"] = True
+                    current["forecasts"] = {}
+                    controller.events.append(
+                        {
+                            "type": "forecast_committed",
+                            "round": controller.round,
+                            "actor": country,
+                            "source": "engine-no-candidates",
+                        }
+                    )
+                    next_stage = "select"
             elif current.get("choice") is None:
                 next_stage = "select"
-            elif current["choice"]["action_id"] != "HOLD" and current.get("executed") is None:
+            elif (
+                current["choice"]["action_id"] != "HOLD"
+                and not current["choice"]["action_id"].startswith("INVEST_")
+                and current.get("executed") is None
+            ):
                 next_stage = "respond"
-                country = current["offers"][current["choice"]["action_id"]]["partner"]
+                if controller.is_m3 and (current.get("response") or {}).get("decision") == "COUNTER":
+                    # The initiator owns both the counter-response request and
+                    # the retained settlement boundary after that response.
+                    country = current["actor"]
+                else:
+                    country = current["offers"][current["choice"]["action_id"]]["partner"]
             if next_stage is not None:
                 controller.stage = next_stage
                 controller._request_country = country
                 controller._failed_request_recorded = False
                 controller._set_error(
-                    ModelFailure(INTERRUPTION_MESSAGE, model="engine"), interrupted=True
+                    ModelFailure(INTERRUPTION_MESSAGE, model="engine", category="interruption"),
+                    interrupted=True,
                 )
                 controller._persist_checkpoint()
         return controller
 
     @classmethod
     def _validated_snapshot(cls, text: str) -> dict[str, Any]:
-        if not isinstance(text, str) or len(text.encode("utf-8")) > 5_000_000:
-            raise ValueError("trace is missing or exceeds the 5 MB limit")
+        if not isinstance(text, str) or len(text.encode("utf-8")) > MAX_TRACE_BYTES:
+            raise ValueError("trace is missing or exceeds the 25 MB limit")
 
         def reject_constant(value: str) -> None:
             raise ValueError(f"invalid numeric constant {value}")
@@ -374,6 +509,34 @@ class EpisodeController:
             snapshot = json.loads(text, parse_constant=reject_constant)
         except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
             raise ValueError("trace is not valid JSON") from exc
+        if isinstance(snapshot, dict) and snapshot.get("schema_version") in {7, 8}:
+            from .notebook_trace import validate_notebook_snapshot
+
+            validated = validate_notebook_snapshot(snapshot)
+            if validated.get("source_mode") == "live":
+                notebook_config = config_from_dict(validated["config"])
+                assert isinstance(notebook_config, M4NotebookEpisodeConfig)
+                validate_reproducible_external_events(notebook_config)
+            return validated
+        if isinstance(snapshot, dict) and snapshot.get("schema_version") in {5, 6}:
+            from .m3_trace import validate_m3_snapshot
+
+            validated = validate_m3_snapshot(snapshot)
+            if validated.get("source_mode") == "live":
+                raw_config = validated.get("config")
+                if isinstance(raw_config, dict):
+                    config = config_from_dict(raw_config)
+                    if isinstance(config, M4EpisodeConfig):
+                        validate_reproducible_external_events(config)
+            return validated
+        if isinstance(snapshot, dict) and snapshot.get("schema_version") == 4:
+            from .m3_trace import validate_m3_snapshot
+
+            return validate_m3_snapshot(snapshot)
+        if isinstance(snapshot, dict) and snapshot.get("schema_version") == 3:
+            from .m2_trace import validate_m2_snapshot
+
+            return validate_m2_snapshot(snapshot)
         if isinstance(snapshot, dict) and snapshot.get("schema_version") == 2:
             from .m1_trace import validate_m1_snapshot
 
@@ -532,7 +695,7 @@ class EpisodeController:
         self.trace_metadata = deepcopy(snapshot["metadata"]) if "metadata" in snapshot else {}
         self.countries = deepcopy(snapshot["countries"])
         self.histories = {
-            code: [self._project_history_entry(entry) for entry in entries]
+            code: [self._restore_history_entry(entry) for entry in entries]
             for code, entries in snapshot["histories"].items()
         }
         self.round = int(snapshot["round"])
@@ -552,6 +715,10 @@ class EpisodeController:
         self._turn_index = int(pending.get("turn_index", 0))
         self._current_turn = deepcopy(pending.get("current_turn"))
         self._round_opening = deepcopy(pending.get("round_opening", {}))
+        if self.has_notebooks:
+            self.notebooks = deepcopy(snapshot["notebooks"])
+            self.notebook_revisions = deepcopy(snapshot["notebook_revisions"])
+            self.notebook_queue = deepcopy(snapshot["notebook_queue"])
         if self._current_turn is not None:
             self._current_turn.setdefault(
                 "forecast_committed", bool(self._current_turn.get("forecasts"))
@@ -579,7 +746,23 @@ class EpisodeController:
         }
         return {key: deepcopy(value) for key, value in entry.items() if key in allowed}
 
+    def _restore_history_entry(self, entry: dict[str, Any]) -> dict[str, Any]:
+        if self.is_m3:
+            from .m3_inputs import history_entry
+
+            return history_entry(entry)
+        if self.is_m2:
+            from .m2_inputs import history_entry
+
+            return history_entry(entry)
+        return self._project_history_entry(entry)
+
     def _run_round(self) -> None:
+        finishing_feedback = bool(self.has_round_feedback and self.notebook_queue
+                                  and self.notebook_queue[0]["trigger"]["kind"] == "round_end")
+        self._revise_pending_notebooks()
+        if finishing_feedback:
+            return
         if self.round > self.config.rounds:
             self.status = "complete"
             self.completed_at = datetime.now(timezone.utc).isoformat()
@@ -593,13 +776,92 @@ class EpisodeController:
             self._run_turn(self._current_turn)
             self.turns.append(deepcopy(self._current_turn))
             self._append_histories(self._current_turn)
+            if self.has_notebooks:
+                from .notebooks import interaction_trigger, revision_participants
+
+                trigger = interaction_trigger(self._current_turn, len(self.turns) - 1)
+                if trigger is not None:
+                    self.notebook_queue = [
+                        {"country": code, "trigger": deepcopy(trigger),
+                         "operation_id": f"notebook:{trigger['evidence_id']}:{code}"}
+                        for code in revision_participants(self._current_turn)
+                    ]
             self._current_turn = None
             self._turn_index += 1
             self._persist_checkpoint()
+            self._revise_pending_notebooks()
         self._consume_and_complete_round()
+        if self.has_round_feedback:
+            from .notebooks import round_feedback_trigger
+
+            self.notebook_queue = [
+                {"country": country.code, "trigger": round_feedback_trigger(self.round - 1, country.code),
+                 "operation_id": f"notebook:round-end:{self.round - 1}:{country.code}:{country.code}"}
+                for country in self.config.countries
+            ]
+            self._persist_checkpoint()
+            self._revise_pending_notebooks()
         self._notify_progress()
 
+    def _notebook_operation_fields(self, stage: str) -> dict[str, Any]:
+        if stage != "revise_notebook" or not self.notebook_queue:
+            return {}
+        item = self.notebook_queue[0]
+        return {"actor": item["trigger"]["actor"], "operation_id": item["operation_id"],
+                **({"round": item["trigger"]["round"]} if self.has_round_feedback else {})}
+
+    def _revise_pending_notebooks(self) -> None:
+        if not self.has_notebooks:
+            return
+        from .notebooks import (
+            NOTEBOOK_LABEL,
+            notebook_schema,
+            observed_own_facts,
+            revision_observation,
+            validate_notebook,
+        )
+
+        while self.notebook_queue:
+            item = self.notebook_queue[0]
+            country = item["country"]
+            self.stage = "revise_notebook"
+            observation = revision_observation(
+                country, self.countries[country], self.notebooks[country], self.turns,
+                item["trigger"],
+                own_evidence=observed_own_facts(self.countries[country], self.rounds, country)
+                if self.has_round_feedback else None,
+            )
+            self._notify_progress()
+            _result, notebook = self._validated_stage(
+                "revise_notebook", country, observation, notebook_schema(),
+                lambda result: validate_notebook(result.data, observation["observable_evidence_ids"]),
+            )
+            self.notebooks[country] = notebook
+            self.notebook_revisions.append({
+                **deepcopy(item), "label": NOTEBOOK_LABEL,
+                "version": sum(update["country"] == country for update in self.notebook_revisions) + 1,
+                "request_index": len(self.requests) - 1, "notebook": deepcopy(notebook),
+            })
+            self.notebook_queue.pop(0)
+            self.stage = "ready"
+            # The final accepted revision and its bookkeeping share one atomic
+            # trace save; no durable empty-queue state lacks the completion marker.
+            if self.has_round_feedback and not self.notebook_queue and item["trigger"]["kind"] == "round_end":
+                self.events.append({"type": "round_feedback_completed", "round": item["trigger"]["round"],
+                                    "countries": [country.code for country in self.config.countries]})
+                if self.round > self.config.rounds:
+                    self.status = "complete"
+                    self.completed_at = datetime.now(timezone.utc).isoformat()
+            self._persist_checkpoint()
+            self._notify_progress()
+
     def _start_round(self) -> None:
+        if self.is_m4:
+            self._apply_scenario_events(self.round)
+        if self.is_m2:
+            from .m2_rules import mature_projects
+
+            self.events.extend(mature_projects(self.countries, self.round))
         if self.is_m1:
             self._round_opening = {
                 code: dict(state["reserves"]) for code, state in self.countries.items()
@@ -620,6 +882,53 @@ class EpisodeController:
             {"type": "production", "round": self.round, "order": list(self._turn_order)}
         )
 
+    def _apply_scenario_events(self, round_number: int) -> None:
+        """Apply the already-sampled M4 schedule exactly once at round start."""
+        if not self.is_m4:
+            return
+        assert isinstance(self.config, M4EpisodeConfig)
+        for event in self.config.external_events:
+            if event["round"] != round_number:
+                continue
+            state = self.countries[event["country"]]
+            resource = event["resource"]
+            event_type = event["type"]
+            if event_type == "production":
+                state["underlying_production"][resource] = event["after"]
+                state["production"][resource] = (
+                    event["after"] + state["investment_production"][resource]
+                )
+            elif event_type == "need":
+                state["needs"][resource] = event["after"]
+            else:
+                state["reserve_weights"][resource] = event["after"]
+            state["condition_changes"].append(
+                {
+                    "evidence_id": event["id"],
+                    "round": round_number,
+                    "type": event_type,
+                    "resource": resource,
+                    "before": event["before"],
+                    "after": event["after"],
+                    "current_need": state["needs"][resource],
+                    "current_production": state["production"][resource],
+                    "current_weight": state["reserve_weights"][resource],
+                }
+            )
+            self.events.append(
+                {
+                    "type": "scenario_event",
+                    "event_id": event["id"],
+                    "round": round_number,
+                    "country": event["country"],
+                    "resource": resource,
+                    "change_type": event_type,
+                    "before": event["before"],
+                    "after": event["after"],
+                    "delta": event["delta"],
+                }
+            )
+
     def _new_turn(self, actor: str) -> dict[str, Any]:
         return {
             "round": self.round,
@@ -634,22 +943,39 @@ class EpisodeController:
             "before": deepcopy(self.countries),
             "after": None,
             "comparator": None,
+            **({"investment": None} if self.is_m2 else {}),
+            **(
+                {
+                    "counter_offers": {},
+                    "counter_offer": None,
+                    "counter_response": None,
+                    "final_offer": None,
+                    "original_offer": None,
+                    "original_executed": None,
+                    "messages": [],
+                }
+                if self.is_m3
+                else {}
+            ),
         }
 
     def _run_turn(self, turn: dict[str, Any]) -> None:
         actor = turn["actor"]
         legal = turn["offers"] if turn.get("forecast_committed") else self._legal_offers(actor)
         turn["offers"] = legal
+        from .m2_rules import trade_actions
+
+        trade_menu = trade_actions(legal)
         if not turn.get("forecast_committed", False):
             self.stage = "forecast"
             self._notify_progress()
-            if any(action != "HOLD" for action in legal):
+            if any(action != "HOLD" for action in trade_menu):
                 forecast_result, forecasts = self._validated_stage(
                     "forecast",
                     actor,
-                    self._forecast_observation(actor, legal),
-                    self._forecast_schema(legal),
-                    lambda result: self._validate_forecast(result.data, legal),
+                    self._forecast_observation(actor, trade_menu),
+                    self._forecast_schema(trade_menu),
+                    lambda result: self._validate_forecast(result.data, trade_menu),
                 )
                 turn["forecasts"] = forecasts
             else:
@@ -663,10 +989,11 @@ class EpisodeController:
                     }
                 )
             turn["forecast_committed"] = True
-            if any(action != "HOLD" for action in legal):
+            if any(action != "HOLD" for action in trade_menu):
                 self.events.append(
                     {"type": "forecast_committed", "round": self.round, "actor": actor}
                 )
+            self._persist_checkpoint()
             self._notify_progress()
         if not turn["choice"]:
             self.stage = "select"
@@ -680,13 +1007,57 @@ class EpisodeController:
             )
             turn["choice"] = choice
             chosen = choice["action_id"]
-            turn["comparator"] = selection_reference(legal, turn["forecasts"], chosen)
+            turn["comparator"] = (
+                None
+                if legal[chosen].get("kind") == "investment"
+                else selection_reference(trade_menu, turn["forecasts"], chosen)
+            )
             turn["chosen_probability"] = turn["forecasts"].get(chosen)
+            if self.is_m3 and legal[chosen].get("kind") not in {"investment"} and chosen != "HOLD":
+                from .m3_inputs import public_terms
+                from .m3_rules import counter_options, project_messages
+                assert isinstance(self.config, M3EpisodeConfig)
+
+                offer = {
+                    **legal[chosen],
+                    "buyer": actor if legal[chosen]["direction"] == "BUY" else legal[chosen]["partner"],
+                    "seller": legal[chosen]["partner"] if legal[chosen]["direction"] == "BUY" else actor,
+                }
+                recipient = offer["partner"]
+                turn["counter_offers"] = counter_options(
+                    offer, recipient, self.countries[recipient], self.config
+                )
+                turn["messages"] = [
+                    project_messages(actor, recipient, "initial_offer", choice.get("message", ""))
+                ]
+                turn["original_offer"] = public_terms(offer)
+            self._persist_checkpoint()
             self._notify_progress()
         chosen = turn["choice"]["action_id"]
         if chosen == "HOLD":
             turn["executed"] = False
             turn["response"] = {"decision": "HOLD", "explanation": "No offer was made."}
+        elif legal[chosen].get("kind") == "investment":
+            if not turn.get("investment"):
+                from .m2_rules import purchase
+
+                assert isinstance(self.config, M2EpisodeConfig)
+                project = purchase(actor, self.countries[actor], chosen, self.round, self.config)
+                turn["investment"] = {**project, "applied": True}
+                self.events.append(
+                    {
+                        "type": "investment_purchased",
+                        "round": self.round,
+                        "actor": actor,
+                        "project": deepcopy(project),
+                        "credit_sink": project["cost"],
+                    }
+                )
+            turn["executed"] = False
+            self._persist_checkpoint()
+            self._notify_progress()
+        elif self.is_m3:
+            self._run_negotiated_trade(turn, legal, chosen)
         elif turn["response"] is None:
             offer = legal[chosen]
             recipient = offer["partner"]
@@ -700,10 +1071,12 @@ class EpisodeController:
                 lambda result: self._validate_response(result.data, recipient, offer),
             )
             turn["response"] = response
+            self._persist_checkpoint()
             self._notify_progress()
             if response["decision"] == "ACCEPT":
                 self._settle(actor, offer)
                 turn["executed"] = True
+                self._persist_checkpoint()
                 self._notify_progress()
             else:
                 turn["executed"] = False
@@ -726,9 +1099,210 @@ class EpisodeController:
         self.stage = "ready"
         self._notify_progress()
 
+    def _run_negotiated_trade(
+        self, turn: dict[str, Any], legal: dict[str, dict[str, Any]], chosen: str
+    ) -> None:
+        """Run one initial response and, at most, one final counter response."""
+        from .m3_inputs import response_observation
+        from .m3_rules import copy_terms, final_accept_legal, project_messages
+        assert isinstance(self.config, M3EpisodeConfig)
+
+        initiator = turn["actor"]
+        raw_offer = legal[chosen]
+        offer = {
+            **raw_offer,
+            "buyer": initiator if raw_offer["direction"] == "BUY" else raw_offer["partner"],
+            "seller": raw_offer["partner"] if raw_offer["direction"] == "BUY" else initiator,
+        }
+        recipient = offer["partner"]
+        if turn.get("response") is None:
+            self.stage = "respond"
+            self._notify_progress()
+            counter_ids = list(turn.get("counter_offers", {}))
+            accept_legal = "ACCEPT" in self._response_options(recipient, offer)
+            options = ["REJECT"] + (["ACCEPT"] if accept_legal else [])
+            if counter_ids:
+                options.append("COUNTER")
+            observation = response_observation(
+                self.config,
+                recipient,
+                self.countries[recipient],
+                self.histories[recipient],
+                self.round,
+                self._turn_index,
+                self._turn_order,
+                phase="initial",
+                original_offer=offer,
+                initiator=initiator,
+                incoming_message=(turn.get("choice") or {}).get("message", ""),
+                response_options=options,
+                conditional_payoff=self._conditional_payoff(recipient, offer),
+                counter_offers=turn.get("counter_offers"),
+                prior_messages=turn.get("messages"),
+            )
+            result, response = self._validated_stage(
+                "respond",
+                recipient,
+                observation,
+                self._negotiation_response_schema(options, turn.get("counter_offers", {})),
+                lambda value: self._validate_negotiation_response(
+                    value.data, options, turn.get("counter_offers", {})
+                ),
+            )
+            del result
+            turn["response"] = response
+            turn["messages"].append(
+                project_messages(recipient, initiator, "initial_response", response["message"])
+            )
+            if response["decision"] == "COUNTER":
+                turn["counter_offer"] = copy_terms(turn["counter_offers"][response["counter_id"]])
+                turn["original_executed"] = False
+                turn["executed"] = None
+                self._persist_checkpoint()
+                self._notify_progress()
+            else:
+                turn["final_offer"] = copy_terms(offer)
+                turn["original_executed"] = None
+                turn["executed"] = None
+                self._persist_checkpoint()
+                self._notify_progress()
+                if response["decision"] == "ACCEPT":
+                    self._settle(initiator, offer)
+                    turn["original_executed"] = True
+                    turn["executed"] = True
+                else:
+                    turn["original_executed"] = False
+                    turn["executed"] = False
+                self._persist_checkpoint()
+                self._notify_progress()
+                return
+        if turn.get("response", {}).get("decision") != "COUNTER":
+            if (
+                turn.get("response", {}).get("decision") == "ACCEPT"
+                and turn.get("executed") is None
+            ):
+                self._settle(initiator, turn["final_offer"] or offer)
+                turn["original_executed"] = True
+                turn["executed"] = True
+                self._persist_checkpoint()
+                self._notify_progress()
+            elif turn.get("response", {}).get("decision") == "REJECT" and turn.get("executed") is None:
+                turn["original_executed"] = False
+                turn["executed"] = False
+                self._persist_checkpoint()
+                self._notify_progress()
+            return
+        if turn.get("counter_response") is not None:
+            if turn.get("executed") is None:
+                if turn["counter_response"]["decision"] == "ACCEPT":
+                    self._settle(initiator, turn["final_offer"] or turn["counter_offer"])
+                    turn["executed"] = True
+                else:
+                    turn["executed"] = False
+                self._persist_checkpoint()
+                self._notify_progress()
+            return
+        counter = turn["counter_offer"]
+        options = ["REJECT"]
+        if final_accept_legal(self.countries[initiator], counter, initiator):
+            options.insert(0, "ACCEPT")
+        observation = response_observation(
+            self.config,
+            initiator,
+            self.countries[initiator],
+            self.histories[initiator],
+            self.round,
+            self._turn_index,
+            self._turn_order,
+            phase="counter",
+            original_offer=offer,
+            initiator=initiator,
+            incoming_message=turn["messages"][-1]["text"],
+            response_options=options,
+            conditional_payoff=self._conditional_payoff(initiator, counter),
+            counter_offer=counter,
+            prior_messages=turn.get("messages"),
+        )
+        result, final_response = self._validated_stage(
+            "respond",
+            initiator,
+            observation,
+            self._negotiation_response_schema(options, {}),
+            lambda value: self._validate_negotiation_response(value.data, options, {}),
+        )
+        del result
+        turn["counter_response"] = final_response
+        turn["final_offer"] = copy_terms(counter)
+        turn["messages"].append(
+            project_messages(initiator, recipient, "counter_response", final_response["message"])
+        )
+        turn["executed"] = None
+        self._persist_checkpoint()
+        self._notify_progress()
+        if final_response["decision"] == "ACCEPT":
+            self._settle(initiator, counter)
+            turn["executed"] = True
+        else:
+            turn["executed"] = False
+        self._persist_checkpoint()
+        self._notify_progress()
+
+    def _response_options(self, recipient: str, offer: dict[str, Any]) -> list[str]:
+        options = ["REJECT"]
+        if self._response_observation(recipient, offer).get("accept_legal"):
+            options.insert(0, "ACCEPT")
+        return options
+
+    def _conditional_payoff(self, actor: str, offer: dict[str, Any]) -> float:
+        from .m3_rules import conditional_payoff
+
+        return conditional_payoff(self.countries[actor], offer, actor)
+
+    @staticmethod
+    def _negotiation_response_schema(
+        options: list[str], counter_offers: dict[str, dict[str, Any]]
+    ) -> dict[str, Any]:
+        from .m3_inputs import response_schema
+
+        return response_schema(options, counter_offers)
+
+    @staticmethod
+    def _validate_negotiation_response(
+        data: dict[str, Any], options: list[str], counter_offers: dict[str, dict[str, Any]]
+    ) -> dict[str, Any]:
+        if not isinstance(data, dict) or set(data) != {
+            "decision",
+            "counter_id",
+            "message",
+            "explanation",
+        }:
+            raise ModelFailure("Negotiation response must contain decision, counter_id, message, and explanation.")
+        decision, counter_id, message = data["decision"], data["counter_id"], data["message"]
+        if decision not in options or not isinstance(message, str) or len(message) > 280:
+            raise ModelFailure("Negotiation response contains an invalid decision or message.")
+        if decision == "COUNTER" and (
+            not isinstance(counter_id, str) or counter_id not in counter_offers
+        ):
+            raise ModelFailure("Negotiation counter must select a canonical counter offer.")
+        if decision != "COUNTER" and counter_id is not None:
+            raise ModelFailure("Only a counter response may include counter_id.")
+        explanation = data["explanation"]
+        if not isinstance(explanation, str) or len(explanation) > 500:
+            raise ModelFailure("Negotiation explanation must be a short string.")
+        return deepcopy(data)
+
     def _legal_offers(self, actor: str) -> dict[str, dict[str, Any]]:
         if isinstance(self.config, M1EpisodeConfig):
-            return legal_offers(actor, self.countries[actor], self.countries, self.config)
+            resource_offers = legal_offers(
+                actor, self.countries[actor], self.countries, self.config
+            )
+            if isinstance(self.config, M2EpisodeConfig):
+                from .m2_rules import investment_options
+
+                resource_offers.update(
+                    investment_options(self.countries[actor], self.round, self.config)
+                )
+            return dict(sorted(resource_offers.items()))
         assert isinstance(self.config, EpisodeConfig)
         state = self.countries[actor]
         offers: dict[str, dict[str, Any]] = {"HOLD": {"action_id": "HOLD", "payoff": 0.0}}
@@ -841,14 +1415,16 @@ class EpisodeController:
             "payment": offer["payment"],
             **({"resource": resource} if self.is_m1 else {}),
         }
-        conditional_payoff = (
-            (
-                10
-                * min(quantity, max(0, self._need(state, resource) - self._stock(state, resource)))
-                - offer["payment"]
-            )
-            if buyer == recipient
-            else offer["payment"]
+        conditional_payoff = self._conditional_payoff(
+            recipient,
+            {
+                **public_offer,
+                "buyer": buyer,
+                "seller": seller,
+            },
+        ) if self.is_m1 else (
+            10 * min(quantity, max(0, self._need(state, resource) - self._stock(state, resource)))
+            - offer["payment"] if buyer == recipient else offer["payment"]
         )
         return self._base_observation(
             recipient,
@@ -868,8 +1444,11 @@ class EpisodeController:
 
         return forecast_schema(offers)
 
-    @staticmethod
-    def _selection_schema(offers: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    def _selection_schema(self, offers: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        if self.is_m3:
+            from .m3_inputs import selection_schema
+
+            return selection_schema(offers)
         from .m1_inputs import selection_schema
 
         return selection_schema(offers)
@@ -881,10 +1460,39 @@ class EpisodeController:
         return response_schema(accept_legal)
 
     def _base_observation(self, actor: str, stage: Stage, extra: dict[str, Any]) -> dict[str, Any]:
-        if isinstance(self.config, M1EpisodeConfig):
-            from .m1_inputs import base_observation
+        if self.is_m3:
+            from .m3_inputs import base_observation
+            assert isinstance(self.config, M3EpisodeConfig)
 
             return base_observation(
+                self.config,
+                actor,
+                self.countries[actor],
+                self.histories[actor],
+                self.round,
+                self._turn_index,
+                self._turn_order,
+                stage,
+                extra,
+            )
+        if isinstance(self.config, M2EpisodeConfig):
+            from .m2_inputs import base_observation as development_observation
+
+            return development_observation(
+                self.config,
+                actor,
+                self.countries[actor],
+                self.histories[actor],
+                self.round,
+                self._turn_index,
+                self._turn_order,
+                stage,
+                extra,
+            )
+        if type(self.config) is M1EpisodeConfig:
+            from .m1_inputs import base_observation as base_m1_observation
+
+            return base_m1_observation(
                 self.config,
                 actor,
                 self.countries[actor],
@@ -944,22 +1552,42 @@ class EpisodeController:
         validator: Any,
     ) -> tuple[ModelResult, Any]:
         repaired = False
-        try:
-            result = self._request(stage, country, observation, schema)
-        except ModelFailure as failure:
-            if not self._is_retryable_output_failure(failure):
+        transport_retry_used = False
+        automatic_retry_attempt = False
+        repair_hint: str | None = None
+        while True:
+            try:
+                result = self._request(
+                    stage,
+                    country,
+                    observation,
+                    schema,
+                    repair_hint=repair_hint,
+                    automatic_retry=automatic_retry_attempt,
+                )
+                automatic_retry_attempt = False
+            except ModelFailure as failure:
+                automatic_retry_attempt = False
+                if failure.retryable and not transport_retry_used:
+                    delay = automatic_retry_delay(failure)
+                    if delay is not None:
+                        transport_retry_used = True
+                        automatic_retry_attempt = True
+                        self._sleep(delay)
+                        continue
+                if self._is_retryable_output_failure(failure) and not repaired:
+                    repaired = True
+                    repair_hint = failure.message
+                    continue
                 raise
-            repaired = True
-            result = self._request(stage, country, observation, schema, repair_hint=failure.message)
-        try:
-            return result, validator(result)
-        except ModelFailure as failure:
-            if repaired:
+            try:
+                return result, validator(result)
+            except ModelFailure as failure:
+                if not repaired:
+                    repaired = True
+                    repair_hint = failure.message
+                    continue
                 raise
-            repaired_result = self._request(
-                stage, country, observation, schema, repair_hint=failure.message
-            )
-            return repaired_result, validator(repaired_result)
 
     @staticmethod
     def _is_retryable_output_failure(failure: ModelFailure) -> bool:
@@ -973,26 +1601,60 @@ class EpisodeController:
         observation: dict[str, Any],
         schema: dict[str, Any],
         repair_hint: str | None = None,
+        automatic_retry: bool = False,
     ) -> ModelResult:
+        if self.has_notebooks and stage != "revise_notebook":
+            from .notebooks import with_notebook
+
+            observation = with_notebook(observation, self.notebooks[country])
         self._request_country = country
         self._failed_request_recorded = False
         self._persist_checkpoint()
-        if self.adapter.mode == "live" and (self.ledger is None or self.trace_dir is None):
-            raise ModelFailure(
-                "live model requests require a budget ledger and trace directory",
-                model=getattr(self.adapter, "model_id", None),
-            )
         reservation = None
-        validate_request = getattr(self.adapter, "validate_request", None)
-        if callable(validate_request):
-            validate_request(observation, schema, repair_hint=repair_hint)
-        if self.adapter.mode == "live" and self.ledger is not None:
-            amount = self.adapter.reserve_cost(observation, schema)
-            reservation = self.ledger.reserve(
-                amount, {"run_id": self.run_id, "country": country, "stage": stage}
-            )
+        try:
+            if self.adapter.mode == "live" and (self.ledger is None or self.trace_dir is None):
+                raise ModelFailure(
+                    "live model requests require a budget ledger and trace directory",
+                    model=getattr(self.adapter, "model_id", None),
+                    category="configuration",
+                )
+            validate_request = getattr(self.adapter, "validate_request", None)
+            if callable(validate_request):
+                validate_request(observation, schema, repair_hint=repair_hint)
+            if self.adapter.mode == "live" and self.ledger is not None:
+                amount = self.adapter.reserve_cost(observation, schema)
+                reservation = self.ledger.reserve(
+                    amount,
+                    {
+                        "run_id": self.run_id,
+                        "country": country,
+                        "stage": stage,
+                        "repair": repair_hint is not None,
+                        "automatic_retry": automatic_retry,
+                        **({"operation_id": self.notebook_queue[0]["operation_id"]}
+                           if stage == "revise_notebook" else {}),
+                    },
+                )
+        except ModelFailure as failure:
+            safe_failure = self._preflight_failure(failure)
+            self._record_preflight_failure(stage, country, safe_failure, automatic_retry)
+            raise safe_failure from failure
+        except Exception as failure:
+            safe_failure = self._preflight_failure(failure)
+            self._record_preflight_failure(stage, country, safe_failure, automatic_retry)
+            raise safe_failure from failure
         try:
             result = self.adapter.request(stage, observation, schema, repair_hint=repair_hint)
+            try:
+                json.dumps(result.data, allow_nan=False)
+            except (TypeError, ValueError) as exc:
+                raise ModelFailure(
+                    "Model returned non-JSON output.",
+                    usage=result.usage,
+                    model=result.model,
+                    invalid_output=True,
+                    category="invalid_request",
+                ) from exc
         except ModelFailure as failure:
             if reservation is not None and failure.usage is not None:
                 ledger = self.ledger
@@ -1002,6 +1664,7 @@ class EpisodeController:
                 {
                     "stage": stage,
                     "country": country,
+                    **self._notebook_operation_fields(stage),
                     "observation": deepcopy(observation),
                     "schema": deepcopy(schema),
                     "result": None,
@@ -1009,17 +1672,16 @@ class EpisodeController:
                     "model": failure.model,
                     "status": "error",
                     "message": failure.message,
-                    **(
-                        {
-                            "repair": repair_hint is not None,
-                            "invalid_output": failure.invalid_output,
-                        }
-                        if self.is_m1
-                        else {}
-                    ),
+                    "repair": repair_hint is not None,
+                    "invalid_output": failure.invalid_output,
+                    "category": failure.category,
+                    "retryable": failure.retryable,
+                    "automatic_retry": automatic_retry,
+                    "retry_after_seconds": failure.retry_after_seconds,
                 }
             )
             self._failed_request_recorded = True
+            self._persist_checkpoint()
             raise
         except Exception as exc:
             safe_failure = ModelFailure(
@@ -1029,6 +1691,7 @@ class EpisodeController:
                 {
                     "stage": stage,
                     "country": country,
+                    **self._notebook_operation_fields(stage),
                     "observation": deepcopy(observation),
                     "schema": deepcopy(schema),
                     "result": None,
@@ -1036,14 +1699,16 @@ class EpisodeController:
                     "model": safe_failure.model,
                     "status": "error",
                     "message": safe_failure.message,
-                    **(
-                        {"repair": repair_hint is not None, "invalid_output": False}
-                        if self.is_m1
-                        else {}
-                    ),
+                    "repair": repair_hint is not None,
+                    "invalid_output": False,
+                    "category": safe_failure.category,
+                    "retryable": safe_failure.retryable,
+                    "automatic_retry": automatic_retry,
+                    "retry_after_seconds": safe_failure.retry_after_seconds,
                 }
             )
             self._failed_request_recorded = True
+            self._persist_checkpoint()
             raise safe_failure from exc
         if reservation is not None and result.usage is not None:
             ledger = self.ledger
@@ -1053,23 +1718,87 @@ class EpisodeController:
             {
                 "stage": stage,
                 "country": country,
+                **self._notebook_operation_fields(stage),
                 "observation": deepcopy(observation),
                 "schema": deepcopy(schema),
                 "result": deepcopy(result.data),
                 "usage": asdict(result.usage) if result.usage else None,
                 "model": result.model,
                 "status": "ok",
-                **({"repair": repair_hint is not None} if self.is_m1 else {}),
+                "repair": repair_hint is not None,
+                "automatic_retry": automatic_retry,
             }
         )
         return result
+
+    @classmethod
+    def _preflight_failure(cls, failure: Exception) -> ModelFailure:
+        """Normalize failures before reservation/SDK dispatch as engine diagnostics."""
+        if isinstance(failure, ModelFailure):
+            category = failure.category
+            if category == "unknown":
+                category = "invalid_request"
+            return ModelFailure(
+                failure.message,
+                usage=failure.usage,
+                model="engine",
+                invalid_output=failure.invalid_output,
+                category=category,
+                retryable=False,
+                retry_after_seconds=failure.retry_after_seconds,
+            )
+        safe_failure = cls._safe_failure(failure)
+        if safe_failure.category == "engine":
+            return ModelFailure(
+                safe_failure.message,
+                usage=safe_failure.usage,
+                model="engine",
+                category="invalid_request",
+            )
+        return safe_failure
+
+    def _record_preflight_failure(
+        self,
+        stage: Stage,
+        country: str,
+        failure: ModelFailure,
+        automatic_retry: bool,
+    ) -> None:
+        """Record a failed preflight without pretending the provider was called."""
+        self.requests.append(
+            {
+                "stage": stage,
+                "country": country,
+                **self._notebook_operation_fields(stage),
+                "observation": None,
+                "schema": None,
+                "result": None,
+                "usage": asdict(failure.usage) if failure.usage else None,
+                "model": "engine",
+                "status": "error",
+                "message": failure.message,
+                "origin": "engine",
+                "dispatched": False,
+                "preflight": True,
+                "round": self._notebook_operation_fields(stage).get("round", self.round),
+                "actor": self._notebook_operation_fields(stage).get("actor", (self._current_turn or {}).get("actor")),
+                "category": failure.category,
+                "retryable": failure.retryable,
+                "automatic_retry": automatic_retry,
+                "retry_after_seconds": failure.retry_after_seconds,
+            }
+        )
+        self._failed_request_recorded = True
+
+        # The caller records the error lifecycle boundary before checkpointing.
+        # An engine diagnostic without that boundary is not a valid replay trace.
 
     @staticmethod
     def _safe_failure(failure: Exception) -> ModelFailure:
         name = type(failure).__name__
         if "budget" in name.lower():
-            return ModelFailure("budget ceiling exceeded.", model="engine")
-        return ModelFailure(f"Engine operation failed ({name}).", model="engine")
+            return ModelFailure("budget ceiling exceeded.", model="engine", category="budget")
+        return ModelFailure(f"Engine operation failed ({name}).", model="engine", category="engine")
 
     def _validate_forecast(
         self, data: dict[str, Any], offers: dict[str, dict[str, Any]]
@@ -1100,15 +1829,29 @@ class EpisodeController:
     def _validate_selection(
         self, data: dict[str, Any], offers: dict[str, dict[str, Any]]
     ) -> dict[str, Any]:
-        if not isinstance(data, dict) or set(data) != {"action_id", "explanation"}:
-            raise ModelFailure("Selection response must contain exactly action_id and explanation.")
+        fields = {"action_id", "explanation", "message"} if self.is_m3 else {
+            "action_id", "explanation"
+        }
+        if not isinstance(data, dict) or set(data) != fields:
+            raise ModelFailure("Selection response has an invalid field set.")
         action = data["action_id"]
         explanation = data["explanation"]
         if not isinstance(action, str) or action not in offers:
             raise ModelFailure("Model selected an illegal action.")
         if not isinstance(explanation, str) or len(explanation) > 500:
             raise ModelFailure("Selection explanation must be a short string.")
-        return {"action_id": action, "explanation": explanation}
+        message = data.get("message", "")
+        if self.is_m3 and (not isinstance(message, str) or len(message) > 280):
+            raise ModelFailure("Trade message must be at most 280 characters.")
+        if self.is_m3 and offers[action].get("kind") == "investment" and message:
+            raise ModelFailure("Investments cannot include a bilateral message.")
+        if self.is_m3 and action == "HOLD" and message:
+            raise ModelFailure("HOLD cannot include a bilateral message.")
+        return {
+            "action_id": action,
+            "explanation": explanation,
+            **({"message": message} if self.is_m3 else {}),
+        }
 
     def _validate_response(
         self, data: dict[str, Any], recipient: str, offer: dict[str, Any]
@@ -1135,7 +1878,11 @@ class EpisodeController:
         if buyer_state["credits"] < offer["payment"] or self._stock(
             seller_state, resource
         ) - quantity < self._need(seller_state, resource):
-            raise ModelFailure("Atomic settlement became infeasible.", model="engine")
+            raise ModelFailure(
+                "Atomic settlement became infeasible.",
+                model="engine",
+                category="settlement_error",
+            )
         buyer_state["credits"] -= offer["payment"]
         seller_state["credits"] += offer["payment"]
         self._transfer_stock(seller_state, resource, -quantity)
@@ -1154,6 +1901,20 @@ class EpisodeController:
         )
 
     def _append_histories(self, turn: dict[str, Any]) -> None:
+        if self.is_m3:
+            from .m3_inputs import histories_from_turns
+
+            self.histories = histories_from_turns(
+                self.turns, list(self.countries), self.config.max_history
+            )
+            return
+        if self.is_m2:
+            from .m2_inputs import histories_from_turns
+
+            self.histories = histories_from_turns(
+                self.turns, list(self.countries), self.config.max_history
+            )
+            return
         chosen = turn["choice"]["action_id"]
         if chosen == "HOLD":
             return
@@ -1230,7 +1991,7 @@ class EpisodeController:
         self._turn_index = 0
         self._turn_order = []
         self.pending = None
-        if self.round > self.config.rounds:
+        if self.round > self.config.rounds and not self.has_round_feedback:
             self.status = "complete"
             self.completed_at = datetime.now(timezone.utc).isoformat()
 
@@ -1248,6 +2009,14 @@ class EpisodeController:
             and failure.model == "engine"
             and failure.message == "Atomic settlement became infeasible."
             else ("model" if failure.model != "engine" else "engine"),
+            "category": "interruption" if interrupted else failure.category,
+            "retryable": failure.retryable,
+            "retry_after_seconds": failure.retry_after_seconds,
+            "automatic_retries": sum(
+                1
+                for request in self.requests
+                if request.get("automatic_retry") is True and request.get("dispatched") is not False
+            ),
         }
         self.pending = {
             "round_started": self._round_started,
@@ -1260,18 +2029,23 @@ class EpisodeController:
                 {
                     "stage": self.stage,
                     "country": country,
+                    **self._notebook_operation_fields(self.stage),
                     "observation": None,
                     "schema": None,
                     "result": None,
                     "usage": asdict(failure.usage) if failure.usage else None,
-                    "model": failure.model,
+                    "model": "engine" if self.is_m2 else failure.model,
                     "status": "error",
                     "message": failure.message,
                     **(
                         {
                             "origin": "engine",
-                            "round": self.round,
-                            "actor": (self._current_turn or {}).get("actor"),
+                            "round": self._notebook_operation_fields(self.stage).get("round", self.round),
+                            "actor": self._notebook_operation_fields(self.stage).get("actor", (self._current_turn or {}).get("actor")),
+                            "category": failure.category,
+                            "retryable": failure.retryable,
+                            "automatic_retry": False,
+                            "retry_after_seconds": failure.retry_after_seconds,
                         }
                         if self.is_m1
                         else {}
@@ -1288,6 +2062,7 @@ class EpisodeController:
                     "country": country,
                     "request_count": len(self.requests),
                     "kind": self.error["kind"],
+                    **self._notebook_operation_fields(self.stage),
                 }
             )
 

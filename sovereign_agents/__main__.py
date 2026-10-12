@@ -8,14 +8,71 @@ import os
 import uuid
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
-from .budget import BudgetLedger
-from .config import EpisodeConfig, M1EpisodeConfig, load_config, preset_config
+from .budget import open_application_ledger
+from .config import (
+    M4FullNotebookEpisodeConfig,
+    current_m4_config,
+    load_config,
+    require_current_m4_config,
+)
 from .contracts import ModelAdapter
 from .episode import EpisodeController
 from .providers import OpenAIAdapter
+from .recovery_guidance import recovery_guidance
+from .trace import read_trace_text
+
+
+def _feedback_progress(snapshot: dict[str, Any]) -> dict[str, Any]:
+    if snapshot.get("schema_version") != 8:
+        return {}
+    return {"economic_rounds_completed": snapshot["economic_rounds_completed"],
+            "notebook_rounds_completed": snapshot["notebook_rounds_completed"],
+            "remaining_notebook_revisions": len(snapshot["notebook_queue"]),
+            "pending_notebook_revisions": snapshot["notebook_queue"]}
+
+
+def _negotiation_details(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Present recorded M3 exchanges without stepping or adding an outcome."""
+    if snapshot.get("schema_version") not in {4, 5, 6, 7, 8}:
+        return {}
+    from .m3_inputs import public_terms
+
+    turns = list(snapshot["turns"])
+    if current := (snapshot.get("pending") or {}).get("current_turn"):
+        turns.append(current)
+    rows = []
+    for turn in turns:
+        if not turn.get("original_offer"):
+            continue
+        rows.append(
+            {
+                "round": turn["round"],
+                "actor": turn["actor"],
+                "original_offer": public_terms(turn["original_offer"]),
+                "counter_offer": public_terms(turn["counter_offer"])
+                if turn.get("counter_offer")
+                else None,
+                "final_offer": public_terms(turn["final_offer"])
+                if turn.get("final_offer")
+                else None,
+                "choice": turn["choice"],
+                "response": turn["response"],
+                "counter_response": turn["counter_response"],
+                "messages": turn["messages"],
+                "chosen_probability": turn["chosen_probability"],
+                "original_executed": turn["original_executed"],
+                "executed": turn["executed"],
+                "numerical_reference": turn["comparator"],
+            }
+        )
+    return {
+        "selection_reference_scope": "original menu and forecast vector only",
+        "negotiations": rows,
+    }
 
 
 def main() -> int:
@@ -29,8 +86,12 @@ def main() -> int:
     parser.add_argument("--rounds", type=int, default=None)
     parser.add_argument("--seed", type=int, default=None)
     scenario = parser.add_mutually_exclusive_group()
-    scenario.add_argument("--config", type=Path, help="Load a validated JSON scenario")
-    scenario.add_argument("--preset", choices=("m1", "v1"), default=None)
+    scenario.add_argument("--config", type=Path, help="Load a validated current M4 JSON scenario")
+    scenario.add_argument(
+        "--conditions", choices=("stable", "changing"), default=None,
+        help="External conditions for a new full M4 run (default: changing)",
+    )
+    parser.add_argument("--event-seed", type=int, default=None)
     recorded = parser.add_mutually_exclusive_group()
     recorded.add_argument("--replay", type=Path, help="Read a saved trace without any API calls")
     recorded.add_argument(
@@ -39,9 +100,10 @@ def main() -> int:
     args = parser.parse_args()
     if (args.replay or args.resume) and (
         args.config is not None
-        or args.preset is not None
+        or args.conditions is not None
         or args.rounds is not None
         or args.seed is not None
+        or args.event_seed is not None
     ):
         parser.error("Replay and resume use the recorded configuration; overrides are not allowed.")
     retained: EpisodeController | None = None
@@ -49,7 +111,7 @@ def main() -> int:
     if args.replay or args.resume:
         try:
             path = args.replay or args.resume
-            resume_text = path.read_text(encoding="utf-8")
+            resume_text = read_trace_text(path)
             retained = EpisodeController.load_replay(resume_text)
         except (ValueError, OSError, KeyError, TypeError):
             parser.error("Invalid recorded run. Check the file, versions and retained evidence.")
@@ -59,29 +121,45 @@ def main() -> int:
             )
     if args.replay:
         assert retained is not None
+        replay_snapshot = retained.snapshot()
         print(
             json.dumps(
                 {
                     "mode": "replay",
-                    "status": retained.snapshot()["status"],
-                    "metrics": retained.snapshot()["metrics"],
+                    "status": replay_snapshot["status"],
+                    "metrics": replay_snapshot["metrics"],
+                    **_negotiation_details(replay_snapshot),
+                    **_feedback_progress(replay_snapshot),
                 },
                 indent=2,
             )
         )
         return 0
-    config: EpisodeConfig | M1EpisodeConfig | None = None
+    config: M4FullNotebookEpisodeConfig | None = None
     if not args.resume:
         try:
-            config = load_config(args.config) if args.config else preset_config(args.preset or "m1")
+            config = (
+                require_current_m4_config(load_config(args.config))
+                if args.config
+                else current_m4_config(scenario=args.conditions or "changing")
+            )
             overrides = {
                 name: value
                 for name, value in (("rounds", args.rounds), ("seed", args.seed))
                 if value is not None
             }
+            if args.event_seed is not None:
+                if getattr(config, "scenario", None) != "changing":
+                    parser.error("--event-seed is only valid for changing M4 conditions")
+                overrides.update(event_seed=args.event_seed, external_events=())
+                if isinstance(config, M4FullNotebookEpisodeConfig):
+                    overrides["event_seed_reuse"] = True
             config = replace(config, **overrides)
         except (ValueError, TypeError, OSError):
-            parser.error("Invalid configuration. Check the scenario JSON and economic rules.")
+            parser.error(
+                "Invalid configuration. New runs require a full current M4 configuration "
+                "(version 8); check the scenario JSON and economic rules."
+            )
     if not args.allow_paid:
         parser.error("Live inference requires --allow-paid.")
     # Replay has returned above, before loading local configuration or looking
@@ -92,16 +170,16 @@ def main() -> int:
             "Set OPENAI_API_KEY in local environment configuration; do not paste it into chat."
         )
     runs_dir = Path(os.environ.get("SOVEREIGN_RUNS_DIR", "runs"))
-    ledger = BudgetLedger(
-        runs_dir / "budget.json", ceiling=float(os.environ.get("SOVEREIGN_BUDGET_USD", "5"))
-    )
+    ledger = open_application_ledger(runs_dir / "budget.json")
     adapter: ModelAdapter
     adapter = (
         OpenAIAdapter.from_recording(retained.snapshot())
         if retained is not None
         else OpenAIAdapter(
             model_id=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
-            rules_version="M1" if isinstance(config, M1EpisodeConfig) else "v1",
+            rules_version=config.as_dict().get("rules_version", "v1") if config else "v1",
+            **({"contract_version": config.as_dict()["version"]}
+               if config and config.as_dict().get("rules_version") == "M4" else {}),
         )
     )
     if args.resume:
@@ -125,6 +203,7 @@ def main() -> int:
             json.dumps(
                 {
                     "completed_rounds": len(result["rounds"]),
+                    **_feedback_progress(result),
                     "status": result["status"],
                     "estimated_spend_usd": result["budget"].get("spent_estimate"),
                     "unconfirmed_reservations_usd": result["budget"].get("reserved"),
@@ -141,7 +220,10 @@ def main() -> int:
                 "source_mode": snapshot["source_mode"],
                 "status": snapshot["status"],
                 "error": snapshot["error"],
+                "recovery": recovery_guidance(snapshot),
                 "metrics": snapshot["metrics"],
+                **_negotiation_details(snapshot),
+                **_feedback_progress(snapshot),
             },
             indent=2,
         )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -14,14 +15,18 @@ from typing import Any
 import streamlit as st
 from dotenv import load_dotenv
 
-from sovereign_agents.budget import BudgetLedger
+from sovereign_agents.budget import open_application_ledger
 from sovereign_agents.config import (
     EpisodeConfig,
     M1EpisodeConfig,
+    M4EpisodeConfig,
+    M4FullNotebookEpisodeConfig,
+    current_m4_config,
     parse_config_json,
-    preset_config,
+    require_current_m4_config,
 )
 from sovereign_agents.dashboard import (
+    chronological_turn_rows,
     country_name,
     outcome_label,
     render_config_preview,
@@ -33,8 +38,12 @@ from sovereign_agents.dashboard import (
     render_turn_details,
     round_turns,
 )
+from sovereign_agents.development_dashboard import render_development_state
 from sovereign_agents.episode import EpisodeController
 from sovereign_agents.providers import OpenAIAdapter
+from sovereign_agents.recovery_guidance import recovery_guidance
+from sovereign_agents.report_dashboard import render_report_preview
+from sovereign_agents.trace import MAX_TRACE_BYTES, encode_trace, read_trace_bytes, read_trace_text
 
 st.set_page_config(page_title="Sovereign Agents", page_icon="⚡", layout="wide")
 st.markdown(
@@ -121,8 +130,8 @@ def saved_live_paths() -> list[Path]:
     paths = []
     for path in (run_directory() / "traces").glob("*.json"):
         try:
-            load_live_replay(path.read_text(encoding="utf-8"))
-        except (ValueError, OSError, KeyError, TypeError):
+            load_live_replay(read_trace_text(path))
+        except (ValueError, OSError, KeyError, TypeError, UnicodeError):
             continue
         paths.append(path)
     return sorted(paths, key=lambda path: path.stat().st_mtime, reverse=True)
@@ -132,8 +141,8 @@ def recorded_attempts() -> list[dict[str, Any]]:
     attempts = []
     for path in (run_directory() / "traces").glob("*.json"):
         try:
-            recorded = EpisodeController.load_replay(path.read_text(encoding="utf-8")).snapshot()
-        except (ValueError, OSError, KeyError, TypeError):
+            recorded = EpisodeController.load_replay(read_trace_text(path)).snapshot()
+        except (ValueError, OSError, KeyError, TypeError, UnicodeError):
             continue
         if recorded["source_mode"] != "live" or not recorded["requests"]:
             continue
@@ -148,7 +157,7 @@ def recorded_attempts() -> list[dict[str, Any]]:
                 "Rounds": len(recorded["rounds"]),
                 "Configured rounds": recorded["config"]["rounds"],
                 "Status": recorded["status"],
-                "Rules": "M1" if recorded.get("schema_version") == 2 else "v1",
+                "Rules": recorded["config"].get("rules_version", "v1"),
                 "Needs-met change": recorded["metrics"].get(
                     "overall_improvement", recorded["metrics"].get("energy_improvement")
                 ),
@@ -160,13 +169,12 @@ def recorded_attempts() -> list[dict[str, Any]]:
 
 
 def new_episode(config: EpisodeConfig | M1EpisodeConfig) -> EpisodeController:
-    ledger = BudgetLedger(
-        run_directory() / "budget.json",
-        ceiling=float(os.environ.get("SOVEREIGN_BUDGET_USD", "5")),
-    )
+    ledger = open_application_ledger(run_directory() / "budget.json")
     adapter = OpenAIAdapter(
         model_id=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
-        rules_version="M1" if isinstance(config, M1EpisodeConfig) else "v1",
+        rules_version=config.as_dict().get("rules_version", "v1"),
+        **({"contract_version": config.as_dict()["version"]}
+           if config.as_dict().get("rules_version") == "M4" else {}),
     )
     return EpisodeController(
         config,
@@ -272,14 +280,16 @@ if requested_run and st.session_state.get("opened_run") != requested_run:
     if re.fullmatch(r"[0-9a-f]{32}", requested_run):
         path = run_directory() / "traces" / f"{requested_run}.json"
         try:
-            text = path.read_text(encoding="utf-8")
+            raw = read_trace_bytes(path)
+            text = raw.decode("utf-8")
             st.session_state["episode"] = load_live_replay(text)
             st.session_state["loaded_text"] = text
+            st.session_state["loaded_source_bytes"] = raw
             st.session_state["opened_run"] = requested_run
         except NonLiveRecording:
             st.session_state["ui_error"] = "Only live LLM recordings can be opened."
             clear_recording_link()
-        except (ValueError, OSError, KeyError, TypeError):
+        except (ValueError, OSError, KeyError, TypeError, UnicodeError):
             st.session_state["ui_error"] = "The requested recording could not be loaded."
             clear_recording_link()
     else:
@@ -289,29 +299,59 @@ if requested_run and st.session_state.get("opened_run") != requested_run:
 st.title("Sovereign Agents")
 st.caption("Autonomous countries trading synthetic resources and credits.")
 busy = st.session_state.get("busy", False)
-selected_config: EpisodeConfig | M1EpisodeConfig | None = None
+selected_config: M4FullNotebookEpisodeConfig | None = None
 with st.sidebar:
     st.header("Run controls")
     st.caption("New runs use genuine LLM inference for each configured country.")
-    preset = st.selectbox(
-        "Economic preset",
-        ["m1", "v1"],
-        format_func=lambda value: "M1 · Food and energy" if value == "m1" else "v1 · Energy only",
+    # Old Streamlit sessions may still carry these keys. They describe a
+    # historical UI choice, not the active episode, so discard them before
+    # preparing a fresh current-M4 preview. Existing episodes are untouched.
+    st.session_state.pop("economic_preset", None)
+    conditions = st.selectbox(
+        "Conditions",
+        ["changing", "stable"],
+        key="m4_conditions",
+        format_func=lambda value: {
+            "changing": "Changing conditions",
+            "stable": "Stable conditions",
+        }[value],
     )
     configuration_upload = st.file_uploader("Economic configuration JSON", type=["json"])
+    event_seed_input = ""
     try:
         if configuration_upload is not None:
             if configuration_upload.size > 1_000_000:
                 raise ValueError("Configuration exceeds the 1 MB import limit.")
-            selected_config = parse_config_json(configuration_upload.getvalue())
+            uploaded_config_bytes = configuration_upload.getvalue()
+            source_identity = "upload:" + hashlib.sha256(uploaded_config_bytes).hexdigest()
+            if st.session_state.get("config_preview_identity") != source_identity:
+                uploaded_config = require_current_m4_config(
+                    parse_config_json(uploaded_config_bytes)
+                )
+                st.session_state["config_preview_identity"] = source_identity
+                st.session_state["config_preview_config"] = uploaded_config
+            selected_config = require_current_m4_config(
+                st.session_state["config_preview_config"]
+            )
         else:
-            selected_config = preset_config(preset)
+            source_identity = f"current-m4:{conditions}"
+            preview = st.session_state.get("config_preview_config")
+            if (
+                st.session_state.get("config_preview_identity") != source_identity
+                or not isinstance(preview, M4FullNotebookEpisodeConfig)
+                or preview.as_dict().get("version") != 8
+            ):
+                st.session_state["config_preview_identity"] = source_identity
+                st.session_state["config_preview_config"] = current_m4_config(
+                    scenario=conditions
+                )
+            selected_config = st.session_state["config_preview_config"]
     except (ValueError, TypeError, UnicodeError, KeyError):
         st.error(
             "Invalid economic configuration. Check the JSON fields, resource grids and versions."
         )
     if selected_config is not None:
-        identity = json.dumps(selected_config.as_dict(), sort_keys=True)
+        identity = source_identity
         rounds = int(
             st.number_input(
                 "Rounds",
@@ -325,12 +365,80 @@ with st.sidebar:
             "Turn-order seed", value=str(selected_config.seed), key=f"seed:{identity}"
         )
         try:
-            selected_config = replace(selected_config, rounds=rounds, seed=int(seed_text))
+            if selected_config.scenario == "changing":
+                changing_config = selected_config
+                old_bounds = changing_config.event_round_bounds or (5, 9)
+                default_bounds = (
+                    old_bounds
+                    if old_bounds[1] <= rounds
+                    else (1, rounds)
+                )
+                first_event_round = int(
+                    st.number_input(
+                        "First condition-event round",
+                        min_value=1,
+                        max_value=rounds,
+                        value=default_bounds[0],
+                        key=f"event-first:{identity}:{rounds}",
+                    )
+                )
+                last_event_round = int(
+                    st.number_input(
+                        "Last condition-event round",
+                        min_value=first_event_round,
+                        max_value=rounds,
+                        value=max(first_event_round, default_bounds[1]),
+                        key=f"event-last:{identity}:{rounds}",
+                    )
+                )
+                default_count_max = min(3, last_event_round - first_event_round + 1)
+                min_events = int(
+                    st.number_input(
+                        "Minimum condition events",
+                        min_value=1,
+                        max_value=default_count_max,
+                        value=1,
+                        key=f"event-min:{identity}:{rounds}",
+                    )
+                )
+                max_events = int(
+                    st.number_input(
+                        "Maximum condition events",
+                        min_value=min_events,
+                        max_value=last_event_round - first_event_round + 1,
+                        value=min(default_count_max, 3),
+                        key=f"event-max:{identity}:{rounds}",
+                    )
+                )
+                event_seed_input = st.text_input(
+                    "Condition-event seed (blank for a fresh seed)",
+                    value=str(changing_config.event_seed) if configuration_upload is not None and isinstance(changing_config, M4FullNotebookEpisodeConfig) and changing_config.event_seed_reuse else "",
+                    key=f"event-seed:{identity}",
+                )
+                event_seed = (
+                    int(event_seed_input.strip()) if event_seed_input.strip() else changing_config.event_seed
+                )
+                selected_config = replace(
+                    changing_config,
+                    rounds=rounds,
+                    seed=int(seed_text),
+                    event_seed=event_seed,
+                    external_events=(),
+                    event_round_bounds=(first_event_round, last_event_round),
+                    event_count_range=(min_events, max_events),
+                )
+                selected_config = replace(selected_config, event_seed_reuse=bool(event_seed_input.strip()))
+            else:
+                selected_config = replace(selected_config, rounds=rounds, seed=int(seed_text))
         except ValueError:
             selected_config = None
-            st.error("Turn-order seed must be an integer.")
-    paid = st.checkbox("Allow paid inference within the remaining budget", value=False)
-    st.caption("Local credentials are checked only after an explicit live action.")
+            st.error("Turn-order and condition-event seeds must be integers.")
+    paid = st.checkbox("Allow paid inference with uncapped spending", value=False)
+    st.caption(
+        "Known costs, estimates and outstanding unknown usage are retained; "
+        "there is no numeric remaining allowance. Local credentials are checked only "
+        "after this explicit live action."
+    )
     if st.button(
         "Initialize new run",
         key="initialize",
@@ -338,10 +446,14 @@ with st.sidebar:
     ):
         assert selected_config is not None
         prepared_config = selected_config
+        if (
+            isinstance(prepared_config, M4EpisodeConfig)
+            and prepared_config.scenario == "changing"
+            and not event_seed_input.strip()
+        ):
+            prepared_config = replace(prepared_config, event_seed=None, external_events=())
         perform(lambda: initialize(prepared_config))
-    st.caption(
-        "The selected configuration applies to a new run. Reset restores the active configuration."
-    )
+    st.caption("The current M4 configuration applies to a new run. Reset restores the active configuration.")
     st.subheader("Recorded runs")
     paths = saved_live_paths()
     if paths:
@@ -349,23 +461,27 @@ with st.sidebar:
         if st.button("Load saved run", key="load_saved", disabled=busy):
 
             def load_saved() -> None:
-                text = selected_path.read_text(encoding="utf-8")
+                raw = read_trace_bytes(selected_path)
+                text = raw.decode("utf-8")
                 st.session_state["episode"] = load_live_replay(text)
                 st.session_state["loaded_text"] = text
+                st.session_state["loaded_source_bytes"] = raw
                 st.session_state["opened_run"] = st.session_state["episode"].run_id
                 st.query_params["run"] = st.session_state["episode"].run_id
 
             perform(load_saved)
-    uploaded = st.file_uploader("Load exported run", type=["json"])
-    if uploaded is not None and st.button("Load uploaded run", key="load_uploaded", disabled=busy):
+    uploaded_run = st.file_uploader("Load exported run", type=["json"])
+    if uploaded_run is not None and st.button("Load uploaded run", key="load_uploaded", disabled=busy):
 
         def load_uploaded() -> None:
-            assert uploaded is not None
-            if uploaded.size > 5_000_000:
-                raise ValueError("Run exceeds the 5 MB import limit.")
-            text = uploaded.getvalue().decode("utf-8")
+            assert uploaded_run is not None
+            if uploaded_run.size > MAX_TRACE_BYTES:
+                raise ValueError("Run exceeds the 25 MB import limit.")
+            raw = uploaded_run.getvalue()
+            text = raw.decode("utf-8")
             st.session_state["episode"] = load_live_replay(text)
             st.session_state["loaded_text"] = text
+            st.session_state["loaded_source_bytes"] = raw
             st.session_state["opened_run"] = st.session_state["episode"].run_id
             st.query_params["run"] = st.session_state["episode"].run_id
 
@@ -379,10 +495,18 @@ if "episode" not in st.session_state:
         st.error(st.session_state["ui_error"])
     st.info("Preview a scenario, then initialize a new run or load a recorded real-model run.")
     st.caption("Previewing settings makes no model request and does not open the spending ledger.")
+    render_report_preview(
+        run_directory() / "reports",
+        busy=busy,
+        load_live_environment=load_live_environment,
+    )
     st.stop()
 
 episode: EpisodeController = st.session_state["episode"]
 snapshot = episode.snapshot()
+if snapshot.get("schema_version") not in (1, 2, 3, 4, 5, 6, 7, 8):
+    st.error("This recording version is unsupported. Load a supported recorded run.")
+    st.stop()
 activity_area = st.empty()
 
 
@@ -396,12 +520,9 @@ with st.sidebar:
     controller_ready = type(episode) is EpisodeController and (
         read_only or isinstance(episode.adapter, OpenAIAdapter)
     )
+    reset_allowed = isinstance(episode.config, M4FullNotebookEpisodeConfig)
     can_step = (
-        not busy
-        and controller_ready
-        and not read_only
-        and snapshot["status"] == "ready"
-        and paid
+        not busy and controller_ready and not read_only and snapshot["status"] == "ready" and paid
     )
     if st.button(
         "Advance one round",
@@ -417,11 +538,11 @@ with st.sidebar:
 
         with st.spinner("Forecasting, choosing, responding and settling…"):
             perform(advance_one_round)
-        snapshot = episode.snapshot()
+        st.rerun()
     if st.button("Run remaining rounds", key="run_remaining", disabled=not can_step):
         with st.spinner("Running the remaining rounds…"):
             perform(lambda: run_remaining(episode, show_progress))
-        snapshot = episode.snapshot()
+        st.rerun()
     if st.button(
         "Retry failed stage",
         key=f"retry_stage:{snapshot['run_id']}:{len(snapshot['requests'])}",
@@ -431,15 +552,29 @@ with st.sidebar:
         or snapshot["status"] != "error"
         or not paid,
     ):
+
         def retry_failed_stage() -> None:
             prepare_live_action(episode)
             episode.retry(f"retry:{uuid.uuid4().hex}", on_progress=show_progress)
 
         perform(retry_failed_stage)
         st.rerun()
-    if st.button("Reset run", key="reset_run", disabled=busy or not controller_ready or read_only):
-        perform(episode.reset)
-        snapshot = episode.snapshot()
+    if st.button(
+        "Reset run",
+        key="reset_run",
+        disabled=busy or not controller_ready or read_only or not reset_allowed,
+    ):
+
+        def reset_run() -> None:
+            episode.reset()
+            clear_recording_link()
+            st.session_state.pop("loaded_text", None)
+            st.session_state.pop("loaded_source_bytes", None)
+
+        perform(reset_run)
+        st.rerun()
+    if not reset_allowed:
+        st.caption("Historical runs keep their recorded rules. Use Initialize new run for current M4.")
 
     if snapshot["mode"] == "replay" and snapshot["status"] != "complete":
         if st.button(
@@ -451,20 +586,16 @@ with st.sidebar:
             def resume_saved() -> None:
                 load_live_environment()
                 adapter = OpenAIAdapter.from_recording(snapshot)
-                ledger = BudgetLedger(
-                    run_directory() / "budget.json",
-                    ceiling=float(os.environ.get("SOVEREIGN_BUDGET_USD", "5")),
-                )
+                ledger = open_application_ledger(run_directory() / "budget.json")
                 st.session_state["episode"] = EpisodeController.resume(
                     st.session_state["loaded_text"], adapter, ledger, run_directory() / "traces"
                 )
 
             perform(resume_saved)
-            episode = st.session_state["episode"]
-            snapshot = episode.snapshot()
+            st.rerun()
     st.download_button(
         "Download run JSON",
-        data=json.dumps(snapshot, indent=2, allow_nan=False),
+        data=encode_trace(snapshot),
         file_name=f"{snapshot['run_id']}.json",
         mime="application/json",
         on_click="ignore",
@@ -475,8 +606,17 @@ with st.sidebar:
         st.subheader("Spending at checkpoint" if snapshot["mode"] == "replay" else "Spending")
         st.write(f"Estimated usage cost: ${budget['spent_estimate']:.4f}")
         st.write(f"Unconfirmed reservations: ${budget['reserved']:.4f}")
-        st.write(f"Remaining ceiling: {budget['remaining']:.4f} USD of {budget['ceiling']:.2f} USD")
-        st.caption("Estimates use published rates. Reset does not clear the ledger.")
+        if budget.get("remaining") is None:
+            st.write("Spending policy: uncapped; no numeric remaining allowance")
+        else:
+            st.write(
+                f"Recorded legacy ceiling: ${budget['ceiling']:.2f}; "
+                f"remaining ${budget['remaining']:.4f}"
+            )
+        st.caption(
+            "Known costs, estimates and outstanding unknown usage are retained. "
+            "Reset does not clear the ledger."
+        )
 
 if snapshot["mode"] == "replay":
     label = "Recorded real-model run" if snapshot["requests"] else "Recorded live setup"
@@ -487,7 +627,7 @@ with activity_area.container():
     st.subheader("Round activity")
     st.caption(
         f"{label} · {completed}/{snapshot['config']['rounds']} rounds completed. "
-        f"Rules: {'M1' if snapshot.get('schema_version') == 2 else 'v1'}. "
+        f"Rules: {snapshot['config'].get('rules_version', 'v1')}. "
         f"Turn-order seed {snapshot['config']['seed']}. Model: {snapshot.get('model_id', 'recorded')}. "
         f"Status: {snapshot['status']}."
     )
@@ -532,6 +672,11 @@ with activity_area.container():
             "Stated reasons are the model’s recorded explanations, not private internal reasoning. "
             "Offers are structured actions; the UI does not invent a conversation."
         )
+        if snapshot.get("schema_version") in (4, 5, 6, 7, 8):
+            st.caption(
+                "This M3 exchange contains actual returned messages from the two participants. "
+                "Original forecast outcomes and final negotiated settlements are shown separately."
+            )
         render_turn_details(snapshot, selected_turn)
         render_round_end(snapshot, selected_round)
         with st.expander("All turns in this round"):
@@ -560,16 +705,16 @@ if snapshot["source_mode"] == "live":
 if snapshot["error"]:
     error = snapshot["error"]
     st.error(f"{error['country']} stopped during {error['stage']}: {error['message']}")
-    st.caption(
-        "Earlier valid trades remain recorded. Retry the failed stage, reset, or load a recording."
-    )
+    st.caption(recovery_guidance(snapshot))
 
-countries, performance, history = st.tabs(
-    ["Country state", "Performance", "History and observations"]
+countries, performance, history, notebooks = st.tabs(
+    ["Country state", "Performance", "History and observations", "Strategy notebooks"]
 )
 with countries:
-    if snapshot.get("schema_version") == 2:
+    if snapshot.get("schema_version") in (2, 3, 4, 5, 6, 7, 8):
         render_m1_country_state(snapshot)
+        if snapshot.get("schema_version") in (3, 4, 5, 6, 7, 8):
+            render_development_state(snapshot)
     else:
         st.caption(
             "Current world balances at the saved checkpoint. The interaction above shows state at that turn."
@@ -592,7 +737,7 @@ with countries:
                     st.caption(f"Last-round shortage: {outcome['shortfall']} energy units.")
 
 with performance:
-    if snapshot.get("schema_version") == 2:
+    if snapshot.get("schema_version") in (2, 3, 4, 5, 6, 7, 8):
         render_m1_performance(snapshot)
     else:
         metrics = snapshot.get("metrics", {})
@@ -668,25 +813,7 @@ with performance:
 with history:
     st.subheader("Chronological turns")
     st.dataframe(
-        [
-            {
-                "Round": turn["round"],
-                "Country": turn["actor"],
-                "Choice": (turn.get("choice") or {}).get("action_id"),
-                "Response": (turn.get("response") or {}).get("decision"),
-                "Executed": turn.get("executed"),
-                "Resource": turn["offers"][(turn.get("choice") or {}).get("action_id", "HOLD")].get(
-                    "resource", "energy" if snapshot.get("schema_version") != 2 else ""
-                ),
-                ("Resource units" if snapshot.get("schema_version") == 2 else "Energy units"): turn[
-                    "offers"
-                ][(turn.get("choice") or {}).get("action_id", "HOLD")].get("quantity", 0),
-                "Payment": turn["offers"][(turn.get("choice") or {}).get("action_id", "HOLD")].get(
-                    "payment", 0
-                ),
-            }
-            for turn in snapshot["turns"]
-        ],
+        chronological_turn_rows(snapshot),
         hide_index=True,
         width="stretch",
     )
@@ -702,3 +829,32 @@ with history:
             st.json(requests[-1]["observation"])
         else:
             st.caption("No model request has occurred yet.")
+
+report_source: bytes | None = None
+report_supported = snapshot.get("schema_version") in (1, 2, 3, 4, 5, 6, 7, 8)
+if not report_supported:
+    st.info(
+        "Report generation supports v1, M1, M2 and M3 recordings. M4 reports are not available yet."
+    )
+if snapshot["source_mode"] == "live" and report_supported:
+    if snapshot["mode"] == "replay":
+        report_source = st.session_state.get("loaded_source_bytes")
+    else:
+        try:
+            report_source = read_trace_bytes(
+                run_directory() / "traces" / f"{snapshot['run_id']}.json"
+            )
+        except (ValueError, OSError, UnicodeError):
+            pass
+render_report_preview(
+    run_directory() / "reports",
+    source=report_source,
+    snapshot=snapshot if report_supported else None,
+    busy=busy,
+    load_live_environment=load_live_environment,
+)
+
+with notebooks:
+    from sovereign_agents.notebook_dashboard import render_notebooks
+
+    render_notebooks(snapshot)

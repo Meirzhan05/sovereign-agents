@@ -1,0 +1,156 @@
+"""Private country beliefs with bounded, actor-observed evidence provenance."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import Any
+
+from .contracts import ModelFailure
+from .m2_inputs import own_state
+from .m3_inputs import histories_from_turns
+
+NOTEBOOK_LABEL = "Country beliefs and plans"
+NOTEBOOK_POLICY = (
+    "The notebook contains nonbinding beliefs and plans, not established facts. "
+    "Current own state, objectives and legal rules take precedence over older plans. "
+    "Model weights stay fixed. Evidence validation certifies observability only."
+)
+
+
+def public_reserve_objective(state: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "preferred_buffer_units": 2,
+        "buffer_value_formula": "own_weight * min(2, max(stock - current_need, 0))",
+        "reserve_weights": deepcopy(state["reserve_weights"]),
+        "trade_payoff": "Existing immediate payoff plus after-minus-before buffer value when executed; nonexecution and HOLD have zero incremental payoff.",
+        "legality": "Sales protect current domestic needs; purchases require affordability. Buffer preferences are nonbinding and do not restrict legal sales.",
+        "valuation_units": "Scoring points only; valuation does not transfer credits or resources.",
+    }
+
+
+def notebook_schema() -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            **{name: {"type": "string"} for name in ("beliefs", "plan", "uncertainties")},
+            "evidence_refs": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
+        },
+        "required": ["beliefs", "plan", "uncertainties", "evidence_refs"],
+        "additionalProperties": False,
+    }
+
+
+def validate_notebook(value: Any, observable_ids: list[str]) -> dict[str, Any]:
+    if not isinstance(value, dict) or set(value) != set(notebook_schema()["required"]):
+        raise ModelFailure("Notebook fields are invalid.", invalid_output=True)
+    if any(not isinstance(value[name], str) for name in ("beliefs", "plan", "uncertainties")):
+        raise ModelFailure("Notebook prose must be strings.", invalid_output=True)
+    if sum(len(value[name].split()) for name in ("beliefs", "plan", "uncertainties")) > 200:
+        raise ModelFailure("Notebook prose exceeds 200 words.", invalid_output=True)
+    refs = value["evidence_refs"]
+    if (
+        not isinstance(refs, list)
+        or len(refs) > 12
+        or any(not isinstance(ref, str) or ref not in observable_ids for ref in refs)
+        or len(refs) != len(set(refs))
+    ):
+        raise ModelFailure("Notebook references must identify observable evidence.", invalid_output=True)
+    return deepcopy(value)
+
+
+def interaction_trigger(turn: dict[str, Any], index: int) -> dict[str, Any] | None:
+    action = turn["choice"]["action_id"]
+    if action == "HOLD":
+        return None
+    investment = turn["offers"][action].get("kind") == "investment"
+    return {
+        "evidence_id": f"interaction:{index + 1}",
+        "kind": "investment" if investment else "exchange",
+        "round": turn["round"],
+        "actor": turn["actor"],
+        "action_id": action,
+    }
+
+
+def revision_participants(turn: dict[str, Any]) -> list[str]:
+    offer = turn["offers"][turn["choice"]["action_id"]]
+    return [turn["actor"]] if offer.get("kind") == "investment" else [turn["actor"], offer["partner"]]
+
+
+def recent_evidence(turns: list[dict[str, Any]], country: str) -> list[dict[str, Any]]:
+    result = []
+    for index, turn in enumerate(turns):
+        trigger = interaction_trigger(turn, index)
+        if trigger is None or country not in revision_participants(turn):
+            continue
+        entry = histories_from_turns([turn], list(turn["before"]), 6)[country][0]
+        result.append({"evidence_id": trigger["evidence_id"], "interaction": entry})
+    return result[-6:]
+
+
+def revision_observation(
+    country: str,
+    state: dict[str, Any],
+    previous: dict[str, Any] | None,
+    turns: list[dict[str, Any]],
+    trigger: dict[str, Any],
+    own_evidence: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    recent = recent_evidence(turns, country)
+    if own_evidence is None:
+        own_evidence = deepcopy(state.get("condition_changes", []))
+    current_id = f"own-facts:{country}:{trigger['evidence_id']}"
+    inherited = [] if previous is None else previous["evidence_refs"]
+    available = sorted(set(inherited + [item["evidence_id"] for item in recent] + [current_id]))
+    # A later round-end stage can supply own observed facts through this seam.
+    for fact in own_evidence or []:
+        if fact["evidence_id"] not in available:
+            available.append(fact["evidence_id"])
+    return {
+        "stage": "revise_notebook",
+        "country": country,
+        "round": trigger["round"],
+        "trigger": deepcopy(trigger),
+        "previous_notebook": deepcopy(previous),
+        "recent_interactions": recent,
+        "current_own_facts": {
+            "evidence_id": current_id,
+            **own_state(state),
+        },
+        "own_observed_facts": deepcopy(own_evidence or []),
+        "observable_evidence_ids": available,
+        "notebook_policy": NOTEBOOK_POLICY,
+        "reserve_objective": public_reserve_objective(state),
+        "word_limit": 200,
+        "reference_limit": 12,
+    }
+
+
+def with_notebook(observation: dict[str, Any], notebook: dict[str, Any] | None) -> dict[str, Any]:
+    return {
+        **deepcopy(observation),
+        "strategy_notebook": deepcopy(notebook),
+        "notebook_policy": NOTEBOOK_POLICY,
+        "reserve_objective": public_reserve_objective(observation["own_state"]),
+    }
+
+
+def round_feedback_trigger(number: int, country: str) -> dict[str, Any]:
+    return {"evidence_id": f"round-end:{number}:{country}", "kind": "round_end",
+            "round": number, "actor": country, "action_id": "ROUND_END"}
+
+
+def own_round_evidence(round_record: dict[str, Any], country: str) -> dict[str, Any]:
+    outcome = round_record["countries"][country]
+    return {"evidence_id": f"round-end:{round_record['round']}:{country}",
+            "round": round_record["round"],
+            **{key: deepcopy(outcome[key]) for key in (
+                "opening_reserves", "produced", "consumed", "needs", "shortfall", "closing_reserves", "credits"
+            )}}
+
+
+def observed_own_facts(state: dict[str, Any], rounds: list[dict[str, Any]], country: str) -> list[dict[str, Any]]:
+    result = deepcopy(state.get("condition_changes", []))
+    if rounds:
+        result.append(own_round_evidence(rounds[-1], country))
+    return result

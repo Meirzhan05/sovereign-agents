@@ -2,13 +2,36 @@
 
 from __future__ import annotations
 
+import random
+from copy import deepcopy
 from statistics import fmean
-from typing import Any
+from typing import Any, Callable
 
 
 def measure(snapshot: dict[str, Any]) -> dict[str, Any]:
-    if snapshot.get("schema_version") == 2 or snapshot["config"].get("rules_version") == "M1":
-        return _measure_m1(snapshot)
+    if snapshot.get("schema_version") in {2, 3, 4, 5} or snapshot["config"].get(
+        "rules_version"
+    ) in {
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+    }:
+        result = _measure_m1(snapshot)
+        if snapshot["config"].get("rules_version") in {"M2", "M3", "M4"}:
+            projects = [
+                project
+                for state in snapshot["countries"].values()
+                for project in state["investments"]
+            ]
+            result["development"] = {
+                "investment_count": len(projects),
+                "credits_spent": sum(project["cost"] for project in projects),
+                "matured_count": sum(project["status"] == "matured" for project in projects),
+                "pending_count": sum(project["status"] == "pending" for project in projects),
+                "selection_gap_scope": "immediate trades only; investment gaps unavailable",
+            }
+        return result
     return _measure_v1(snapshot)
 
 
@@ -91,11 +114,20 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
     rounds = snapshot.get("rounds", [])
     total = snapshot["config"]["rounds"]
     completed = {record["round"] for record in rounds}
+    current_m4 = (
+        snapshot["config"].get("rules_version") == "M4" and snapshot.get("schema_version", 0) >= 6
+    )
 
     def outcome_summary(states: list[dict[str, Any]]) -> dict[str, Any]:
         fulfillment = {
-            resource: fmean(
-                min(1.0, state["consumed"][resource] / state["needs"][resource]) for state in states
+            resource: (
+                sum(state["consumed"][resource] for state in states)
+                / sum(state["needs"][resource] for state in states)
+                if current_m4
+                else fmean(
+                    min(1.0, state["consumed"][resource] / state["needs"][resource])
+                    for state in states
+                )
             )
             if states
             else None
@@ -114,7 +146,7 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
             },
         }
 
-    def window(numbers: set[int]) -> dict[str, Any]:
+    def window(numbers: set[int], *, require_full: bool = False) -> dict[str, Any]:
         records = [record for record in rounds if record["round"] in numbers]
         states = [state for record in records for state in record["countries"].values()]
         errors: dict[str, list[float]] = {resource: [] for resource in resources}
@@ -124,11 +156,21 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
             choice = (turn.get("choice") or {}).get("action_id")
             if choice in (None, "HOLD") or not isinstance(turn.get("executed"), bool):
                 continue
+            if turn["offers"][choice].get("kind") == "investment":
+                continue
             resource = turn["offers"][choice]["resource"]
             probability = turn["forecasts"][choice]
-            errors[resource].append((probability - int(turn["executed"])) ** 2)
+            outcome = (
+                turn.get("original_executed")
+                if snapshot.get("schema_version") in {4, 5}
+                or snapshot["config"].get("rules_version") in {"M3", "M4"}
+                else turn["executed"]
+            )
+            if not isinstance(outcome, bool):
+                continue
+            errors[resource].append((probability - int(outcome)) ** 2)
         pooled_errors = [error for scores in errors.values() for error in scores]
-        return {
+        result = {
             **outcome_summary(states),
             "country_round_count": len(states),
             "resource_count": len(states) * len(resources),
@@ -149,9 +191,73 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
             if records
             else {},
         }
+        if current_m4:
+            eligible_turns = [
+                turn
+                for turn in snapshot.get("turns", [])
+                if turn["round"] in numbers and turn["round"] in completed
+            ]
+            gaps = [
+                turn["comparator"]["selection_gap"]
+                for turn in eligible_turns
+                if turn.get("comparator")
+            ]
+            trade_turns = [
+                turn
+                for turn in eligible_turns
+                if (turn.get("choice") or {}).get("action_id") not in (None, "HOLD")
+                and turn["offers"][turn["choice"]["action_id"]].get("kind") != "investment"
+                and isinstance(turn.get("executed"), bool)
+            ]
+            result.update(
+                requested_rounds=sorted(numbers),
+                included_rounds=sorted(numbers & completed),
+                missing_rounds=sorted(numbers - completed),
+                available=bool(numbers) and (not require_full or numbers <= completed),
+                consumed={
+                    resource: sum(state["consumed"][resource] for state in states)
+                    for resource in resources
+                },
+                needs={
+                    resource: sum(state["needs"][resource] for state in states)
+                    for resource in resources
+                },
+                mean_selection_gap=fmean(gaps) if gaps else None,
+                selection_gap_count=len(gaps),
+                final_settlement_count=sum(turn["executed"] is True for turn in trade_turns),
+                trade_attempt_count=len(trade_turns),
+                settlement_by_resource={
+                    resource: {
+                        "attempt_count": sum(
+                            turn["offers"][turn["choice"]["action_id"]]["resource"] == resource
+                            for turn in trade_turns
+                        ),
+                        "settled_count": sum(
+                            turn["executed"] is True and turn["final_offer"]["resource"] == resource
+                            for turn in trade_turns
+                        ),
+                    }
+                    for resource in resources
+                },
+            )
+            if require_full and not result["available"]:
+                result["fulfillment"] = {resource: None for resource in resources}
+                result["overall_fulfillment"] = None
+                result["forecast_error"] = None
+                result["mean_selection_gap"] = None
+                for values in result["forecast_by_resource"].values():
+                    values["error"] = None
+                for values in result["per_country"].values():
+                    values["fulfillment"] = {resource: None for resource in resources}
+                    values["overall_fulfillment"] = None
+        return result
 
-    early = window(set(range(1, 5)))
-    late = window(set(range(total - 3, total + 1))) if total >= 8 else window(set())
+    early = window(set(range(1, 5)), require_full=current_m4)
+    late = (
+        window(set(range(total - 3, total + 1)), require_full=current_m4)
+        if total >= 8
+        else window(set(), require_full=current_m4)
+    )
     overall_change = None
     resource_change = {resource: None for resource in resources}
     forecast_change = None
@@ -170,7 +276,7 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
                 joint_status = "incomplete"
             else:
                 joint_status = "met" if overall_change > 0 and forecast_change > 0 else "unmet"
-    return {
+    result = {
         "early": early,
         "late": late,
         "overall_improvement": overall_change,
@@ -186,4 +292,155 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
         )
         if any(turn.get("comparator") for turn in snapshot.get("turns", []))
         else None,
+    }
+    if current_m4:
+        result["adaptation"] = _adaptation_evidence(snapshot, window)
+    return result
+
+
+def _adaptation_evidence(
+    snapshot: dict[str, Any], window: Callable[..., dict[str, Any]]
+) -> dict[str, Any]:
+    """Project fixed economic windows without making a causal attribution."""
+    events = snapshot["config"].get("external_events", [])
+    comparisons = []
+    for event in events:
+        number = event["round"]
+        before_rounds, after_rounds = set(range(number - 4, number)), set(range(number, number + 4))
+        before = window(before_rounds, require_full=True)
+        after = window(after_rounds, require_full=True)
+        available = before["available"] and after["available"]
+        other_events = [
+            {
+                "event": deepcopy(other),
+                "windows": [
+                    label
+                    for label, numbers in (("before", before_rounds), ("after", after_rounds))
+                    if other["round"] in numbers
+                ],
+            }
+            for other in events
+            if other["id"] != event["id"] and other["round"] in before_rounds | after_rounds
+        ]
+        comparison = {
+            "overall_improvement": (
+                after["overall_fulfillment"] - before["overall_fulfillment"] if available else None
+            ),
+            "forecast_improvement": (
+                before["forecast_error"] - after["forecast_error"]
+                if available and before["forecast_count"] and after["forecast_count"]
+                else None
+            ),
+            "resource_improvement": {
+                resource: after["fulfillment"][resource] - before["fulfillment"][resource]
+                if available
+                else None
+                for resource in ("food", "energy")
+            },
+            "selection_gap_change": (
+                after["mean_selection_gap"] - before["mean_selection_gap"]
+                if available and before["selection_gap_count"] and after["selection_gap_count"]
+                else None
+            ),
+        }
+        comparisons.append(
+            {
+                "event": deepcopy(event),
+                "before": before,
+                "after": after,
+                "comparison_available": available,
+                "other_events": other_events,
+                "comparison": comparison,
+            }
+        )
+    return {
+        "contract": "m4-adaptation-1",
+        "interpretation": (
+            "Descriptive demonstration evidence. Events, investments, negotiations, stock and "
+            "model choices evolve together; these comparisons do not establish a causal notebook "
+            "effect or known partner execution probabilities."
+        ),
+        "needs_met_basis": "consumed units / actual required units, separately by resource",
+        "objective_scope": (
+            "Physical needs and shortages are separate from preference-dependent trade utility; "
+            "there is no fixed episode-wide welfare or whole-bargaining optimality score."
+        ),
+        "event_comparisons": comparisons,
+    }
+
+
+def compare_m4_recordings(stable: dict[str, Any], changing: dict[str, Any]) -> dict[str, Any]:
+    """Check a recorded pair's controls, then expose descriptive measurements.
+
+    The inputs are validated controller snapshots. This function reads their
+    recorded economic evidence and never requests a country or report model.
+    """
+    mismatches = []
+    for label, snapshot, scenario in (
+        ("stable", stable, "stable"),
+        ("changing", changing, "changing"),
+    ):
+        configuration = snapshot["config"]
+        if configuration.get("rules_version") != "M4" or configuration.get("scenario") != scenario:
+            mismatches.append(f"{label} recording is not an M4 {scenario} scenario")
+    for field in ("countries", "trade_grids", "investment_rules", "rounds", "max_history", "seed"):
+        if stable["config"].get(field) != changing["config"].get(field):
+            mismatches.append(f"configuration {field} differs")
+    completed = [
+        {record["round"] for record in snapshot.get("rounds", [])}
+        for snapshot in (stable, changing)
+    ]
+    compared_rounds = sorted(completed[0] & completed[1])
+    if not compared_rounds:
+        mismatches.append("no corresponding completed economic rounds to verify")
+    orders = [
+        {
+            event["round"]: event.get("order")
+            for event in snapshot.get("events", [])
+            if event["type"] == "production"
+        }
+        for snapshot in (stable, changing)
+    ]
+    for number in compared_rounds:
+        if orders[0].get(number) != orders[1].get(number):
+            mismatches.append(f"recorded order differs in round {number}")
+        for label, snapshot, recorded in zip(
+            ("stable", "changing"), (stable, changing), orders, strict=True
+        ):
+            base = [country["code"] for country in snapshot["config"].get("countries", [])]
+            random.Random(snapshot["config"].get("seed")).shuffle(base)
+            offset = (number - 1) % len(base) if base else 0
+            expected = base[offset:] + base[:offset]
+            if not base or recorded.get(number) != expected:
+                mismatches.append(
+                    f"{label} recorded order disagrees with generating inputs in round {number}"
+                )
+    measurement_basis = {
+        label: (
+            "consumed units / actual required units, separately by resource"
+            if snapshot.get("schema_version", 0) >= 6
+            else "equal country-round and resource fractions (original legacy contract)"
+        )
+        for label, snapshot in (("stable", stable), ("changing", changing))
+    }
+    return {
+        "contract": "m4-recording-pair-1",
+        "matched": not mismatches,
+        "mismatches": mismatches,
+        "compared_rounds": compared_rounds,
+        "measurement_compatible": measurement_basis["stable"] == measurement_basis["changing"],
+        "measurement_basis": measurement_basis,
+        "unpaired_rounds": {
+            "stable": sorted(completed[0] - completed[1]),
+            "changing": sorted(completed[1] - completed[0]),
+        },
+        "stable_run_id": stable.get("run_id"),
+        "changing_run_id": changing.get("run_id"),
+        "stable_metrics": measure(stable),
+        "changing_metrics": measure(changing),
+        "interpretation": (
+            "Matched controls describe shared starting conditions and verified turn orders for "
+            "the listed corresponding economic rounds. Model trajectories may diverge. This is "
+            "a whole-environment comparison, not a causal notebook test."
+        ),
     }

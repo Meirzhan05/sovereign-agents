@@ -388,7 +388,15 @@ def _validate_attempt_lifecycle(
                     raise ValueError(
                         "trace retry lacks its matching failed-stage lifecycle boundary"
                     )
-                invocation.update(attempts=0, repairable=False, closed=False, engine_pending=False)
+                invocation.update(
+                    attempts=0,
+                    repairable=False,
+                    repair_used=False,
+                    transport_retry_used=False,
+                    closed=False,
+                    engine_pending=False,
+                    success=False,
+                )
                 waiting = None
         if count == len(records):
             break
@@ -401,6 +409,8 @@ def _validate_attempt_lifecycle(
             {
                 "attempts": 0,
                 "repairable": False,
+                "repair_used": False,
+                "transport_retry_used": False,
                 "closed": False,
                 "success": False,
                 "engine_pending": False,
@@ -415,17 +425,37 @@ def _validate_attempt_lifecycle(
             continue
         if invocation["success"]:
             raise ValueError("trace model attempt follows a committed valid result")
-        if invocation["attempts"] >= 2:
-            raise ValueError("trace exceeds two automatic attempts for one stage invocation")
-        repair = record["request"].get("repair")
-        if (
-            not isinstance(repair, bool)
-            or repair != (invocation["attempts"] == 1)
-            or (repair and not invocation["repairable"])
+        if invocation["attempts"] >= 3:
+            raise ValueError("trace exceeds bounded attempts for one stage invocation")
+        request = record["request"]
+        repair = request.get("repair")
+        automatic_retry = request.get("automatic_retry", False)
+        if not isinstance(repair, bool) or not isinstance(automatic_retry, bool):
+            raise ValueError("trace automatic attempt classification is invalid")
+        previous: dict[str, Any] | None = (
+            records[count - 1]["request"] if invocation["attempts"] else None
+        )
+        if automatic_retry:
+            if (
+                invocation["attempts"] == 0
+                or invocation["transport_retry_used"]
+                or previous is None
+                or previous.get("status") != "error"
+                or not previous.get("retryable", False)
+                or repair != bool(previous.get("repair", False))
+            ):
+                raise ValueError("trace automatic retry lacks its eligible failed attempt")
+            invocation["transport_retry_used"] = True
+        elif repair != (
+            invocation["repair_used"]
+            or invocation["attempts"] > 0 and invocation["repairable"]
         ):
+            raise ValueError("trace automatic repair attempt lacks its failed output")
+        if repair and not invocation["repairable"] and not automatic_retry:
             raise ValueError("trace automatic repair attempt lacks its failed output")
         invocation["attempts"] += 1
         invocation["repairable"] = record["repairable"]
+        invocation["repair_used"] = invocation["repair_used"] or repair
         invocation["success"] = record["valid"]
     if any(
         record["engine"] and number not in engine_failures for number, record in enumerate(records)
