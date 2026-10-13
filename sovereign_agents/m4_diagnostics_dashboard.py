@@ -161,6 +161,12 @@ def render_recording_pair() -> None:
             )
         else:
             st.warning("Recordings are not matched: " + "; ".join(pair["mismatches"]))
+        if not pair["contract_compatible"]:
+            st.warning(
+                "These recordings were produced under different contracts ("
+                + "; ".join(pair["contract_differences"])
+                + "). Their measurements are not directly comparable."
+            )
         if not pair["measurement_compatible"]:
             st.warning(
                 "These recording versions use different needs-met weighting. Each value retains "

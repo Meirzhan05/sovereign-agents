@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import random
 import re
 from copy import deepcopy
 from typing import Any, TypeGuard
@@ -15,6 +16,14 @@ RESOURCES = {"food", "energy"}
 
 def _integer(value: Any, minimum: int = 0) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool) and value >= minimum
+
+
+def _turn_rotation(config: M1EpisodeConfig, number: int) -> list[str]:
+    """The seeded turn order the engine fixes at the start of one round."""
+    order = [country.code for country in config.countries]
+    random.Random(config.seed).shuffle(order)
+    offset = (number - 1) % len(order)
+    return order[offset:] + order[:offset]
 
 
 def _resource_map(value: Any, positive: bool = False) -> bool:
@@ -171,6 +180,10 @@ def validate_m1_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         ):
             raise ValueError("trace turn forecast is invalid")
         choice = value.get("choice")
+        # The engine commits the forecast (an empty one for a HOLD-only menu) before
+        # it requests any selection, and never holds a vector it has not committed.
+        if value.get("forecast_committed") is not True and (choice is not None or forecasts):
+            raise ValueError("trace turn lacks its forecast commitment")
         if choice is not None and (
             not isinstance(choice, dict)
             or not isinstance(choice.get("action_id"), str)
@@ -215,6 +228,10 @@ def validate_m1_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         executed = value.get("executed")
         if executed is not None and not isinstance(executed, bool):
             raise ValueError("trace execution is invalid")
+        if choice is None and (response is not None or executed is not None):
+            raise ValueError("trace undecided turn contains a later outcome")
+        if executed is not None and response is None:
+            raise ValueError("trace turn outcome precedes its response")
         if complete:
             if choice is None or response is None or not isinstance(executed, bool):
                 raise ValueError("trace completed turn is incomplete")
@@ -358,18 +375,19 @@ def validate_m1_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
     ):
         raise ValueError("trace round progress is inconsistent")
     pending = snapshot.get("pending")
+    if number > config.rounds and (pending is not None or snapshot.get("turn_order")):
+        raise ValueError("trace completed run retains pending progress")
     if pending is not None:
         if (
             not isinstance(pending, dict)
-            or not isinstance(pending.get("round_started"), bool)
+            or pending.get("round_started") is not True
             or not _integer(pending.get("turn_index"))
         ):
             raise ValueError("trace pending progress is invalid")
         order = snapshot.get("turn_order")
         if (
             not isinstance(order, list)
-            or len(order) != len(profiles)
-            or set(order) != set(profiles)
+            or order != _turn_rotation(config, number)
             or pending["turn_index"] > len(order)
         ):
             raise ValueError("trace pending turn order is invalid")
@@ -386,13 +404,13 @@ def validate_m1_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             if (
                 pending["turn_index"] >= len(order)
                 or current["actor"] != order[pending["turn_index"]]
+                or current["round"] != number
             ):
                 raise ValueError("trace pending actor is invalid")
-        completed_here = [t for t in snapshot["turns"] if t["round"] == number]
-        if len(completed_here) != pending["turn_index"]:
-            raise ValueError("trace pending progress would duplicate turns")
     elif snapshot["status"] == "error":
         raise ValueError("trace error is missing pending progress")
+    elif snapshot.get("turn_order"):
+        raise ValueError("trace stopped progress is missing")
     world: dict[str, dict[str, Any]] = {
         code: {
             "name": p.name,
@@ -403,14 +421,21 @@ def validate_m1_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         }
         for code, p in profiles.items()
     }
+    # Walk the recorded turns as one sequence: each completed round holds exactly
+    # its seeded rotation, and what follows is the pending round's cursor prefix.
+    cursor = 0
     for record in snapshot["rounds"]:
         opening = {code: dict(s["reserves"]) for code, s in world.items()}
         for state in world.values():
             for r in RESOURCES:
                 state["reserves"][r] += state["production"][r]
-        round_turns = [t for t in snapshot["turns"] if t["round"] == record["round"]]
-        if len(round_turns) != len(profiles) or {t["actor"] for t in round_turns} != set(profiles):
-            raise ValueError("trace completed round is missing country turns")
+        order = _turn_rotation(config, record["round"])
+        round_turns = snapshot["turns"][cursor : cursor + len(order)]
+        if [(t["round"], t["actor"]) for t in round_turns] != [
+            (record["round"], actor) for actor in order
+        ]:
+            raise ValueError("trace completed round turns do not follow the seeded rotation")
+        cursor += len(order)
         for t in round_turns:
             if t["before"] != world:
                 raise ValueError("trace consecutive trade state is inconsistent")
@@ -428,8 +453,12 @@ def validate_m1_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
                 state["reserves"][r] -= consumed[r]
             if outcome["closing_reserves"] != state["reserves"]:
                 raise ValueError("trace resource closing flow is inconsistent")
-    remaining = [t for t in snapshot["turns"] if t["round"] == number]
+    remaining = snapshot["turns"][cursor:]
     if pending:
+        if [(t["round"], t["actor"]) for t in remaining] != [
+            (number, actor) for actor in snapshot["turn_order"][: pending["turn_index"]]
+        ]:
+            raise ValueError("trace pending progress would duplicate turns")
         if pending["round_opening"] != {code: s["reserves"] for code, s in world.items()}:
             raise ValueError("trace pending opening stock is inconsistent")
         for state in world.values():
@@ -444,7 +473,10 @@ def validate_m1_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             if current["before"] != world:
                 raise ValueError("trace pending observation state is inconsistent")
             if current.get("executed"):
-                terms = current["offers"][current["choice"]["action_id"]]
+                chosen = current["choice"]["action_id"]
+                if chosen == "HOLD" or current["response"]["decision"] != "ACCEPT":
+                    raise ValueError("trace pending execution contradicts response")
+                terms = current["offers"][chosen]
                 actor, partner = current["actor"], terms["partner"]
                 buyer, seller = (
                     (actor, partner) if terms["direction"] == "BUY" else (partner, actor)
@@ -454,6 +486,11 @@ def validate_m1_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
                 world[seller]["credits"] += terms["payment"]
                 world[buyer]["reserves"][r] += terms["quantity"]
                 world[seller]["reserves"][r] -= terms["quantity"]
+                if (
+                    world[buyer]["credits"] < 0
+                    or world[seller]["reserves"][r] < world[seller]["needs"][r]
+                ):
+                    raise ValueError("trace pending infeasible settlement")
     elif remaining:
         raise ValueError("trace incomplete turns lack pending progress")
     if world != snapshot["countries"]:

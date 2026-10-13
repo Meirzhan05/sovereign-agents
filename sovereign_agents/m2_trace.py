@@ -22,7 +22,13 @@ from .m1_inputs import (
     selection_schema,
 )
 from .m1_rules import legal_offers, selection_reference
-from .m2_inputs import base_observation, histories_from_turns, own_state
+from .m2_inputs import (
+    apply_observation_policy,
+    base_observation,
+    histories_from_turns,
+    own_state,
+    recorded_observation_policy,
+)
 from .m2_rules import investment_options, mature_projects, purchase, trade_actions
 from .versions import PROMPT_VERSIONS
 
@@ -41,6 +47,42 @@ def _order(config: M2EpisodeConfig, number: int) -> list[str]:
     random.Random(config.seed).shuffle(result)
     offset = (number - 1) % len(result)
     return result[offset:] + result[:offset]
+
+
+def normalize_maturity_order(
+    events: list[dict[str, Any]], codes: list[str]
+) -> list[dict[str, Any]]:
+    """Order each adjacent same-round maturity batch by the configured country order.
+
+    A trace resumed after JSON serialization may hold its country objects in
+    sorted-key order, so one round's simultaneous maturities were recorded in that
+    order.  The result is for comparison only: events never move across another
+    phase or round, and the public snapshot keeps the order it recorded.
+    """
+    rank = {code: index for index, code in enumerate(codes)}
+
+    def position(event: dict[str, Any]) -> int:
+        actor = event.get("actor")
+        return rank.get(actor, len(rank)) if isinstance(actor, str) else len(rank)
+
+    normalized: list[dict[str, Any]] = []
+    index = 0
+    while index < len(events):
+        event = events[index]
+        if event.get("type") != "investment_matured":
+            normalized.append(event)
+            index += 1
+            continue
+        end = index + 1
+        while (
+            end < len(events)
+            and events[end].get("type") == "investment_matured"
+            and events[end].get("round") == event.get("round")
+        ):
+            end += 1
+        normalized.extend(sorted(events[index:end], key=position))
+        index = end
+    return normalized
 
 
 def _world_structure(
@@ -526,6 +568,8 @@ def validate_economic_snapshot(
     pending = snapshot.get("pending")
     current = None
     if pending is not None:
+        if number > config.rounds:
+            raise ValueError("M2 trace completed run retains pending progress")
         if (
             not isinstance(pending, dict)
             or set(pending) != {"round_started", "turn_index", "current_turn", "round_opening"}
@@ -604,11 +648,14 @@ def validate_economic_snapshot(
     ):
         raise ValueError("M2 trace event type is invalid")
     _require(
-        [
-            event
-            for event in snapshot["events"]
-            if event["type"] not in {"stage_error", "stage_retry", "reset"}
-        ],
+        normalize_maturity_order(
+            [
+                event
+                for event in snapshot["events"]
+                if event["type"] not in {"stage_error", "stage_retry", "reset"}
+            ],
+            codes,
+        ),
         economic_events,
         "economic chronology",
     )
@@ -686,6 +733,13 @@ def validate_request_records(
     retaining the public ``respond`` adapter stage. The lifecycle validator
     sees a separate invocation for each phase, preserving its existing limits.
     """
+    # Policy-marked traces recorded country-local condition IDs (ADR 0017).
+    policy_map = recorded_observation_policy(snapshot)
+    if policy_map is not None:
+        expected = {
+            key: (apply_observation_policy(observation, policy_map), schema)
+            for key, (observation, schema) in expected.items()
+        }
     lookup = {}
     for key, (observation, _schema) in expected.items():
         initiator = (

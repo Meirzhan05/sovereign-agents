@@ -11,6 +11,91 @@ from .m1_inputs import base_observation as economic_observation
 from .m1_inputs import forecast_fields, selection_fields
 from .m2_rules import trade_actions
 
+# Versioned participant-observation policy (ADR 0017). Version 1 replaces the
+# researcher's global scenario-event IDs with country-local condition IDs and
+# bounds notebook prose by characters. Traces without the marker keep their
+# recorded observations; the boundary is fixed at request zero.
+OBSERVATION_POLICY_KEY = "observation_policy"
+OBSERVATION_POLICY_VERSION = 1
+NOTEBOOK_CHARACTER_LIMIT = 2000
+
+
+def condition_evidence_id(event: dict[str, Any]) -> str:
+    """Return the country-local ID of one applied condition change.
+
+    The sampled schedule has at most one event per round, so round and
+    resource identify the change without revealing other countries' events.
+    """
+    return f"condition:{event['round']}:{event['resource']}"
+
+
+def condition_evidence_map(events: Any) -> dict[str, str]:
+    if not isinstance(events, (list, tuple)):
+        raise ValueError("observation policy external events are invalid")
+    mapping: dict[str, str] = {}
+    for event in events:
+        if (
+            not isinstance(event, dict)
+            or not isinstance(event.get("id"), str)
+            or type(event.get("round")) is not int
+            or not isinstance(event.get("resource"), str)
+            or event["id"] in mapping
+        ):
+            raise ValueError("observation policy external events are invalid")
+        mapping[event["id"]] = condition_evidence_id(event)
+    return mapping
+
+
+def _localize(value: Any, mapping: dict[str, str]) -> Any:
+    if isinstance(value, list):
+        return [_localize(item, mapping) for item in value]
+    if not isinstance(value, dict):
+        return deepcopy(value)
+    result: dict[str, Any] = {}
+    for key, item in value.items():
+        if key == "evidence_id" and isinstance(item, str):
+            result[key] = mapping.get(item, item)
+        elif key == "observable_evidence_ids" and isinstance(item, list):
+            result[key] = [
+                mapping.get(entry, entry) if isinstance(entry, str) else deepcopy(entry)
+                for entry in item
+            ]
+        else:
+            result[key] = _localize(item, mapping)
+    return result
+
+
+def apply_observation_policy(observation: dict[str, Any], mapping: dict[str, str]) -> dict[str, Any]:
+    """Project one participant observation under observation policy version 1.
+
+    Idempotent: local IDs are not keys of the researcher mapping.
+    """
+    value = _localize(observation, mapping)
+    if value.get("stage") == "revise_notebook":
+        value["character_limit"] = NOTEBOOK_CHARACTER_LIMIT
+    return value
+
+
+def recorded_observation_policy(snapshot: dict[str, Any]) -> dict[str, str] | None:
+    """Return the trace's researcher-to-local ID map, or ``None`` for legacy traces."""
+    metadata = snapshot.get("metadata")
+    if not isinstance(metadata, dict) or OBSERVATION_POLICY_KEY not in metadata:
+        return None
+    policy = metadata[OBSERVATION_POLICY_KEY]
+    if (
+        not isinstance(policy, dict)
+        or set(policy) != {"version", "start_request_index"}
+        or type(policy["version"]) is not int
+        or policy["version"] != OBSERVATION_POLICY_VERSION
+        or type(policy["start_request_index"]) is not int
+        or policy["start_request_index"] != 0
+    ):
+        raise ValueError("trace observation policy is invalid")
+    config = snapshot.get("config")
+    if not isinstance(config, dict) or config.get("rules_version") != "M4":
+        raise ValueError("trace observation policy requires an M4 configuration")
+    return condition_evidence_map(config.get("external_events", []))
+
 
 def own_state(state: dict[str, Any]) -> dict[str, Any]:
     value = {

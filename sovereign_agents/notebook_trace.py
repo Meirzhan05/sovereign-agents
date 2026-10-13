@@ -13,6 +13,8 @@ from .config import (
     config_from_dict,
 )
 from .m1_inputs import _exact, _validate_attempt_lifecycle
+from .m2_inputs import apply_observation_policy, recorded_observation_policy
+from .m2_trace import normalize_maturity_order
 from .m3_trace import validate_m3_snapshot
 from .notebooks import (
     NOTEBOOK_LABEL,
@@ -52,6 +54,12 @@ def _integer(value: Any, minimum: int = 0) -> bool:
 
 def _valid_run_id(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{32}", value) is not None
+
+
+def _with_policy(snapshot: dict[str, Any], observation: dict[str, Any]) -> dict[str, Any]:
+    """Apply the trace's recorded participant-observation policy (ADR 0017)."""
+    policy_map = recorded_observation_policy(snapshot)
+    return observation if policy_map is None else apply_observation_policy(observation, policy_map)
 
 
 def _notebook_operation_id(trigger: dict[str, Any], country: str) -> str:
@@ -133,7 +141,9 @@ def _validate_revision_shape(
         _fail("M4 notebook revision content is invalid")
     try:
         notebook = validate_notebook(
-            revision["notebook"], operation["observation"]["observable_evidence_ids"]
+            revision["notebook"],
+            operation["observation"]["observable_evidence_ids"],
+            operation["observation"].get("character_limit"),
         )
     except Exception as exc:
         raise ValueError("M4 notebook revision content is invalid") from exc
@@ -170,14 +180,14 @@ def _canonical_operations(
             if not isinstance(state, dict):
                 _fail("M4 notebook revision lacks the participant after-state")
             try:
-                observation = revision_observation(
+                observation = _with_policy(snapshot, revision_observation(
                     country,
                     state,
                     accepted.get(country),
                     turns[: index + 1],
                     trigger,
                     own_evidence=state.get("condition_changes", []),
-                )
+                ))
             except (KeyError, TypeError, IndexError) as exc:
                 raise ValueError("M4 notebook revision observation cannot be reconstructed") from exc
             opid = _notebook_operation_id(trigger, country)
@@ -217,14 +227,14 @@ def _validate_notebook_records(
         turn = snapshot["turns"][operation["turn_index"]]
         state = turn["after"][country]
         try:
-            operation["observation"] = revision_observation(
+            operation["observation"] = _with_policy(snapshot, revision_observation(
                 country,
                 state,
                 accepted[country],
                 snapshot["turns"][: operation["turn_index"] + 1],
                 operation["trigger"],
                 own_evidence=state.get("condition_changes", []),
-            )
+            ))
         except (KeyError, TypeError, IndexError) as exc:
             raise ValueError("M4 notebook revision observation cannot be reconstructed") from exc
         operation["schema"] = notebook_schema()
@@ -275,6 +285,8 @@ def _request_records(
         if not isinstance(request, dict):
             _fail("M4 request record is invalid")
         stage = request.get("stage")
+        if stage not in _ECONOMIC_STAGES | {"revise_notebook"}:
+            _fail("M4 notebook request stage is invalid")
         if stage != "revise_notebook":
             continue
         operation = _request_operation(request, opids)
@@ -319,7 +331,11 @@ def _request_records(
                 if request.get("result") is None:
                     _fail("M4 notebook successful request lacks its result")
                 try:
-                    validate_notebook(request["result"], observation["observable_evidence_ids"])
+                    validate_notebook(
+                        request["result"],
+                        observation["observable_evidence_ids"],
+                        observation.get("character_limit"),
+                    )
                 except Exception:
                     valid = False
                     repairable = True
@@ -482,6 +498,36 @@ def _validate_queue_suffix(
             _fail(f"{label} queue operation guard is invalid")
 
 
+def _validate_notebook_requests_follow_their_trigger(
+    requests: list[Any],
+    operations: list[dict[str, Any]],
+    economic_turns: dict[int, int],
+) -> None:
+    """Every notebook request follows the last economic request of its trigger.
+
+    ``economic_turns`` maps a raw economic-request index to the index of the
+    primary turn it belongs to.  A revision (or its failed attempt) is dispatched
+    only after its triggering turn, or the round outcome built from the round's
+    turns, is complete, so no request of that turn or an earlier one may follow it.
+    """
+    last_by_turn: dict[int, int] = {}
+    for raw_index, turn_index in economic_turns.items():
+        last_by_turn[turn_index] = max(last_by_turn.get(turn_index, -1), raw_index)
+    by_operation = {operation["operation_id"]: operation for operation in operations}
+    for raw_index, request in enumerate(requests):
+        if not isinstance(request, dict) or request.get("stage") != "revise_notebook":
+            continue
+        operation = by_operation.get(request.get("operation_id"))
+        if operation is None:
+            continue
+        floor = max(
+            (last for turn, last in last_by_turn.items() if turn <= operation["turn_index"]),
+            default=-1,
+        )
+        if raw_index <= floor:
+            _fail("M4 notebook request precedes the economic requests of its trigger")
+
+
 def _validate_economic_notebook_use(
     snapshot: dict[str, Any],
     operations: list[dict[str, Any]],
@@ -495,6 +541,7 @@ def _validate_economic_notebook_use(
     pending_identity = None
     if isinstance(pending_current, dict):
         pending_identity = (pending_current.get("round"), pending_current.get("actor"))
+    economic_turns: dict[int, int] = {}
     for index, request in enumerate(snapshot["requests"]):
         if not isinstance(request, dict) or request.get("stage") not in _ECONOMIC_STAGES:
             continue
@@ -540,11 +587,40 @@ def _validate_economic_notebook_use(
             if pending_identity != (round_number, initiator):
                 _fail("M4 economic request turn identity is not canonical")
             turn_index = len(snapshot["turns"])
+        economic_turns[index] = turn_index
         for operation in operations:
             if operation["turn_index"] < turn_index:
                 needed = operation["ordinal"] + 1
                 if len([revision for revision in revisions if revision["request_index"] < index]) < needed:
                     _fail("M4 economic request follows an incomplete notebook trigger")
+    _validate_notebook_requests_follow_their_trigger(snapshot["requests"], operations, economic_turns)
+
+
+def _automatic_retry_count(requests: list[Any]) -> int:
+    """Count recorded transport retries without collapsing notebook requests."""
+    count = 0
+    for request in requests:
+        if not isinstance(request, dict):
+            _fail("M4 request record is invalid")
+        automatic_retry = request.get("automatic_retry", False)
+        if type(automatic_retry) is not bool:
+            _fail("M4 request automatic retry classification is invalid")
+        if automatic_retry and request.get("dispatched") is not False:
+            count += 1
+    return count
+
+
+def _validate_retained_automatic_retry_count(snapshot: dict[str, Any]) -> None:
+    """Validate the raw global retry count before projecting away notebooks."""
+    if snapshot.get("status") != "error":
+        return
+    error = snapshot.get("error")
+    requests = snapshot.get("requests")
+    if not isinstance(error, dict) or not isinstance(requests, list):
+        _fail("M4 retained error retry count is invalid")
+    count = _automatic_retry_count(requests)
+    if type(error.get("automatic_retries")) is not int or error["automatic_retries"] != count:
+        _fail("M4 retained automatic retry failure count is inconsistent")
 
 
 def _project_economic_snapshot(snapshot: dict[str, Any], config: M4NotebookEpisodeConfig) -> dict[str, Any]:
@@ -588,16 +664,18 @@ def _project_economic_snapshot(snapshot: dict[str, Any], config: M4NotebookEpiso
         raw_to_projected[raw_index] = len(projected_requests)
         projected_requests.append(value)
     projected["requests"] = projected_requests
+    if isinstance(projected.get("error"), dict):
+        projected["error"]["automatic_retries"] = _automatic_retry_count(projected_requests)
     if config.scenario == "stable":
         _project_stable_preferences(projected)
     events: list[dict[str, Any]] = []
     for event in snapshot.get("events", []):
         if not isinstance(event, dict):
-            continue
+            _fail("M4 notebook event record is invalid")
         if event.get("stage") == "revise_notebook":
             continue
         if event.get("type") not in _ECONOMIC_EVENTS:
-            continue
+            _fail("M4 notebook event type is invalid")
         value = deepcopy(event)
         value.pop("operation_id", None)
         if value.get("type") in {"stage_error", "stage_retry"}:
@@ -609,7 +687,9 @@ def _project_economic_snapshot(snapshot: dict[str, Any], config: M4NotebookEpiso
                 1 for raw_index in raw_to_projected if raw_index < raw_count
             )
         events.append(value)
-    projected["events"] = events
+    projected["events"] = normalize_maturity_order(
+        events, [country.code for country in config.countries]
+    )
     if snapshot.get("status") == "error" and snapshot.get("stage") == "revise_notebook":
         projected["status"] = "ready"
         projected["stage"] = "ready"
@@ -683,6 +763,7 @@ def _validate_notebook_snapshot_v7(snapshot: dict[str, Any]) -> dict[str, Any]:
         records = _request_records(snapshot, operations, revision_request_indices)
         _validate_notebook_lifecycle(snapshot, operations, records)
         _validate_economic_notebook_use(snapshot, operations, turn_indices)
+        _validate_retained_automatic_retry_count(snapshot)
         if snapshot.get("status") == "error" and snapshot.get("stage") == "revise_notebook":
             error = snapshot["error"]
             last = snapshot["requests"][-1]
@@ -692,12 +773,6 @@ def _validate_notebook_snapshot_v7(snapshot: dict[str, Any]) -> dict[str, Any]:
             failures = [event for event in snapshot["events"] if event.get("type") == "stage_error"]
             if not failures or error.get("kind") != failures[-1].get("kind"):
                 _fail("M4 notebook retained failure kind is inconsistent")
-            automatic_count = sum(
-                request.get("automatic_retry") is True and request.get("dispatched") is not False
-                for request in snapshot["requests"]
-            )
-            if type(error.get("automatic_retries")) is not int or error["automatic_retries"] != automatic_count:
-                _fail("M4 notebook retained automatic retry failure count is inconsistent")
             opid = error.get("operation_id")
             if opid is not None and opid != snapshot["notebook_queue"][0]["operation_id"]:
                 _fail("M4 notebook retained error operation is not the queue head")
@@ -898,14 +973,14 @@ def _validate_notebook_records_v8(
     for ordinal, operation in enumerate(operations):
         country = operation["country"]
         try:
-            operation["observation"] = revision_observation(
+            operation["observation"] = _with_policy(snapshot, revision_observation(
                 country,
                 operation["state"],
                 accepted[country],
                 operation["turn_prefix"],
                 operation["trigger"],
                 own_evidence=operation["own_evidence"],
-            )
+            ))
         except (KeyError, TypeError, IndexError) as exc:
             raise ValueError("M4 full notebook revision observation cannot be reconstructed") from exc
         operation["schema"] = notebook_schema()
@@ -982,7 +1057,11 @@ def _validate_notebook_records_v8(
                 repairable = request["invalid_output"] or "malformed json" in message or "non-object json" in message
             else:
                 try:
-                    result = validate_notebook(request.get("result"), operation["observation"]["observable_evidence_ids"])
+                    result = validate_notebook(
+                        request.get("result"),
+                        operation["observation"]["observable_evidence_ids"],
+                        operation["observation"].get("character_limit"),
+                    )
                 except Exception:
                     repairable = True
                 else:
@@ -1128,6 +1207,7 @@ def _validate_economic_notebook_use_v8(
     pending_identity = None
     if isinstance(pending_current, dict):
         pending_identity = (pending_current.get("round"), pending_current.get("actor"))
+    economic_turns: dict[int, int] = {}
     for index, request in enumerate(requests):
         if not isinstance(request, dict) or request.get("stage") not in _ECONOMIC_STAGES:
             continue
@@ -1180,6 +1260,7 @@ def _validate_economic_notebook_use_v8(
             if pending_identity != (round_number, initiator):
                 _fail("M4 full notebook economic request turn identity is not canonical")
             turn_index = len(snapshot.get("turns", []))
+        economic_turns[index] = turn_index
         needed = sum(
             1
             for operation in operations
@@ -1192,6 +1273,7 @@ def _validate_economic_notebook_use_v8(
         )
         if accepted_count < needed:
             _fail("M4 full notebook economic request follows an incomplete notebook trigger")
+    _validate_notebook_requests_follow_their_trigger(requests, operations, economic_turns)
 
 
 def _project_economic_snapshot_v8(
@@ -1242,16 +1324,18 @@ def _project_economic_snapshot_v8(
         raw_to_projected[raw_index] = len(projected_requests)
         projected_requests.append(value)
     projected["requests"] = projected_requests
+    if isinstance(projected.get("error"), dict):
+        projected["error"]["automatic_retries"] = _automatic_retry_count(projected_requests)
     if config.scenario == "stable":
         _project_stable_preferences(projected)
     events: list[dict[str, Any]] = []
     for event in snapshot.get("events", []):
         if not isinstance(event, dict):
-            continue
+            _fail("M4 full notebook event record is invalid")
         if event.get("stage") == "revise_notebook" or event.get("type") == "round_feedback_completed":
             continue
         if event.get("type") not in _ECONOMIC_EVENTS:
-            continue
+            _fail("M4 full notebook event type is invalid")
         value = deepcopy(event)
         value.pop("operation_id", None)
         if value.get("type") in {"stage_error", "stage_retry"}:
@@ -1262,9 +1346,36 @@ def _project_economic_snapshot_v8(
                 1 for raw_index in raw_to_projected if raw_index < raw_count_value
             )
         events.append(value)
+    # A trace resumed after JSON serialization may record simultaneous maturities
+    # in serialized country order; only the comparison copy is normalized.
+    events = normalize_maturity_order(events, [country.code for country in config.countries])
     projected["events"] = events
-    feedback_state = snapshot.get("stage") == "revise_notebook" or config.rounds == len(snapshot.get("rounds", []))
-    if feedback_state:
+    queue = snapshot.get("notebook_queue")
+    current_notebook_trigger = (
+        queue[0].get("trigger")
+        if isinstance(queue, list) and queue and isinstance(queue[0], dict)
+        else None
+    )
+    round_feedback_checkpoint = (
+        snapshot.get("stage") == "revise_notebook"
+        and isinstance(current_notebook_trigger, dict)
+        and current_notebook_trigger.get("kind") == "round_end"
+    )
+    feedback_state = round_feedback_checkpoint or (
+        snapshot.get("stage") != "revise_notebook"
+        and config.rounds == len(snapshot.get("rounds", []))
+    )
+    interaction_notebook_checkpoint = (
+        snapshot.get("stage") == "revise_notebook" and not round_feedback_checkpoint
+    )
+    if interaction_notebook_checkpoint:
+        # The notebook failure is between primary turns.  Replay/resume of the
+        # economic projection must expose a ready checkpoint while retaining
+        # the turn cursor, order and round state that the engine saved.
+        projected["status"] = "ready"
+        projected["stage"] = "ready"
+        projected["error"] = None
+    elif feedback_state:
         projected["status"] = "complete" if len(snapshot.get("rounds", [])) == config.rounds else "ready"
         projected["stage"] = "ready"
         projected["error"] = None
@@ -1371,6 +1482,7 @@ def _validate_full_notebook_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]
             _fail("M4 full notebook private state does not match its latest revision")
     _validate_notebook_lifecycle_v8(snapshot, operations, records)
     _validate_economic_notebook_use_v8(snapshot, operations, turn_indices)
+    _validate_retained_automatic_retry_count(snapshot)
     if snapshot.get("status") == "error" and snapshot.get("stage") == "revise_notebook":
         error = snapshot["error"]
         requests = snapshot.get("requests", [])
@@ -1394,14 +1506,6 @@ def _validate_full_notebook_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]
         ]
         if not failures or not _exact(error.get("kind"), failures[-1].get("kind")):
             _fail("M4 full notebook retained failure kind is inconsistent")
-        automatic_count = sum(
-            request.get("automatic_retry") is True
-            and request.get("dispatched") is not False
-            for request in requests
-            if isinstance(request, dict)
-        )
-        if type(error.get("automatic_retries")) is not int or error["automatic_retries"] != automatic_count:
-            _fail("M4 full notebook retained automatic retry failure count is inconsistent")
         operation_id = error.get("operation_id")
         queue = snapshot.get("notebook_queue")
         if operation_id is not None:

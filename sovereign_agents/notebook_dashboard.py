@@ -33,7 +33,10 @@ def render_choice_notebook(snapshot: dict[str, Any], turn: dict[str, Any]) -> No
                         if item["country"] == turn["actor"] and item["request_index"] < index]
             st.caption(f"Accepted version {previous[-1]['version']}")
             for field in ("beliefs", "plan", "uncertainties"):
-                st.write(f"**{field.title()}:** {notebook[field]}")
+                # Model-written text is shown literally: Markdown would turn $...$ into
+                # LaTeX and fetch remote images from an agent-chosen URL.
+                st.markdown(f"**{field.title()}**")
+                st.text(notebook[field])
             st.caption("Observed evidence: " + (", ".join(notebook["evidence_refs"]) or "none cited"))
 
 
@@ -75,7 +78,7 @@ def render_notebooks(snapshot: dict[str, Any]) -> None:
         ):
             for field in ("beliefs", "plan", "uncertainties"):
                 st.markdown(f"**{field.title()}**")
-                st.write(notebook[field] or "No text recorded.")
+                st.text(notebook[field] or "No text recorded.")
             st.caption("Observed evidence: " + (", ".join(notebook["evidence_refs"]) or "none cited"))
             st.markdown("**Changes from previous version**")
             before = json.dumps(previous, ensure_ascii=False, indent=2) if previous else ""

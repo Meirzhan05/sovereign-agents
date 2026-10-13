@@ -10,7 +10,7 @@ from typing import Any, Callable
 
 import streamlit as st
 
-from .reporting import ReportController
+from .reporting import REPAIR_SCOPE_SECTION, ReportController, remaining_estimate
 
 
 def _report_identity(report: dict[str, Any]) -> str | None:
@@ -26,6 +26,38 @@ def _report_label(report: dict[str, Any]) -> str:
     source = report.get("source") or {}
     source_state = "complete source" if source.get("complete") else "partial source"
     return f"{state.title()} · {source_state} · {created} · {identity[:8]}"
+
+
+def _report_kind(state: str, source_complete: bool) -> str:
+    """Name a version by its saved state; only a complete version is a report."""
+    if state == "complete":
+        return "Final report" if source_complete else "Partial report"
+    return {
+        "error": "Failed report attempt",
+        "interrupted": "Interrupted report attempt",
+        "generating": "Report generation in progress",
+    }.get(state, "Unfinished report attempt")
+
+
+def _progress_reporter() -> Callable[[dict[str, Any]], None]:
+    """Build a progress callback that survives preemption by a Streamlit rerun.
+
+    A widget interaction raises a rerun at the next ``st.*`` call, which would
+    leave the saved version unselected. Selecting it uses session state only and
+    precedes every element call, so a preempted run still reopens its version.
+    """
+    placeholder: list[Any] = []
+
+    def show_progress(progress: dict[str, Any]) -> None:
+        identity = progress.get("report_id")
+        if isinstance(identity, str) and identity:
+            st.session_state["report_selected_id"] = identity
+        if not placeholder:
+            placeholder.append(st.empty())
+        with placeholder[0].container():
+            _render_section_progress(progress)
+
+    return show_progress
 
 
 def _preflight_error_message(error: BaseException) -> str:
@@ -321,7 +353,7 @@ def _render_generated_report(report: dict[str, Any]) -> None:
     facts = report.get("facts")
     m4_facts = facts if isinstance(facts, dict) and _is_m4_facts(facts) else None
     st.caption(
-        f"{'Final report' if source.get('complete') else 'Partial report'} · "
+        f"{_report_kind(state, bool(source.get('complete')))} · "
         f"Created {str(report.get('created_at', 'unavailable'))[:19]} · "
         f"Version {_report_identity(report) or 'unavailable'}."
     )
@@ -532,6 +564,16 @@ def _render_turn_attribution(facts: Any, reference: Any) -> None:
             )
 
 
+def _repair_bound_text(estimates: dict[str, Any]) -> str:
+    # Estimates saved before ADR 0025 priced a single repair for the whole report.
+    if estimates.get("repair_scope") == REPAIR_SCOPE_SECTION:
+        return "if every section uses its one automatic repair"
+    return (
+        "with one repair for the whole report (the rule when it was estimated; "
+        "a Retry now allows one per section)"
+    )
+
+
 def _render_generation_audit(report: dict[str, Any]) -> None:
     """Expose persisted estimates, attempts and unknown usage without reading the ledger."""
     estimates = report.get("estimates")
@@ -544,7 +586,7 @@ def _render_generation_audit(report: dict[str, Any]) -> None:
             maximum = estimates.get("maximum_estimate_usd")
             st.text(
                 f"Persisted estimate: ${float(initial):.4f} initially; "
-                f"up to ${float(maximum):.4f} with one bounded repair."
+                f"up to ${float(maximum):.4f} {_repair_bound_text(estimates)}."
                 if isinstance(initial, (int, float)) and isinstance(maximum, (int, float))
                 else "Persisted estimate is unavailable."
             )
@@ -563,7 +605,12 @@ def _render_generation_audit(report: dict[str, Any]) -> None:
                         "State": attempt.get("state", "unknown"),
                         "Reserved estimate (USD)": attempt.get("estimate_usd"),
                         "Usage cost estimate (USD)": attempt.get("cost_estimate_usd"),
-                        "Usage": "unknown / reservation retained" if usage is None else usage,
+                        # One text type per column: Arrow cannot mix usage objects with text.
+                        "Usage": (
+                            "unknown / reservation retained"
+                            if usage is None
+                            else json.dumps(usage, sort_keys=True)
+                        ),
                         "Error": attempt.get("error") or "",
                     }
                 )
@@ -587,13 +634,21 @@ def _make_narrator(
 ) -> Any:
     """Build a narrator at the requested boundary; ``False`` is API-free preflight."""
     if narrator_factory is None:
-        from .report_provider import OpenAIReportNarrator, ReportSettings
+        from .report_provider import (
+            LEGACY_REPORT_PROMPT_VERSION,
+            OpenAIReportNarrator,
+            ReportSettings,
+        )
 
         if saved_report is not None:
+            # Retry reproduces the saved version's prompt; older versions recorded r1.
             return OpenAIReportNarrator(
                 settings=ReportSettings(**saved_report["section_settings"]),
                 timeout_seconds=saved_report["settings"]["timeout_seconds"],
                 build_client=build_client,
+                prompt_version=saved_report["settings"].get(
+                    "prompt_version", LEGACY_REPORT_PROMPT_VERSION
+                ),
             )
         return OpenAIReportNarrator(build_client=build_client)
     return narrator_factory(build_client=build_client)
@@ -640,23 +695,29 @@ def _render_report_retry(
         st.caption("All narration sections are accepted. Final publication remains.")
     else:
         st.caption(f"Next section: {next_section['section_id']}")
+        estimate = remaining_estimate(report)
+        if estimate is not None:
+            st.caption(
+                f"Retry estimate for {estimate['remaining_sections']} unfinished sections: "
+                f"USD {estimate['initial_estimate_usd']:.4f} initially; up to "
+                f"USD {estimate['maximum_estimate_usd']:.4f} "
+                f"{_repair_bound_text(estimate)}."
+            )
     operation_key = f"report_retry_operation:{report_id}"
     consumed_key = f"report_retry_consumed:{report_id}"
-    opt_in_key = f"report_retry_paid_opt_in:{report_id}"
     action_busy = busy or bool(st.session_state.get("report_busy", False))
     if st.session_state.get(consumed_key, False):
-        st.info("This retry attempt ended. Re-arm explicitly to retry this report again.")
+        st.info(
+            f"This retry attempt ended; the saved report is {report['state']}. "
+            "Re-arm explicitly to retry this report again."
+        )
         if st.button("Retry again", key=f"rearm_report_retry:{report_id}", disabled=action_busy):
-            for key in (operation_key, consumed_key, opt_in_key, "report_error"):
+            for key in (operation_key, consumed_key, "report_error"):
                 st.session_state.pop(key, None)
             st.rerun()
         return
-    paid_opt_in = st.checkbox(
-        "Allow paid report retry with uncapped spending", value=False, key=opt_in_key
-    )
-    can_retry = (
-        not action_busy and capacity_available and paid_opt_in and load_live_environment is not None
-    )
+    # Clicking Retry report is the explicit paid action (owner decision, ADR 0024).
+    can_retry = not action_busy and capacity_available and load_live_environment is not None
     if not st.button("Retry report", key=f"retry_report:{report_id}", disabled=not can_retry):
         return
     assert load_live_environment is not None
@@ -674,13 +735,9 @@ def _render_report_retry(
             narrator_factory=narrator_factory,
             saved_report=report,
         )
-        progress_display = st.empty()
-
-        def show_progress(progress: dict[str, Any]) -> None:
-            with progress_display.container():
-                _render_section_progress(progress)
-
-        controller.retry(report_id, operation_id, paid_opt_in=True, on_progress=show_progress)
+        controller.retry(
+            report_id, operation_id, paid_opt_in=True, on_progress=_progress_reporter()
+        )
         st.session_state["report_selected_id"] = report_id
         st.session_state.pop("report_error", None)
     except (ValueError, OSError, RuntimeError, KeyError, TypeError) as retry_error:
@@ -688,6 +745,21 @@ def _render_report_retry(
     finally:
         st.session_state["report_busy"] = False
     st.rerun()
+
+
+def _warn_skipped_versions(skipped: list[dict[str, str]], *, kind: str) -> None:
+    """Keep integrity failures visible: unverifiable versions are hidden, never silent."""
+    if not skipped:
+        return
+    ids = ", ".join(str(item.get("report_id", "?"))[:12] for item in skipped)
+    st.warning(
+        f"{len(skipped)} saved {kind} could not be verified and "
+        f"{'is' if len(skipped) == 1 else 'are'} not listed: {ids}. "
+        "Their files were not changed. Restore the original files to reopen them."
+    )
+    with st.expander("Why these versions were skipped"):
+        for item in skipped:
+            st.text(f"{str(item.get('report_id', '?'))[:12]}: {item.get('error', 'unverifiable')}")
 
 
 def render_report_preview(
@@ -700,23 +772,26 @@ def render_report_preview(
     narrator_factory: Callable[..., Any] | None = None,
 ) -> None:
     """Render factual previews and generated reports without paid work on rerun."""
-    st.subheader("Recorded facts")
+    st.markdown('<p class="sa-step">Step 1 · Recorded facts</p>', unsafe_allow_html=True)
     st.caption("Factual preparation for reporting. No AI-written report or model request.")
     reports = ReportController(directory)
     run_id = snapshot["run_id"] if snapshot else None
     generation_source = source if (snapshot or {}).get("source_mode") == "live" else None
     capture_stopped = not busy and (snapshot or {}).get("status") == "ready"
+    skipped_previews: list[dict[str, str]] = []
     try:
         saved = [
             preview
             for preview in reports.list_previews(run_id)
             if isinstance(preview, dict) and "preview_id" not in preview
         ]
+        skipped_previews = list(getattr(reports, "skipped_versions", []))
     except (ValueError, OSError, KeyError, TypeError):
         saved = []
         st.error(
             "A saved preview or its frozen evidence is missing or changed. Restore its original files to reopen it."
         )
+    _warn_skipped_versions(skipped_previews, kind="report version")
     if st.button(
         "Prepare factual preview",
         key="prepare_facts",
@@ -775,6 +850,7 @@ def render_report_preview(
             busy=busy,
             load_live_environment=load_live_environment,
             narrator_factory=narrator_factory,
+            skipped_previews=skipped_previews,
         )
         return
     try:
@@ -799,6 +875,7 @@ def render_report_preview(
             busy=busy,
             load_live_environment=load_live_environment,
             narrator_factory=narrator_factory,
+            skipped_previews=skipped_previews,
         )
         return
     st.caption(
@@ -966,6 +1043,7 @@ def render_report_preview(
         busy=busy,
         load_live_environment=load_live_environment,
         narrator_factory=narrator_factory,
+        skipped_previews=skipped_previews,
     )
 
 
@@ -980,6 +1058,7 @@ def _render_saved_reports(
     busy: bool,
     load_live_environment: Callable[[], None] | None,
     narrator_factory: Callable[..., Any] | None,
+    skipped_previews: list[dict[str, str]] | None = None,
 ) -> None:
     """Show durable generated versions and controls for an explicit paid action."""
     capacity_available = True
@@ -1025,6 +1104,15 @@ def _render_saved_reports(
             "Saved generated reports could not be loaded. Earlier factual previews remain available."
         )
         return
+    already_shown = {item.get("report_id") for item in skipped_previews or []}
+    _warn_skipped_versions(
+        [
+            item
+            for item in getattr(reports, "skipped_versions", [])
+            if item.get("report_id") not in already_shown
+        ],
+        kind="generated report version",
+    )
     if not isinstance(saved_reports, list):
         saved_reports = []
     reports_by_id = {
@@ -1035,7 +1123,7 @@ def _render_saved_reports(
         and (identity := _report_identity(item)) is not None
     }
 
-    st.subheader("Generated report")
+    st.markdown('<p class="sa-step">Step 2 · AI-written report</p>', unsafe_allow_html=True)
     st.caption(
         "Generated prose is a separate, paid reporting step. Loading a saved version is offline and does not call a model."
     )
@@ -1094,7 +1182,7 @@ def _render_saved_reports(
                 if isinstance(initial, (int, float)) and isinstance(maximum, (int, float)):
                     st.caption(
                         f"Estimated reporting cost: USD {float(initial):.4f} initially; "
-                        f"up to USD {float(maximum):.4f} with one bounded repair."
+                        f"up to USD {float(maximum):.4f} {_repair_bound_text(estimate)}."
                     )
                     if isinstance(estimate.get("section_count"), int):
                         st.caption(
@@ -1104,27 +1192,49 @@ def _render_saved_reports(
         operation_key = f"report_operation:{action_identity}"
         completed_key = f"report_completed_operation:{action_identity}"
         if st.session_state.get(completed_key, False):
-            st.info(
-                "This paid generation attempt is complete. Re-arm explicitly to generate another version."
+            attempted = next(
+                (
+                    item
+                    for item in reports_by_id.values()
+                    if item.get("operation_id") == st.session_state.get(operation_key)
+                ),
+                None,
             )
+            attempt_state = attempted.get("state") if attempted else None
+            if attempt_state == "complete":
+                st.info(
+                    "This paid generation attempt is complete. Re-arm explicitly to generate another version."
+                )
+            elif attempt_state == "generating":
+                st.info(
+                    "This paid generation attempt is still recorded as generating. "
+                    "It cannot be re-armed until it ends."
+                )
+            elif attempted is not None:
+                st.info(
+                    f"This paid generation attempt ended {attempt_state}; its accepted narration is "
+                    "retained. Resume it with Retry report on that saved version, or re-arm "
+                    "explicitly to generate a separate version."
+                )
+            else:
+                st.info(
+                    "This paid generation attempt saved no report version. "
+                    "Re-arm explicitly to try again."
+                )
             if st.button(
-                "Generate another report", key=f"rearm_report:{action_identity}", disabled=busy
+                "Generate another report",
+                key=f"rearm_report:{action_identity}",
+                disabled=busy or attempt_state == "generating",
             ):
                 st.session_state.pop(operation_key, None)
                 st.session_state.pop(completed_key, None)
-                st.session_state.pop(f"report_paid_opt_in:{action_identity}", None)
                 st.session_state.pop("report_error", None)
                 st.rerun()
         else:
-            paid_opt_in = st.checkbox(
-                "Allow paid report generation with uncapped spending",
-                value=False,
-                key=f"report_paid_opt_in:{action_identity}",
-            )
+            # Clicking Generate report is the explicit paid action (owner decision, ADR 0024).
             can_generate = (
                 not busy
                 and not st.session_state.get("report_busy", False)
-                and paid_opt_in
                 and load_live_environment is not None
                 and capacity_available
                 and bool(estimate is None or estimate.get("supported", True))
@@ -1167,14 +1277,11 @@ def _render_saved_reports(
                         load_live_environment=load_live_environment,
                         narrator_factory=narrator_factory,
                     )
-                    progress_display = st.empty()
-
-                    def show_progress(progress: dict[str, Any]) -> None:
-                        with progress_display.container():
-                            _render_section_progress(progress)
-
                     generated = controller.generate(
-                        preview_id, operation_id, paid_opt_in=True, on_progress=show_progress
+                        preview_id,
+                        operation_id,
+                        paid_opt_in=True,
+                        on_progress=_progress_reporter(),
                     )
                     new_id = _report_identity(generated) if isinstance(generated, dict) else None
                     if new_id is None:
@@ -1228,15 +1335,28 @@ def _render_saved_reports(
                     "Prepare offline report downloads", key=f"{packages_key}:prepare", disabled=busy
                 ):
                     return
-            try:
-                packages = {
-                    format_name: reports.export_report(selected_report_id, format=format_name)
-                    for format_name in ("html", "markdown")
-                }
-            except (ValueError, OSError, KeyError, TypeError):
-                st.error(
-                    "Report export cannot be verified. Restore the saved report and its frozen evidence."
-                )
+            from .report_exports import MAX_PACKAGE_BYTES, PackageTooLarge
+
+            packages = {}
+            for format_name in ("html", "markdown"):
+                try:
+                    packages[format_name] = reports.export_report(
+                        selected_report_id, format=format_name
+                    )
+                except PackageTooLarge:
+                    # The saved report is intact; only this portable package is too large.
+                    st.warning(
+                        f"The {format_name} package would exceed the "
+                        f"{MAX_PACKAGE_BYTES // 1_000_000} MB portable limit; the saved report "
+                        "remains available here."
+                    )
+                except (ValueError, OSError, KeyError, TypeError):
+                    st.error(
+                        "Report export cannot be verified. "
+                        "Restore the saved report and its frozen evidence."
+                    )
+                    return
+            if not packages:
                 return
             if m4:
                 st.session_state[packages_key] = packages
@@ -1245,6 +1365,8 @@ def _render_saved_reports(
             "Extract the whole package, then open report.html or report.md offline."
         )
         for format_name, label in (("html", "HTML"), ("markdown", "Markdown")):
+            if format_name not in packages:
+                continue
             st.download_button(
                 f"Download {label} report package",
                 data=packages[format_name],

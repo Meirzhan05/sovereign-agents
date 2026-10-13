@@ -7,6 +7,10 @@ from copy import deepcopy
 from statistics import fmean
 from typing import Any, Callable
 
+from .m2_inputs import OBSERVATION_POLICY_KEY
+from .message_policy import MESSAGE_POLICY_KEY
+from .versions import PROMPT_VERSIONS
+
 
 def measure(snapshot: dict[str, Any]) -> dict[str, Any]:
     if snapshot.get("schema_version") in {2, 3, 4, 5} or snapshot["config"].get(
@@ -369,6 +373,36 @@ def _adaptation_evidence(
     }
 
 
+def _recording_contract(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Summarize the versions, model and policies a recording was produced under.
+
+    The baseline tuples split by scenario (configuration versions 5 and 6, and the
+    stable and changing baseline prompts); that split is the designed condition
+    difference, so those pairs normalize to one baseline contract.
+    """
+    configuration = snapshot.get("config", {})
+    metadata = snapshot.get("metadata")
+    metadata = metadata if isinstance(metadata, dict) else {}
+    version = configuration.get("version")
+    prompt = metadata.get("prompt_version")
+    policy = metadata.get(MESSAGE_POLICY_KEY)
+    observation_policy = metadata.get(OBSERVATION_POLICY_KEY)
+    return {
+        "configuration version": "baseline" if version in {5, 6} else version,
+        "notebook policy": configuration.get("notebook_policy"),
+        "model": snapshot.get("model_id"),
+        "prompt version": PROMPT_VERSIONS["M4"]
+        if prompt == PROMPT_VERSIONS["M4-changing"]
+        else prompt,
+        "message policy": policy.get("version") if isinstance(policy, dict) else None,
+        # Recordings without the marker show the researcher's global event IDs and
+        # no notebook character bound (ADR 0017); they are not the same experiment.
+        "observation policy": observation_policy.get("version")
+        if isinstance(observation_policy, dict)
+        else None,
+    }
+
+
 def compare_m4_recordings(stable: dict[str, Any], changing: dict[str, Any]) -> dict[str, Any]:
     """Check a recorded pair's controls, then expose descriptive measurements.
 
@@ -386,6 +420,13 @@ def compare_m4_recordings(stable: dict[str, Any], changing: dict[str, Any]) -> d
     for field in ("countries", "trade_grids", "investment_rules", "rounds", "max_history", "seed"):
         if stable["config"].get(field) != changing["config"].get(field):
             mismatches.append(f"configuration {field} differs")
+    contracts = (_recording_contract(stable), _recording_contract(changing))
+    contract_differences = [
+        f"{label}: stable {contracts[0][label]!r}, changing {contracts[1][label]!r}"
+        for label in contracts[0]
+        if contracts[0][label] != contracts[1][label]
+    ]
+    mismatches.extend(f"recording contract differs in {item}" for item in contract_differences)
     completed = [
         {record["round"] for record in snapshot.get("rounds", [])}
         for snapshot in (stable, changing)
@@ -426,6 +467,8 @@ def compare_m4_recordings(stable: dict[str, Any], changing: dict[str, Any]) -> d
     return {
         "contract": "m4-recording-pair-1",
         "matched": not mismatches,
+        "contract_compatible": not contract_differences,
+        "contract_differences": contract_differences,
         "mismatches": mismatches,
         "compared_rounds": compared_rounds,
         "measurement_compatible": measurement_basis["stable"] == measurement_basis["changing"],
@@ -440,7 +483,8 @@ def compare_m4_recordings(stable: dict[str, Any], changing: dict[str, Any]) -> d
         "changing_metrics": measure(changing),
         "interpretation": (
             "Matched controls describe shared starting conditions and verified turn orders for "
-            "the listed corresponding economic rounds. Model trajectories may diverge. This is "
-            "a whole-environment comparison, not a causal notebook test."
+            "the listed corresponding economic rounds, between recordings produced under the same "
+            "contract versions, model, prompts and message policy. Model trajectories may diverge. "
+            "This is a whole-environment comparison, not a causal notebook test."
         ),
     }

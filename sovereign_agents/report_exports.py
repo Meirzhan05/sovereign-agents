@@ -7,9 +7,26 @@ import html
 import io
 import json
 import string
-from typing import Any
-from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
+from lzma import LZMAError
+from typing import Any, Callable
+from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 from zlib import error as ZlibError
+
+from .trace import encode_trace
+
+# Only these codecs are decoded; a corrupt member of any other codec is never opened.
+_ACCEPTED_COMPRESSION = frozenset({ZIP_STORED, ZIP_DEFLATED})
+
+# Format 1 inlined facts, references and section packets in report.json; format 2
+# (ADR 0021) stores their digests. New exports write format 2; both still read.
+EXPORT_SCHEMA_VERSION = 2
+_READABLE_EXPORT_VERSIONS = frozenset({1, EXPORT_SCHEMA_VERSION})
+# Uncompressed bound on a portable package, checked before any entry is decoded.
+MAX_PACKAGE_BYTES = 128_000_000
+
+
+class PackageTooLarge(ValueError):
+    """A verified report whose portable package would exceed the read bound."""
 
 
 def _json(value: Any) -> str:
@@ -216,26 +233,32 @@ def _write_m4_metrics(writer: "_Writer", metrics: Any) -> None:
 
 
 class _Writer:
-    def __init__(self, format: str) -> None:
+    def __init__(self, format: str, version: int | None = None) -> None:
         self.html = format == "html"
+        # Format 1 also escaped quotes in text content. Every escaped HTML value is
+        # element text, never an attribute, so format 2 leaves quotes literal.
+        self.quote = (EXPORT_SCHEMA_VERSION if version is None else version) < 2
         self.parts: list[str] = []
+
+    def _escape(self, text: str) -> str:
+        return html.escape(text, quote=self.quote)
 
     def heading(self, title: str, level: int, identity: str | None = None) -> None:
         if self.html:
             anchor = f' id="{identity}"' if identity else ""
-            self.parts.append(f"<h{level}{anchor}>{html.escape(title)}</h{level}>")
+            self.parts.append(f"<h{level}{anchor}>{self._escape(title)}</h{level}>")
         else:
             self.parts.append(f"{'#' * level} {_literal(title)}\n")
 
     def paragraph(self, text: Any) -> None:
         self.parts.append(
-            f'<p class="prose">{html.escape(str(text))}</p>' if self.html else _literal(text) + "\n"
+            f'<p class="prose">{self._escape(str(text))}</p>' if self.html else _literal(text) + "\n"
         )
 
     def link(self, label: str, target: str) -> None:
         # Targets are created by the application; model strings never become URLs.
         self.parts.append(
-            f'<p><a href="{target}">{html.escape(label)}</a></p>'
+            f'<p><a href="{target}">{self._escape(label)}</a></p>'
             if self.html
             else f"[{_literal(label)}]({target})\n"
         )
@@ -243,15 +266,17 @@ class _Writer:
     def data(self, title: str, value: Any) -> None:
         self.heading(title, 4)
         self.parts.append(
-            f"<pre>{html.escape(_json(value))}</pre>"
+            f"<pre>{self._escape(_json(value))}</pre>"
             if self.html
-            else "\n".join("    " + line for line in _json(value).splitlines()) + "\n"
+            # Split on LF only: str.splitlines() also breaks JSON strings that hold
+            # U+2028, U+2029 or U+0085, which json.dumps does not escape.
+            else "\n".join("    " + line for line in _json(value).split("\n")) + "\n"
         )
 
     def details(self, title: str, identity: str | None = None) -> None:
         if self.html:
             anchor = f' id="{identity}"' if identity else ""
-            self.parts.append(f"<details{anchor}><summary>{html.escape(title)}</summary>")
+            self.parts.append(f"<details{anchor}><summary>{self._escape(title)}</summary>")
         else:
             self.heading(title, 3)
 
@@ -262,11 +287,11 @@ class _Writer:
     def table(self, headers: list[str], rows: list[list[Any]]) -> None:
         if self.html:
             self.parts.append("<div class=table-scroll><table><thead><tr>")
-            self.parts.extend(f"<th scope=col>{html.escape(title)}</th>" for title in headers)
+            self.parts.extend(f"<th scope=col>{self._escape(title)}</th>" for title in headers)
             self.parts.append("</tr></thead><tbody>")
             for row in rows:
                 self.parts.append("<tr>")
-                self.parts.extend(f"<td>{html.escape(str(value))}</td>" for value in row)
+                self.parts.extend(f"<td>{self._escape(str(value))}</td>" for value in row)
                 self.parts.append("</tr>")
             self.parts.append("</tbody></table></div>")
         else:
@@ -290,14 +315,14 @@ class _Writer:
         if not self.html:
             return body
         nav = " ".join(
-            f'<a href="#{identity}">{html.escape(label)}</a>' for identity, label in navigation
+            f'<a href="#{identity}">{self._escape(label)}</a>' for identity, label in navigation
         )
         return (
             '<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
             "style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'\">"
-            f"<title>{html.escape(title)}</title><style>"
+            f"<title>{self._escape(title)}</title><style>"
             "body{font:17px/1.55 system-ui,sans-serif;color:#16252f;background:#fcfcfa;"
             "max-width:76rem;margin:auto;padding:2rem}a{color:#145c92}"
             "a:focus-visible,summary:focus-visible{outline:3px solid #cf7414;outline-offset:3px}"
@@ -314,8 +339,10 @@ class _Writer:
         )
 
 
-def _render(report: dict[str, Any], format: str, targets: dict[str, str]) -> str:
-    writer = _Writer(format)
+def _render(
+    report: dict[str, Any], format: str, targets: dict[str, str], version: int
+) -> str:
+    writer = _Writer(format, version)
     facts, narration, source = report["facts"], report["narration"], report["source"]
     m4 = _is_m4(facts, source)
     navigation = [("overview", "Overview")]
@@ -592,10 +619,44 @@ def _render(report: dict[str, Any], format: str, targets: dict[str, str]) -> str
     return writer.document("Sovereign Agents episode report", navigation)
 
 
-def export_package(report: dict[str, Any], source: bytes, *, format: str) -> bytes:
-    """Encode a verified saved version with readable, relative evidence citations."""
-    if format not in {"html", "markdown"}:
-        raise ValueError("Report export format must be html or markdown.")
+def _evidence_digest(value: Any) -> str:
+    """The digest saved report storage uses for frozen evidence (ADR 0016)."""
+    return hashlib.sha256(encode_trace(value).encode("utf-8")).hexdigest()
+
+
+def _portable_report(report: dict[str, Any], version: int) -> dict[str, Any]:
+    """The packaged ``report.json``: format 2 references frozen evidence by digest.
+
+    Facts, references and section packets are re-derived from ``source.json`` on
+    reading. ``facts.json`` remains the single packaged copy of the facts.
+    """
+    if version == 1:
+        return report
+    portable = {
+        key: value
+        for key, value in report.items()
+        if key not in {"facts", "references", "sections"}
+    }
+    portable["facts_sha256"] = _evidence_digest(report["facts"])
+    portable["references_sha256"] = _evidence_digest(report["references"])
+    if "sections" in report:
+        portable["sections"] = [
+            {
+                **{key: value for key, value in row.items() if key != "packet"},
+                "packet_sha256": _evidence_digest(row["packet"]),
+            }
+            for row in report["sections"]
+        ]
+    return portable
+
+
+def _package_files(
+    report: dict[str, Any], source: bytes, format: str, version: int = EXPORT_SCHEMA_VERSION
+) -> dict[str, bytes]:
+    """Build every file of the deterministic package for one saved version."""
+    # Render from the canonical JSON form of the report, so a package read back
+    # and re-derived from its own report.json reproduces the same rendered bytes.
+    report = json.loads(_json(report))
     original = json.loads(source)
     evidence = {}
     for reference, entry in report["references"].items():
@@ -611,12 +672,12 @@ def export_package(report: dict[str, Any], source: bytes, *, format: str) -> byt
     }
     files = {
         "source.json": source,
-        "report.json": _json(report).encode(),
+        "report.json": _json(_portable_report(report, version)).encode(),
         "facts.json": _json(report["facts"]).encode(),
     }
-    files[f"report.{extension}"] = _render(report, format, targets).encode()
+    files[f"report.{extension}"] = _render(report, format, targets, version).encode()
     for reference, excerpt in evidence.items():
-        writer = _Writer(format)
+        writer = _Writer(format, version)
         writer.heading("Frozen evidence excerpt", 1, "evidence")
         writer.paragraph(reference)
         writer.paragraph("Source SHA-256: " + report["source"]["digest"])
@@ -625,13 +686,24 @@ def export_package(report: dict[str, Any], source: bytes, *, format: str) -> byt
         files[targets[reference]] = writer.document("Frozen report evidence", []).encode()
     files["manifest.json"] = _json(
         {
-            "export_schema_version": 1,
+            "export_schema_version": version,
             "report_id": report["report_id"],
             "format": format,
             "source_digest": report["source"]["digest"],
             "files": {name: hashlib.sha256(raw).hexdigest() for name, raw in files.items()},
         }
     ).encode()
+    return files
+
+
+def export_package(report: dict[str, Any], source: bytes, *, format: str) -> bytes:
+    """Encode a verified saved version with readable, relative evidence citations."""
+    if format not in {"html", "markdown"}:
+        raise ValueError("Report export format must be html or markdown.")
+    files = _package_files(report, source, format)
+    if sum(len(raw) for raw in files.values()) > MAX_PACKAGE_BYTES:
+        # Never hand out a package that offline reading would refuse.
+        raise PackageTooLarge("The report package exceeds the portable package limit.")
     output = io.BytesIO()
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
         for name, raw in files.items():
@@ -642,22 +714,37 @@ def export_package(report: dict[str, Any], source: bytes, *, format: str) -> byt
     return output.getvalue()
 
 
-def read_package(package: bytes) -> tuple[dict[str, Any], bytes]:
-    """Check package checksums in memory without extracting or executing files."""
+# Re-derives the full saved report from a format-2 ``report.json`` and the exact
+# packaged source bytes, verifying every digest; it raises ``ValueError`` otherwise.
+EvidenceDeriver = Callable[[dict[str, Any], bytes], dict[str, Any]]
+
+
+def read_package(
+    package: bytes, derive: EvidenceDeriver | None = None
+) -> tuple[dict[str, Any], bytes]:
+    """Check package checksums in memory without extracting or executing files.
+
+    Format 2 packages reference frozen evidence by digest and verify only with a
+    ``derive`` callback that rebuilds it from the packaged source.
+    """
     try:
         with ZipFile(io.BytesIO(package)) as archive:
             entries = archive.infolist()
             names = {entry.filename for entry in entries}
             if (
                 len(names) != len(entries)
-                or sum(entry.file_size for entry in entries) > 128_000_000
+                or sum(entry.file_size for entry in entries) > MAX_PACKAGE_BYTES
+                or any(entry.compress_type not in _ACCEPTED_COMPRESSION for entry in entries)
             ):
                 raise ValueError
-            manifest = json.loads(archive.read("manifest.json"))
-            if manifest["export_schema_version"] != 1 or manifest["format"] not in {
-                "html",
-                "markdown",
-            }:
+            manifest_raw = archive.read("manifest.json")
+            manifest = json.loads(manifest_raw)
+            version = manifest["export_schema_version"]
+            if (
+                type(version) is not int
+                or version not in _READABLE_EXPORT_VERSIONS
+                or manifest["format"] not in {"html", "markdown"}
+            ):
                 raise ValueError
             checksums = manifest["files"]
             if not isinstance(checksums, dict) or names != set(checksums) | {"manifest.json"}:
@@ -668,6 +755,10 @@ def read_package(package: bytes) -> tuple[dict[str, Any], bytes]:
             ):
                 raise ValueError
             report = json.loads(files["report.json"])
+            if version >= 2:
+                if derive is None or not isinstance(report, dict):
+                    raise ValueError
+                report = derive(report, files["source.json"])
             extension = "html" if manifest["format"] == "html" else "md"
             expected = {"report.json", "facts.json", "source.json", f"report.{extension}"}
             expected.update(
@@ -681,13 +772,26 @@ def read_package(package: bytes) -> tuple[dict[str, Any], bytes]:
                 or json.loads(files["facts.json"]) != report["facts"]
             ):
                 raise ValueError
+            # The export is deterministic: the whole package, including the rendered
+            # report and every evidence page, must equal a fresh build of the same
+            # saved version in its recorded format. Matching self-declared checksums
+            # prove nothing here.
+            if _package_files(report, files["source.json"], manifest["format"], version) != {
+                **files,
+                "manifest.json": manifest_raw,
+            }:
+                raise ValueError
             return report, files["source.json"]
     except (
         ValueError,
         KeyError,
+        IndexError,
         TypeError,
+        AttributeError,
+        OverflowError,
         OSError,
         BadZipFile,
+        LZMAError,
         RuntimeError,
         EOFError,
         ZlibError,

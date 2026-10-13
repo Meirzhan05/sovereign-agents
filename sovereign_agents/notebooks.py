@@ -40,13 +40,28 @@ def notebook_schema() -> dict[str, Any]:
     }
 
 
-def validate_notebook(value: Any, observable_ids: list[str]) -> dict[str, Any]:
+def validate_notebook(
+    value: Any, observable_ids: list[str], character_limit: int | None = None
+) -> dict[str, Any]:
+    """Validate one notebook revision.
+
+    ``character_limit`` is the observation's recorded size bound (ADR 0017);
+    legacy revision observations carry none and keep the word bound only.
+    """
     if not isinstance(value, dict) or set(value) != set(notebook_schema()["required"]):
         raise ModelFailure("Notebook fields are invalid.", invalid_output=True)
     if any(not isinstance(value[name], str) for name in ("beliefs", "plan", "uncertainties")):
         raise ModelFailure("Notebook prose must be strings.", invalid_output=True)
     if sum(len(value[name].split()) for name in ("beliefs", "plan", "uncertainties")) > 200:
         raise ModelFailure("Notebook prose exceeds 200 words.", invalid_output=True)
+    # Code points, so zero-width joiners and other format characters count
+    # like any other character and cannot hide unbounded text inside "words".
+    if character_limit is not None and sum(
+        len(value[name]) for name in ("beliefs", "plan", "uncertainties")
+    ) > character_limit:
+        raise ModelFailure(
+            f"Notebook prose exceeds {character_limit} characters.", invalid_output=True
+        )
     refs = value["evidence_refs"]
     if (
         not isinstance(refs, list)

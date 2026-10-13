@@ -28,9 +28,69 @@ from .config import (
 )
 from .contracts import ModelAdapter, ModelFailure, ModelResult, Stage
 from .m1_rules import legal_offers, selection_reference
-from .recovery import automatic_retry_delay
-from .trace import MAX_TRACE_BYTES, TraceStore, encode_trace
+from .m2_inputs import (
+    OBSERVATION_POLICY_KEY,
+    OBSERVATION_POLICY_VERSION,
+    apply_observation_policy,
+    condition_evidence_map,
+)
+from .message_policy import (
+    MESSAGE_POLICY_KEY,
+    MESSAGE_POLICY_VERSION,
+    REQUEST_POLICY_KEY,
+    validate_message_result,
+    validate_snapshot_policy,
+)
+from .providers import (
+    COUNTRY_REQUEST_TIMEOUT_SECONDS,
+    _positive_seconds,
+    _valid_timeout_transition,
+)
+from .recovery import automatic_retry_delay, validate_provider_diagnostics
+from .trace import MAX_TRACE_BYTES, TraceStore, encode_trace, read_trace_text
 from .versions import PROMPT_VERSIONS
+
+# Room kept in the trace for a dispatched request's response before the request
+# is sent, so that its paid result can still be checkpointed under the limit.
+CHECKPOINT_RESPONSE_RESERVE_BYTES = 1_000_000
+CHECKPOINT_FAILURE_MESSAGE = (
+    "The run checkpoint could not be saved within the 25 MB trace limit. "
+    "No further model request is sent; earlier saved progress and spending are preserved."
+)
+UNSAVABLE_TEXT_MESSAGE = (
+    "The run contains text that cannot be saved (an unpaired surrogate character). "
+    "No further model request is sent; earlier saved progress and spending are preserved."
+)
+# A JSON escape of a UTF-16 surrogate code unit (D800-DFFF).
+_ESCAPED_SURROGATE = re.compile(r"\\u[dD][89a-fA-F]")
+# Exceptions a malformed recording can raise inside validation; callers receive
+# a ValueError instead.
+_MALFORMED_TRACE_ERRORS = (
+    TypeError,
+    AttributeError,
+    KeyError,
+    IndexError,
+    OverflowError,
+    RecursionError,
+    AssertionError,
+)
+
+
+def progress_marker(snapshot: dict[str, Any]) -> tuple[Any, ...]:
+    """Summarize durable progress so a stepping loop can stop when nothing changed."""
+    return (
+        snapshot.get("round"),
+        snapshot.get("status"),
+        snapshot.get("stage"),
+        len(snapshot.get("requests") or ()),
+        len(snapshot.get("turns") or ()),
+        len(snapshot.get("events") or ()),
+        len(snapshot.get("notebook_revisions") or ()),
+    )
+
+
+class _CheckpointError(ValueError):
+    """A checkpoint could not be durably saved."""
 
 
 class EpisodeController:
@@ -159,6 +219,7 @@ class EpisodeController:
         self._progress_callback: Callable[[dict[str, Any]], None] | None = None
         self._round_opening: dict[str, dict[str, int]] = {}
         self._failed_request_recorded = False
+        self._checkpoint_bytes: int | None = None
         self.notebooks: dict[str, dict[str, Any] | None] = {code: None for code in self.countries}
         self.notebook_revisions: list[dict[str, Any]] = []
         self.notebook_queue: list[dict[str, Any]] = []
@@ -169,7 +230,8 @@ class EpisodeController:
         m4_prompt = (
             "M4-full-notebooks" if self.has_round_feedback else "M4-notebooks" if self.has_notebooks else "M4-changing" if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing" else "M4"
         ) if m4 else "M3"
-        return {
+        policy_version = getattr(self.adapter, "bilateral_message_policy_version", None)
+        metadata = {
             "config_version": self.schema_version if self.is_m1 else "v1-autonomous-2",
             "prompt_version": (
                 PROMPT_VERSIONS[m4_prompt]
@@ -198,6 +260,150 @@ class EpisodeController:
                 if hasattr(self.adapter, key)
             },
         }
+        if self.is_m3 and policy_version == MESSAGE_POLICY_VERSION:
+            metadata[MESSAGE_POLICY_KEY] = {
+                "version": MESSAGE_POLICY_VERSION,
+                "start_request_index": 0,
+            }
+        if m4:
+            # New M4 runs never show global scenario-event IDs to countries
+            # (ADR 0017). Restored runs keep their recorded metadata instead.
+            metadata[OBSERVATION_POLICY_KEY] = {
+                "version": OBSERVATION_POLICY_VERSION,
+                "start_request_index": 0,
+            }
+        return metadata
+
+    def _apply_observation_policy(self, observation: dict[str, Any]) -> dict[str, Any]:
+        """Project a participant observation under the run's recorded policy."""
+        policy = self.trace_metadata.get(OBSERVATION_POLICY_KEY)
+        if not isinstance(policy, dict) or policy.get("version") != OBSERVATION_POLICY_VERSION:
+            return observation
+        return apply_observation_policy(
+            observation, condition_evidence_map(getattr(self.config, "external_events", ()))
+        )
+
+    def _provider_request_parameters(self) -> dict[str, Any]:
+        """Capture the provider settings used by a newly dispatched request."""
+        return {
+            "max_output_tokens": getattr(self.adapter, "max_output_tokens", None),
+            "timeout_seconds": getattr(self.adapter, "timeout_seconds", None),
+            "max_input_bytes": getattr(self.adapter, "max_input_bytes", None),
+        }
+
+    def _message_policy_request_fields(self) -> dict[str, int]:
+        if self._bilateral_messages_active():
+            return {REQUEST_POLICY_KEY: MESSAGE_POLICY_VERSION}
+        return {}
+
+    def _ensure_bilateral_message_policy(self) -> None:
+        """Attach the current speaking policy at the first request boundary."""
+        if not self.is_m3 or getattr(self.adapter, "bilateral_message_policy_version", None) != MESSAGE_POLICY_VERSION:
+            return
+        policy = self.trace_metadata.get(MESSAGE_POLICY_KEY)
+        if policy is None:
+            self.trace_metadata[MESSAGE_POLICY_KEY] = {
+                "version": MESSAGE_POLICY_VERSION,
+                "start_request_index": len(self.requests),
+            }
+        elif (
+            not isinstance(policy, dict)
+            or type(policy.get("version")) is not int
+            or policy.get("version") != MESSAGE_POLICY_VERSION
+        ):
+            raise ValueError("recorded bilateral message policy cannot be downgraded")
+
+    def _mark_output_limit_removed(self, recorded_limit: int | None) -> None:
+        if (
+            isinstance(recorded_limit, int)
+            and not isinstance(recorded_limit, bool)
+            and self.adapter.mode == "live"
+            and getattr(self.adapter, "max_output_tokens", None) is None
+        ):
+            transition = self.trace_metadata.get("output_limit_transition")
+            if transition is not None:
+                if transition != {
+                    "from": recorded_limit,
+                    "to": None,
+                    "starting_request_index": transition.get("starting_request_index"),
+                }:
+                    raise ValueError("output-limit transition is inconsistent")
+                return
+            self.trace_metadata["output_limit_transition"] = {
+                "from": recorded_limit,
+                "to": None,
+                "starting_request_index": len(self.requests),
+            }
+
+    def _mark_input_limit_removed(self, recorded_limit: int | None) -> None:
+        """Record a finite-to-uncapped input policy transition at a new request boundary."""
+        if (
+            isinstance(recorded_limit, int)
+            and not isinstance(recorded_limit, bool)
+            and self.adapter.mode == "live"
+            and getattr(self.adapter, "max_input_bytes", None) is None
+        ):
+            transition = self.trace_metadata.get("input_limit_transition")
+            expected = {
+                "from": recorded_limit,
+                "to": None,
+                "starting_request_index": transition.get("starting_request_index")
+                if isinstance(transition, dict)
+                else len(self.requests),
+            }
+            if transition is not None:
+                if transition != expected:
+                    raise ValueError("input-limit transition is inconsistent")
+                return
+            self.trace_metadata["input_limit_transition"] = {
+                "from": recorded_limit,
+                "to": None,
+                "starting_request_index": len(self.requests),
+            }
+
+    def _mark_timeout_extended(self, recorded_timeout: Any) -> None:
+        """Record a lengthened request timeout at a new request boundary (ADR 0019)."""
+        current = getattr(self.adapter, "timeout_seconds", None)
+        if (
+            self.adapter.mode != "live"
+            or not _positive_seconds(recorded_timeout)
+            or not _positive_seconds(current)
+            or current <= recorded_timeout
+        ):
+            return
+        transition = self.trace_metadata.get("timeout_transition")
+        expected = {
+            "from": recorded_timeout,
+            "to": current,
+            "starting_request_index": transition.get("starting_request_index")
+            if isinstance(transition, dict)
+            else len(self.requests),
+        }
+        if transition is not None:
+            if transition != expected:
+                raise ValueError("timeout transition is inconsistent")
+            return
+        self.trace_metadata["timeout_transition"] = expected
+
+    @staticmethod
+    def _recorded_timeout(metadata: Any) -> Any:
+        """The run's baseline timeout, resolved as the replay validator does."""
+        if not isinstance(metadata, dict):
+            return None
+        parameters = metadata.get("model_parameters")
+        if isinstance(parameters, dict) and "timeout_seconds" in parameters:
+            return parameters["timeout_seconds"]
+        provider = metadata.get("provider")
+        if isinstance(provider, dict):
+            return provider.get("timeout_seconds")
+        return None
+
+    @staticmethod
+    def _recorded_output_limit(provider: Any) -> int | None:
+        if not isinstance(provider, dict):
+            return None
+        value = provider.get("max_output_tokens")
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
 
     def snapshot(self) -> dict[str, Any]:
         metrics: dict[str, Any] = {}
@@ -258,8 +464,16 @@ class EpisodeController:
         on_progress: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         self._progress_callback = on_progress
+        claimed = self._claimable(operation_id)
         try:
             return self._advance_round(operation_id)
+        except Exception:
+            raise
+        except BaseException:
+            # Streamlit reruns/stops and KeyboardInterrupt arrive mid-stage.
+            self._progress_callback = None
+            self._record_interruption(operation_id if claimed else None)
+            raise
         finally:
             self._progress_callback = None
 
@@ -279,10 +493,12 @@ class EpisodeController:
         except ModelFailure as failure:
             self._set_error(failure)
             self._notify_progress()
+        except _CheckpointError:
+            self._set_checkpoint_error()
         except Exception as failure:  # keep a user-visible state for engine violations
             self._set_error(self._safe_failure(failure))
             self._notify_progress()
-        self._persist_checkpoint()
+        self._persist_final_checkpoint()
         return self.snapshot()
 
     def retry(
@@ -292,8 +508,15 @@ class EpisodeController:
         on_progress: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         self._progress_callback = on_progress
+        claimed = self._claimable(operation_id)
         try:
             return self._retry(operation_id)
+        except Exception:
+            raise
+        except BaseException:
+            self._progress_callback = None
+            self._record_interruption(operation_id if claimed else None)
+            raise
         finally:
             self._progress_callback = None
 
@@ -325,11 +548,149 @@ class EpisodeController:
         except ModelFailure as failure:
             self._set_error(failure)
             self._notify_progress()
+        except _CheckpointError:
+            self._set_checkpoint_error()
         except Exception as failure:
             self._set_error(self._safe_failure(failure))
             self._notify_progress()
-        self._persist_checkpoint()
+        self._persist_final_checkpoint()
         return self.snapshot()
+
+    def _set_checkpoint_error(self) -> None:
+        self._set_error(ModelFailure(CHECKPOINT_FAILURE_MESSAGE, model="engine", category="engine"))
+
+    def _persist_final_checkpoint(self) -> None:
+        """Save the operation's final state; a failed save becomes an error state."""
+        try:
+            self._persist_checkpoint()
+        except _CheckpointError:
+            if self.status != "error":
+                self._set_checkpoint_error()
+            elif self.error is not None:
+                self.error["message"] = CHECKPOINT_FAILURE_MESSAGE
+        except UnicodeEncodeError:
+            # Text outside the model results (a configuration field) cannot be encoded.
+            # Nothing was saved; keep the engine error already shown, or add one.
+            if self.status != "error":
+                self._set_error(
+                    ModelFailure(UNSAVABLE_TEXT_MESSAGE, model="engine", category="engine")
+                )
+
+    def _claimable(self, operation_id: str | None) -> bool:
+        return (
+            self.mode != "replay"
+            and operation_id is not None
+            and operation_id not in self._seen_operations
+        )
+
+    def _record_interruption(self, operation_id: str | None = None) -> None:
+        """Leave a consistent, retryable checkpoint after a BaseException mid-stage.
+
+        An unfinished operation releases the ID it claimed, so reissuing it
+        continues from the checkpoint instead of becoming a silent no-op. The
+        durable checkpoint is replaced only by a trace that validates. If the
+        in-memory progress cannot validate (an interrupt landed between an
+        effect and its bookkeeping), the controller falls back to the last
+        durable checkpoint, which the ledger and trace both still describe.
+        """
+        if self.mode == "replay":
+            return
+        try:
+            if self.status not in {"error", "complete"}:
+                self._flag_interruption()
+            if operation_id is not None and self.status == "ready":
+                self._seen_operations.discard(operation_id)
+            if self.trace_dir is None or self._save_if_valid():
+                return
+            path = self.trace_dir / f"{self.run_id}.json"
+            if not path.exists():
+                return
+            self._restore_snapshot(self._validated_snapshot(read_trace_text(path)))
+            if self.status not in {"error", "complete"}:
+                self._flag_interruption()
+            self._save_if_valid()
+        except Exception:
+            # The caller re-raises the interruption; the earlier checkpoint remains.
+            return
+
+    def _flag_interruption(self) -> bool:
+        """Mark the next unfinished model stage as an explicit, retryable interruption."""
+        from .m1_inputs import INTERRUPTION_MESSAGE
+
+        if self.has_notebooks and self.notebook_queue:
+            self.stage = "revise_notebook"
+            self._request_country = self.notebook_queue[0]["country"]
+            self._failed_request_recorded = False
+            self._set_error(
+                ModelFailure(INTERRUPTION_MESSAGE, model="engine", category="interruption"),
+                interrupted=True,
+            )
+            return True
+        if not self.is_m1 or not self._round_started:
+            return False
+        if self._current_turn is None and self._turn_index < len(self._turn_order):
+            # A turn-boundary interruption resumes at the next actor's first stage.
+            self._current_turn = self._new_turn(self._turn_order[self._turn_index])
+        current = self._current_turn
+        if not current:
+            return False
+        next_stage = None
+        country = current["actor"]
+        if not current.get("forecast_committed"):
+            from .m2_rules import trade_actions
+
+            current["offers"] = current["offers"] or self._legal_offers(country)
+            if any(action != "HOLD" for action in trade_actions(current["offers"])):
+                next_stage = "forecast"
+            elif self.is_m2:
+                current["forecast_committed"] = True
+                current["forecasts"] = {}
+                self.events.append(
+                    {
+                        "type": "forecast_committed",
+                        "round": self.round,
+                        "actor": country,
+                        "source": "engine-no-candidates",
+                    }
+                )
+                next_stage = "select"
+        elif current.get("choice") is None:
+            next_stage = "select"
+        elif (
+            current["choice"]["action_id"] != "HOLD"
+            and not current["choice"]["action_id"].startswith("INVEST_")
+            and current.get("executed") is None
+        ):
+            next_stage = "respond"
+            if self.is_m3 and (current.get("response") or {}).get("decision") == "COUNTER":
+                # The initiator owns both the counter-response request and
+                # the retained settlement boundary after that response.
+                country = current["actor"]
+            else:
+                country = current["offers"][current["choice"]["action_id"]]["partner"]
+        if next_stage is None:
+            return False
+        self.stage = next_stage
+        self._request_country = country
+        self._failed_request_recorded = False
+        self._set_error(
+            ModelFailure(INTERRUPTION_MESSAGE, model="engine", category="interruption"),
+            interrupted=True,
+        )
+        return True
+
+    def _save_if_valid(self) -> bool:
+        """Persist the current snapshot only when it validates as a recording."""
+        if self.trace_dir is None:
+            return False
+        self._recompute_pending()
+        snapshot = self.snapshot()
+        try:
+            self._validated_snapshot(encode_trace(snapshot))
+        except ValueError:
+            return False
+        TraceStore(self.trace_dir).save(self.run_id, snapshot)
+        return True
 
     def _notify_progress(self) -> None:
         """Send a defensive phase snapshot to the current operation's observer."""
@@ -361,15 +722,23 @@ class EpisodeController:
         self.run_id = uuid.uuid4().hex
         self.created_at = datetime.now(timezone.utc).isoformat()
         self.completed_at = None
+        self.trace_metadata = self._build_trace_metadata()
         self._initialize_state()
         self.events.append({"type": "reset", "run_id": self.run_id})
         self._persist_checkpoint()
         return self.snapshot()
 
     def export(self) -> str:
+        if self.mode != "replay":
+            self._recompute_pending()
         snapshot = self.snapshot()
         text = encode_trace(snapshot)
         if self.trace_dir is not None:
+            try:
+                self._validated_snapshot(text)
+            except ValueError:
+                # Never replace a durable checkpoint with an unloadable trace.
+                return text
             TraceStore(self.trace_dir).save(self.run_id, snapshot)
         return text
 
@@ -409,6 +778,62 @@ class EpisodeController:
             raise ValueError("resume adapter model does not match the recorded run")
         recorded_provider = snapshot.get("metadata", {}).get("provider")
         current_provider = getattr(adapter, "metadata", None)
+        recorded_parameters = snapshot.get("metadata", {}).get("model_parameters")
+        recorded_input_limit = (
+            recorded_provider.get("max_input_bytes")
+            if isinstance(recorded_provider, dict)
+            else None
+        )
+        if recorded_input_limit is None and isinstance(recorded_parameters, dict):
+            recorded_input_limit = recorded_parameters.get("max_input_bytes")
+        active_output_transition = snapshot.get("metadata", {}).get("output_limit_transition")
+        active_input_transition = snapshot.get("metadata", {}).get("input_limit_transition")
+        if original_mode == "live" and active_output_transition is not None:
+            if (
+                not isinstance(current_provider, dict)
+                or current_provider.get("max_output_tokens") is not None
+                or getattr(adapter, "max_output_tokens", None) is not None
+            ):
+                raise ValueError(
+                    "resume adapter must keep the active uncapped output policy"
+                )
+        if original_mode == "live" and active_input_transition is not None:
+            if (
+                not isinstance(current_provider, dict)
+                or current_provider.get("max_input_bytes") is not None
+                or getattr(adapter, "max_input_bytes", None) is not None
+            ):
+                raise ValueError("resume adapter must keep the active uncapped input policy")
+        recorded_timeout = cls._recorded_timeout(snapshot.get("metadata"))
+        active_timeout_transition = snapshot.get("metadata", {}).get("timeout_transition")
+        current_timeout = getattr(adapter, "timeout_seconds", None)
+        if original_mode == "live" and active_timeout_transition is not None:
+            # The validator has checked the transition's shape and baseline.
+            if (
+                not isinstance(current_provider, dict)
+                or current_provider.get("timeout_seconds") != active_timeout_transition["to"]
+                or current_timeout != active_timeout_transition["to"]
+            ):
+                raise ValueError("resume adapter must keep the active request timeout")
+        output_limit_removed = False
+        input_limit_removed = False
+        timeout_extended = False
+        if (
+            original_mode == "live"
+            and _positive_seconds(recorded_timeout)
+            and _positive_seconds(current_timeout)
+            and current_timeout != recorded_timeout
+        ):
+            # Judged against the baseline the validator resolves, not against
+            # metadata.provider, which older recordings may not carry (ADR 0019).
+            if current_timeout > recorded_timeout and current_timeout == (
+                active_timeout_transition["to"]
+                if active_timeout_transition is not None
+                else COUNTRY_REQUEST_TIMEOUT_SECONDS
+            ):
+                timeout_extended = True
+            else:
+                raise ValueError("resume provider configuration differs for timeout_seconds")
         if (
             original_mode == "live"
             and isinstance(recorded_provider, dict)
@@ -428,7 +853,38 @@ class EpisodeController:
                     and key in current_provider
                     and recorded_provider[key] != current_provider[key]
                 ):
+                    if key == "max_output_tokens" and (
+                        isinstance(recorded_provider[key], int)
+                        and not isinstance(recorded_provider[key], bool)
+                        and current_provider[key] is None
+                    ):
+                        output_limit_removed = True
+                        continue
+                    if key == "max_input_bytes" and (
+                        isinstance(recorded_provider[key], int)
+                        and not isinstance(recorded_provider[key], bool)
+                        and current_provider[key] is None
+                    ):
+                        input_limit_removed = True
+                        continue
+                    if key == "timeout_seconds" and (
+                        timeout_extended
+                        and recorded_provider[key] == recorded_timeout
+                        and current_provider[key] == current_timeout
+                    ):
+                        continue
                     raise ValueError(f"resume provider configuration differs for {key}")
+        if (
+            original_mode == "live"
+            and isinstance(recorded_input_limit, int)
+            and not isinstance(recorded_input_limit, bool)
+            and getattr(adapter, "max_input_bytes", None) is None
+            and (
+                not isinstance(recorded_provider, dict)
+                or recorded_provider.get("max_input_bytes") is None
+            )
+        ):
+            input_limit_removed = True
         controller = cls(
             config=config_from_dict(snapshot["config"]),
             adapter=adapter,
@@ -437,68 +893,290 @@ class EpisodeController:
             _restore_recording=True,
         )
         controller._restore_snapshot(snapshot)
+        current_policy = getattr(adapter, "bilateral_message_policy_version", None)
+        recorded_policy = controller.trace_metadata.get(MESSAGE_POLICY_KEY)
+        if current_policy == MESSAGE_POLICY_VERSION:
+            if recorded_policy is None:
+                controller.trace_metadata[MESSAGE_POLICY_KEY] = {
+                    "version": MESSAGE_POLICY_VERSION,
+                    "start_request_index": len(controller.requests),
+                }
+            elif (
+                not isinstance(recorded_policy, dict)
+                or type(recorded_policy.get("version")) is not int
+                or recorded_policy.get("version") != MESSAGE_POLICY_VERSION
+            ):
+                raise ValueError("recorded bilateral message policy cannot be downgraded")
+        elif (
+            isinstance(recorded_policy, dict)
+            and type(recorded_policy.get("version")) is int
+            and recorded_policy.get("version") == MESSAGE_POLICY_VERSION
+        ):
+            raise ValueError("resume adapter must keep the active bilateral message policy")
+        if output_limit_removed:
+            controller._mark_output_limit_removed(recorded_provider["max_output_tokens"])
+        if input_limit_removed:
+            controller._mark_input_limit_removed(recorded_input_limit)
+        if timeout_extended:
+            controller._mark_timeout_extended(recorded_timeout)
         controller.mode = getattr(adapter, "mode", "live")
         controller.source_mode = controller.mode
-        if controller.has_notebooks and controller.status == "ready" and controller.notebook_queue:
-            from .m1_inputs import INTERRUPTION_MESSAGE
-
-            controller.stage = "revise_notebook"
-            controller._request_country = controller.notebook_queue[0]["country"]
-            controller._set_error(
-                ModelFailure(INTERRUPTION_MESSAGE, model="engine", category="interruption"),
-                interrupted=True,
-            )
+        if controller.status == "ready" and controller._flag_interruption():
             controller._persist_checkpoint()
-        if controller.is_m1 and controller.status == "ready" and controller._current_turn:
-            from .m1_inputs import INTERRUPTION_MESSAGE
-
-            current = controller._current_turn
-            next_stage = None
-            country = current["actor"]
-            if not current.get("forecast_committed"):
-                from .m2_rules import trade_actions
-
-                if any(action != "HOLD" for action in trade_actions(current["offers"])):
-                    next_stage = "forecast"
-                elif controller.is_m2:
-                    current["forecast_committed"] = True
-                    current["forecasts"] = {}
-                    controller.events.append(
-                        {
-                            "type": "forecast_committed",
-                            "round": controller.round,
-                            "actor": country,
-                            "source": "engine-no-candidates",
-                        }
-                    )
-                    next_stage = "select"
-            elif current.get("choice") is None:
-                next_stage = "select"
-            elif (
-                current["choice"]["action_id"] != "HOLD"
-                and not current["choice"]["action_id"].startswith("INVEST_")
-                and current.get("executed") is None
-            ):
-                next_stage = "respond"
-                if controller.is_m3 and (current.get("response") or {}).get("decision") == "COUNTER":
-                    # The initiator owns both the counter-response request and
-                    # the retained settlement boundary after that response.
-                    country = current["actor"]
-                else:
-                    country = current["offers"][current["choice"]["action_id"]]["partner"]
-            if next_stage is not None:
-                controller.stage = next_stage
-                controller._request_country = country
-                controller._failed_request_recorded = False
-                controller._set_error(
-                    ModelFailure(INTERRUPTION_MESSAGE, model="engine", category="interruption"),
-                    interrupted=True,
-                )
-                controller._persist_checkpoint()
         return controller
 
     @classmethod
+    def _validate_provider_provenance(cls, snapshot: dict[str, Any]) -> dict[str, Any]:
+        """Validate optional output-limit transition metadata added in v2.
+
+        Older traces have neither field and remain valid. New request records
+        carry the parameters used for that dispatch so a resumed run cannot
+        silently rewrite its historical provider settings.
+        """
+        metadata = snapshot.get("metadata")
+        if not isinstance(metadata, dict):
+            return snapshot
+        requests = snapshot.get("requests", [])
+        if not isinstance(requests, list):
+            return snapshot
+
+        provider_metadata = metadata.get("provider")
+        parameters_metadata = metadata.get("model_parameters")
+
+        def limit_baseline(key: str) -> tuple[bool, Any]:
+            """Resolve a recorded limit without treating explicit null as missing."""
+            provider_has = isinstance(provider_metadata, dict) and key in provider_metadata
+            parameters_has = isinstance(parameters_metadata, dict) and key in parameters_metadata
+            provider_value = (
+                provider_metadata.get(key) if isinstance(provider_metadata, dict) and provider_has else None
+            )
+            parameters_value = (
+                parameters_metadata.get(key)
+                if isinstance(parameters_metadata, dict) and parameters_has
+                else None
+            )
+            if provider_has and parameters_has and provider_value != parameters_value:
+                raise ValueError(f"trace provider {key} baseline is inconsistent")
+            if provider_has:
+                return True, provider_value
+            if parameters_has:
+                return True, parameters_value
+            return False, None
+
+        # Resolve both policies up front so a provider/model contradiction is
+        # rejected even for a trace with no requests or active transition.
+        limit_baseline("max_output_tokens")
+        limit_baseline("max_input_bytes")
+
+        def validate_limit_transition(name: str, maximum: int | None) -> int | None:
+            transition = metadata.get(name)
+            if transition is None:
+                return None
+            if not isinstance(transition, dict):
+                raise ValueError(f"trace {name.replace('_', '-')} is invalid")
+            if set(transition) != {"from", "to", "starting_request_index"}:
+                raise ValueError(f"trace {name.replace('_', '-')} is invalid")
+            old = transition.get("from")
+            key = "max_output_tokens" if name.startswith("output") else "max_input_bytes"
+            baseline_known, baseline = limit_baseline(key)
+            if not baseline_known or baseline != old:
+                raise ValueError(f"trace {name.replace('_', '-')} baseline is invalid")
+            if (
+                isinstance(old, bool)
+                or not isinstance(old, int)
+                or old < 1
+                or (maximum is not None and old > maximum)
+                or transition.get("to") is not None
+                or isinstance(transition.get("starting_request_index"), bool)
+                or not isinstance(transition.get("starting_request_index"), int)
+            ):
+                raise ValueError(f"trace {name.replace('_', '-')} is invalid")
+            start = transition["starting_request_index"]
+            if not 0 <= start <= len(requests):
+                raise ValueError(f"trace {name.replace('_', '-')} index is invalid")
+            return start
+
+        output_transition_start = validate_limit_transition(
+            "output_limit_transition", 128_000
+        )
+        timeout_transition = metadata.get("timeout_transition")
+        timeout_transition_start: int | None = None
+        timeout_transition_to: Any = None
+        input_transition_start = validate_limit_transition(
+            "input_limit_transition", None
+        )
+
+        def validate_parse_diagnostics(value: Any) -> None:
+            if not isinstance(value, dict):
+                raise ValueError("trace parse diagnostics are invalid")
+            reason = value.get("reason")
+            if not isinstance(reason, str) or reason not in {
+                "json_decode_error",
+                "invalid_numeric_constant",
+            }:
+                raise ValueError("trace parse diagnostic reason is invalid")
+            required = {"reason", "response_chars", "output_items", "text_parts"}
+            if reason == "json_decode_error":
+                required |= {"line", "column", "offset"}
+            if set(value) != required:
+                raise ValueError("trace parse diagnostic fields are invalid")
+            for key in ("response_chars", "output_items", "text_parts"):
+                number = value.get(key)
+                minimum = 1 if key == "response_chars" else 0
+                if type(number) is not int or number < minimum or number > MAX_TRACE_BYTES:
+                    raise ValueError("trace parse diagnostic count is invalid")
+            if reason == "json_decode_error":
+                response_chars = value["response_chars"]
+                for key, minimum in (("line", 1), ("column", 1), ("offset", 0)):
+                    number = value.get(key)
+                    maximum = response_chars + 1 if key in {"line", "column"} else response_chars
+                    if type(number) is not int or number < minimum or number > maximum:
+                        raise ValueError("trace parse diagnostic position is invalid")
+
+        strict_transport = snapshot.get("source_mode") == "live" and (
+            isinstance(provider_metadata, dict)
+            and provider_metadata.get("provider") == "openai"
+        )
+        transport_keys = {"max_output_tokens", "timeout_seconds", "max_input_bytes"}
+        timeout_baseline: Any = None
+        if isinstance(parameters_metadata, dict) and "timeout_seconds" in parameters_metadata:
+            timeout_baseline = parameters_metadata["timeout_seconds"]
+        elif isinstance(provider_metadata, dict) and "timeout_seconds" in provider_metadata:
+            timeout_baseline = provider_metadata["timeout_seconds"]
+        if timeout_transition is not None:
+            # A resumed run may lengthen, never shorten, its recorded timeout
+            # from one request boundary onward (ADR 0019).
+            if not _valid_timeout_transition(timeout_transition, timeout_baseline):
+                raise ValueError("trace timeout transition is invalid")
+            timeout_transition_start = timeout_transition["starting_request_index"]
+            timeout_transition_to = timeout_transition["to"]
+            if not 0 <= timeout_transition_start <= len(requests):
+                raise ValueError("trace timeout transition index is invalid")
+        if strict_transport and isinstance(parameters_metadata, dict):
+            if set(parameters_metadata) != transport_keys:
+                raise ValueError("trace model parameters are invalid")
+            timeout_value = parameters_metadata["timeout_seconds"]
+            if (
+                isinstance(timeout_value, bool)
+                or not isinstance(timeout_value, (int, float))
+                or not math.isfinite(float(timeout_value))
+                or timeout_value <= 0
+            ):
+                raise ValueError("trace provider timeout is invalid")
+        baseline_known, baseline = limit_baseline("max_output_tokens")
+        if baseline_known and baseline is not None and (
+            isinstance(baseline, bool)
+            or not isinstance(baseline, int)
+            or not 1 <= baseline <= 128_000
+        ):
+            raise ValueError("trace provider output limit is invalid")
+        for index, request in enumerate(requests):
+            if not isinstance(request, dict):
+                continue
+            if "parse_diagnostics" in request:
+                validate_parse_diagnostics(request["parse_diagnostics"])
+            if "provider_diagnostics" in request:
+                validate_provider_diagnostics(request["provider_diagnostics"])
+            if "provider_parameters" not in request:
+                if (
+                    (
+                        (
+                            output_transition_start is not None
+                            and index >= output_transition_start
+                        )
+                        or (
+                            input_transition_start is not None
+                            and index >= input_transition_start
+                        )
+                        or (
+                            timeout_transition_start is not None
+                            and index >= timeout_transition_start
+                        )
+                    )
+                    and request.get("dispatched") is not False
+                    and request.get("observation") is not None
+                ):
+                    raise ValueError("trace request provider parameters are missing")
+                continue
+            parameters = request["provider_parameters"]
+            if not isinstance(parameters, dict):
+                raise ValueError("trace request provider parameters are invalid")
+            if strict_transport and set(parameters) != transport_keys:
+                raise ValueError("trace request provider parameters are invalid")
+            timeout = parameters.get("timeout_seconds")
+            expected_timeout = (
+                timeout_transition_to
+                if timeout_transition_start is not None and index >= timeout_transition_start
+                else timeout_baseline
+            )
+            if timeout_transition_start is not None and timeout != expected_timeout:
+                raise ValueError("trace request timeout differs from its transition")
+            if strict_transport and (
+                isinstance(timeout, bool)
+                or not isinstance(timeout, (int, float))
+                or not math.isfinite(float(timeout))
+                or timeout <= 0
+                or (
+                    expected_timeout is not None
+                    and timeout != expected_timeout
+                )
+            ):
+                raise ValueError("trace request timeout differs from baseline")
+            output = parameters.get("max_output_tokens")
+            if output is not None and (
+                isinstance(output, bool)
+                or not isinstance(output, int)
+                or not 1 <= output <= 128_000
+            ):
+                raise ValueError("trace request output limit is invalid")
+            if (
+                output_transition_start is not None
+                and index >= output_transition_start
+                and output is not None
+            ):
+                raise ValueError("trace output-limit transition is inconsistent")
+            if baseline_known and output_transition_start is None and output != baseline:
+                raise ValueError("trace request output limit differs from baseline")
+            if (
+                baseline_known
+                and output_transition_start is not None
+                and index < output_transition_start
+                and output != baseline
+            ):
+                raise ValueError("trace request output limit differs before transition")
+            input_value = parameters.get("max_input_bytes")
+            if input_value is not None and (
+                isinstance(input_value, bool)
+                or not isinstance(input_value, int)
+                or input_value <= 0
+            ):
+                raise ValueError("trace request input limit is invalid")
+            input_baseline_known, input_baseline = limit_baseline("max_input_bytes")
+            if input_baseline_known and input_baseline is not None and (
+                isinstance(input_baseline, bool)
+                or not isinstance(input_baseline, int)
+                or input_baseline <= 0
+            ):
+                raise ValueError("trace provider input limit is invalid")
+            if input_transition_start is not None and index >= input_transition_start:
+                if input_value is not None:
+                    raise ValueError("trace input-limit transition is inconsistent")
+            elif input_baseline_known and input_value != input_baseline:
+                raise ValueError("trace request input limit differs from baseline")
+        return snapshot
+
+    @classmethod
     def _validated_snapshot(cls, text: str) -> dict[str, Any]:
+        """Validate a recording; any malformed input raises ``ValueError``."""
+        try:
+            return cls._validated_snapshot_unchecked(text)
+        except ValueError:
+            raise
+        except _MALFORMED_TRACE_ERRORS as exc:
+            raise ValueError("trace is malformed") from exc
+
+    @classmethod
+    def _validated_snapshot_unchecked(cls, text: str) -> dict[str, Any]:
         if not isinstance(text, str) or len(text.encode("utf-8")) > MAX_TRACE_BYTES:
             raise ValueError("trace is missing or exceeds the 25 MB limit")
 
@@ -509,7 +1187,15 @@ class EpisodeController:
             snapshot = json.loads(text, parse_constant=reject_constant)
         except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
             raise ValueError("trace is not valid JSON") from exc
+        if _ESCAPED_SURROGATE.search(text):
+            # An escaped lone surrogate parses, but the recording could never be saved
+            # or downloaded. A valid escaped pair decodes to one character and passes.
+            try:
+                encode_trace(snapshot).encode("utf-8")
+            except (TypeError, ValueError) as exc:
+                raise ValueError("trace contains text that cannot be saved") from exc
         if isinstance(snapshot, dict) and snapshot.get("schema_version") in {7, 8}:
+            validate_snapshot_policy(snapshot)
             from .notebook_trace import validate_notebook_snapshot
 
             validated = validate_notebook_snapshot(snapshot)
@@ -517,8 +1203,9 @@ class EpisodeController:
                 notebook_config = config_from_dict(validated["config"])
                 assert isinstance(notebook_config, M4NotebookEpisodeConfig)
                 validate_reproducible_external_events(notebook_config)
-            return validated
+            return cls._validate_provider_provenance(validated)
         if isinstance(snapshot, dict) and snapshot.get("schema_version") in {5, 6}:
+            validate_snapshot_policy(snapshot)
             from .m3_trace import validate_m3_snapshot
 
             validated = validate_m3_snapshot(snapshot)
@@ -528,19 +1215,20 @@ class EpisodeController:
                     config = config_from_dict(raw_config)
                     if isinstance(config, M4EpisodeConfig):
                         validate_reproducible_external_events(config)
-            return validated
+            return cls._validate_provider_provenance(validated)
         if isinstance(snapshot, dict) and snapshot.get("schema_version") == 4:
+            validate_snapshot_policy(snapshot)
             from .m3_trace import validate_m3_snapshot
 
-            return validate_m3_snapshot(snapshot)
+            return cls._validate_provider_provenance(validate_m3_snapshot(snapshot))
         if isinstance(snapshot, dict) and snapshot.get("schema_version") == 3:
             from .m2_trace import validate_m2_snapshot
 
-            return validate_m2_snapshot(snapshot)
+            return cls._validate_provider_provenance(validate_m2_snapshot(snapshot))
         if isinstance(snapshot, dict) and snapshot.get("schema_version") == 2:
             from .m1_trace import validate_m1_snapshot
 
-            return validate_m1_snapshot(snapshot)
+            return cls._validate_provider_provenance(validate_m1_snapshot(snapshot))
         if not isinstance(snapshot, dict) or snapshot.get("schema_version") != 1:
             raise ValueError("unsupported trace schema")
         run_id = snapshot.get("run_id")
@@ -686,17 +1374,140 @@ class EpisodeController:
         for event in snapshot["events"]:
             if not isinstance(event.get("type"), str):
                 raise ValueError("trace event record is invalid")
-        return snapshot
+        cls._validate_v1_progress(snapshot, config)
+        return cls._validate_provider_provenance(snapshot)
+
+    @classmethod
+    def _validate_v1_progress(cls, snapshot: dict[str, Any], config: EpisodeConfig) -> None:
+        """Bind a schema-1 pending turn and turn order to the recorded rules.
+
+        Resume settles a retained accepted offer, so its terms, forecasts and
+        balances must be exactly what the engine would have produced.
+        """
+        turn_order = snapshot.get("turn_order", [])
+        if not isinstance(turn_order, list) or any(not isinstance(code, str) for code in turn_order):
+            raise ValueError("trace turn order is invalid")
+        pending = snapshot.get("pending")
+        if pending is None:
+            return
+        if (
+            not set(pending) <= {"round_started", "turn_index", "current_turn"}
+            or type(pending.get("round_started")) is not bool
+            or type(pending.get("turn_index")) is not int
+        ):
+            raise ValueError("trace pending state is invalid")
+        current = pending.get("current_turn")
+        if not pending["round_started"]:
+            if pending["turn_index"] != 0 or current is not None:
+                raise ValueError("trace pending state is invalid")
+            return
+        round_number = snapshot["round"]
+        order = [country.code for country in config.countries]
+        random.Random(config.seed).shuffle(order)
+        offset = (round_number - 1) % len(order)
+        if round_number > config.rounds or turn_order != order[offset:] + order[:offset]:
+            raise ValueError("trace turn order does not follow the recorded rotation")
+        index = pending["turn_index"]
+        completed = [turn.get("actor") for turn in snapshot["turns"] if turn.get("round") == round_number]
+        if not 0 <= index <= len(turn_order) or completed != turn_order[:index]:
+            raise ValueError("trace pending turn index is invalid")
+        if current is None:
+            return
+        countries = snapshot["countries"]
+        if (
+            not isinstance(current, dict)
+            or index >= len(turn_order)
+            or current.get("actor") != turn_order[index]
+            or current.get("round") != round_number
+            or not isinstance(current.get("before"), dict)
+            or set(current["before"]) != set(countries)
+        ):
+            raise ValueError("trace pending turn is invalid")
+        actor, before = current["actor"], current["before"]
+        legal = cls._v1_legal_offers(config, before, actor)
+        committed = current.get("forecast_committed", bool(current.get("forecasts")))
+        offers, forecasts = current.get("offers"), current.get("forecasts")
+        candidates = [action for action in legal if action != "HOLD"]
+        if (
+            type(committed) is not bool
+            or offers not in ({}, legal)
+            or (committed and offers != legal)
+            or not isinstance(forecasts, dict)
+            or (not committed and forecasts != {})
+            or (committed and set(forecasts) != set(candidates))
+            or any(
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not 0 <= value <= 1
+                for value in forecasts.values()
+            )
+        ):
+            raise ValueError("trace pending turn offers or forecasts are invalid")
+        choice, response, executed = (
+            current.get("choice"), current.get("response"), current.get("executed")
+        )
+        after = before
+        if choice is None:
+            if response is not None or executed is not None:
+                raise ValueError("trace pending turn response precedes its choice")
+        else:
+            chosen = choice.get("action_id") if isinstance(choice, dict) else None
+            if (
+                not committed
+                or not isinstance(chosen, str)
+                or chosen not in legal
+                or not isinstance(choice.get("explanation"), str)
+                or current.get("chosen_probability") != forecasts.get(chosen)
+            ):
+                raise ValueError("trace pending turn choice is invalid")
+            if chosen == "HOLD":
+                if response is not None or executed is not None:
+                    raise ValueError("trace pending HOLD turn is invalid")
+            else:
+                offer = legal[chosen]
+                partner = offer["partner"]
+                recipient = before[partner]
+                accept_legal = (
+                    recipient["energy"] >= recipient["need"] + offer["quantity"]
+                    if offer["direction"] == "BUY"
+                    else recipient["credits"] >= offer["payment"]
+                )
+                decision = response.get("decision") if isinstance(response, dict) else None
+                if response is not None and (
+                    decision not in ({"ACCEPT", "REJECT"} if accept_legal else {"REJECT"})
+                    or not isinstance(response.get("explanation"), str)
+                ):
+                    raise ValueError("trace pending turn response is invalid")
+                if executed not in (None, True, False) or (
+                    executed is not None and decision != ("ACCEPT" if executed else "REJECT")
+                ):
+                    raise ValueError("trace pending turn execution is invalid")
+                if executed is True:
+                    buyer, seller = (
+                        (actor, partner) if offer["direction"] == "BUY" else (partner, actor)
+                    )
+                    after = deepcopy(before)
+                    after[buyer]["credits"] -= offer["payment"]
+                    after[seller]["credits"] += offer["payment"]
+                    after[seller]["energy"] -= offer["quantity"]
+                    after[buyer]["energy"] += offer["quantity"]
+        if countries != after:
+            raise ValueError("trace pending turn balances do not match its retained progress")
 
     def _restore_snapshot(self, snapshot: dict[str, Any]) -> None:
         self.run_id = snapshot.get("run_id", self.run_id)
         self.created_at = snapshot.get("created_at", self.created_at)
         self.completed_at = snapshot.get("completed_at")
         self.trace_metadata = deepcopy(snapshot["metadata"]) if "metadata" in snapshot else {}
-        self.countries = deepcopy(snapshot["countries"])
+        country_order = [country.code for country in self.config.countries]
+        raw_countries = snapshot["countries"]
+        self.countries = {
+            code: deepcopy(raw_countries[code]) for code in country_order
+        }
+        raw_histories = snapshot["histories"]
         self.histories = {
-            code: [self._restore_history_entry(entry) for entry in entries]
-            for code, entries in snapshot["histories"].items()
+            code: [self._restore_history_entry(entry) for entry in raw_histories[code]]
+            for code in country_order
         }
         self.round = int(snapshot["round"])
         self.stage = snapshot.get("stage", "ready")
@@ -825,16 +1636,20 @@ class EpisodeController:
             item = self.notebook_queue[0]
             country = item["country"]
             self.stage = "revise_notebook"
-            observation = revision_observation(
+            observation = self._apply_observation_policy(revision_observation(
                 country, self.countries[country], self.notebooks[country], self.turns,
                 item["trigger"],
                 own_evidence=observed_own_facts(self.countries[country], self.rounds, country)
                 if self.has_round_feedback else None,
-            )
+            ))
             self._notify_progress()
             _result, notebook = self._validated_stage(
                 "revise_notebook", country, observation, notebook_schema(),
-                lambda result: validate_notebook(result.data, observation["observable_evidence_ids"]),
+                lambda result: validate_notebook(
+                    result.data,
+                    observation["observable_evidence_ids"],
+                    observation.get("character_limit"),
+                ),
             )
             self.notebooks[country] = notebook
             self.notebook_revisions.append({
@@ -1266,8 +2081,8 @@ class EpisodeController:
 
         return response_schema(options, counter_offers)
 
-    @staticmethod
     def _validate_negotiation_response(
+        self,
         data: dict[str, Any], options: list[str], counter_offers: dict[str, dict[str, Any]]
     ) -> dict[str, Any]:
         if not isinstance(data, dict) or set(data) != {
@@ -1280,6 +2095,8 @@ class EpisodeController:
         decision, counter_id, message = data["decision"], data["counter_id"], data["message"]
         if decision not in options or not isinstance(message, str) or len(message) > 280:
             raise ModelFailure("Negotiation response contains an invalid decision or message.")
+        if self._bilateral_messages_active() and not message.strip():
+            raise ModelFailure("Negotiation message must contain non-whitespace text.")
         if decision == "COUNTER" and (
             not isinstance(counter_id, str) or counter_id not in counter_offers
         ):
@@ -1304,13 +2121,19 @@ class EpisodeController:
                 )
             return dict(sorted(resource_offers.items()))
         assert isinstance(self.config, EpisodeConfig)
-        state = self.countries[actor]
+        return self._v1_legal_offers(self.config, self.countries, actor)
+
+    @staticmethod
+    def _v1_legal_offers(
+        config: EpisodeConfig, countries: dict[str, dict[str, Any]], actor: str
+    ) -> dict[str, dict[str, Any]]:
+        state = countries[actor]
         offers: dict[str, dict[str, Any]] = {"HOLD": {"action_id": "HOLD", "payoff": 0.0}}
-        for partner in self.countries:
+        for partner in countries:
             if partner == actor:
                 continue
             for price_name, unit_price in (("LOW", 2), ("HIGH", 4)):
-                payment = self.config.quantity * unit_price
+                payment = config.quantity * unit_price
                 action = f"BUY_{partner}_{price_name}"
                 if state["credits"] >= payment:
                     deficit = max(0, state["need"] - state["energy"])
@@ -1324,7 +2147,7 @@ class EpisodeController:
                         "payoff": float(10 * min(3, deficit) - payment),
                     }
                 action = f"SELL_{partner}_{price_name}"
-                if state["energy"] >= state["need"] + self.config.quantity:
+                if state["energy"] >= state["need"] + config.quantity:
                     offers[action] = {
                         "action_id": action,
                         "partner": partner,
@@ -1464,7 +2287,7 @@ class EpisodeController:
             from .m3_inputs import base_observation
             assert isinstance(self.config, M3EpisodeConfig)
 
-            return base_observation(
+            return self._apply_observation_policy(base_observation(
                 self.config,
                 actor,
                 self.countries[actor],
@@ -1474,7 +2297,7 @@ class EpisodeController:
                 self._turn_order,
                 stage,
                 extra,
-            )
+            ))
         if isinstance(self.config, M2EpisodeConfig):
             from .m2_inputs import base_observation as development_observation
 
@@ -1577,7 +2400,7 @@ class EpisodeController:
                         continue
                 if self._is_retryable_output_failure(failure) and not repaired:
                     repaired = True
-                    repair_hint = failure.message
+                    repair_hint = getattr(failure, "repair_hint", None) or failure.message
                     continue
                 raise
             try:
@@ -1585,7 +2408,7 @@ class EpisodeController:
             except ModelFailure as failure:
                 if not repaired:
                     repaired = True
-                    repair_hint = failure.message
+                    repair_hint = getattr(failure, "repair_hint", None) or failure.message
                     continue
                 raise
 
@@ -1603,6 +2426,8 @@ class EpisodeController:
         repair_hint: str | None = None,
         automatic_retry: bool = False,
     ) -> ModelResult:
+        self._ensure_bilateral_message_policy()
+        observation = self._apply_observation_policy(observation)
         if self.has_notebooks and stage != "revise_notebook":
             from .notebooks import with_notebook
 
@@ -1612,6 +2437,7 @@ class EpisodeController:
         self._persist_checkpoint()
         reservation = None
         try:
+            self._check_checkpoint_room(observation, schema)
             if self.adapter.mode == "live" and (self.ledger is None or self.trace_dir is None):
                 raise ModelFailure(
                     "live model requests require a budget ledger and trace directory",
@@ -1647,6 +2473,10 @@ class EpisodeController:
             result = self.adapter.request(stage, observation, schema, repair_hint=repair_hint)
             try:
                 json.dumps(result.data, allow_nan=False)
+                # The trace keeps non-ASCII text unescaped, so the data must also encode as
+                # UTF-8. An escaped lone surrogate (JSON "\ud83d") passes the check above and
+                # then cannot be saved; as invalid output it is repaired, not dropped.
+                encode_trace(result.data).encode("utf-8")
             except (TypeError, ValueError) as exc:
                 raise ModelFailure(
                     "Model returned non-JSON output.",
@@ -1655,6 +2485,25 @@ class EpisodeController:
                     invalid_output=True,
                     category="invalid_request",
                 ) from exc
+            if self._bilateral_messages_active() and stage in {"select", "respond"}:
+                try:
+                    validate_message_result(
+                        stage=stage,
+                        result=result.data,
+                        observation=observation,
+                    )
+                except (ValueError, TypeError, AttributeError) as exc:
+                    raise ModelFailure(
+                        str(exc),
+                        usage=result.usage,
+                        model=result.model,
+                        invalid_output=True,
+                        category="invalid_request",
+                        repair_hint=(
+                            "For a trade or negotiation response, include a concise non-whitespace "
+                            "message to the partner. Empty message is valid only for HOLD or investment."
+                        ),
+                    ) from exc
         except ModelFailure as failure:
             if reservation is not None and failure.usage is not None:
                 ledger = self.ledger
@@ -1664,6 +2513,7 @@ class EpisodeController:
                 {
                     "stage": stage,
                     "country": country,
+                    **self._message_policy_request_fields(),
                     **self._notebook_operation_fields(stage),
                     "observation": deepcopy(observation),
                     "schema": deepcopy(schema),
@@ -1678,6 +2528,17 @@ class EpisodeController:
                     "retryable": failure.retryable,
                     "automatic_retry": automatic_retry,
                     "retry_after_seconds": failure.retry_after_seconds,
+                    **(
+                        {"parse_diagnostics": deepcopy(failure.diagnostics)}
+                        if isinstance(getattr(failure, "diagnostics", None), dict)
+                        else {}
+                    ),
+                    **(
+                        {"provider_diagnostics": deepcopy(failure.provider_diagnostics)}
+                        if isinstance(getattr(failure, "provider_diagnostics", None), dict)
+                        else {}
+                    ),
+                    "provider_parameters": self._provider_request_parameters(),
                 }
             )
             self._failed_request_recorded = True
@@ -1691,6 +2552,7 @@ class EpisodeController:
                 {
                     "stage": stage,
                     "country": country,
+                    **self._message_policy_request_fields(),
                     **self._notebook_operation_fields(stage),
                     "observation": deepcopy(observation),
                     "schema": deepcopy(schema),
@@ -1705,6 +2567,12 @@ class EpisodeController:
                     "retryable": safe_failure.retryable,
                     "automatic_retry": automatic_retry,
                     "retry_after_seconds": safe_failure.retry_after_seconds,
+                    **(
+                        {"parse_diagnostics": deepcopy(safe_failure.diagnostics)}
+                        if isinstance(getattr(safe_failure, "diagnostics", None), dict)
+                        else {}
+                    ),
+                    "provider_parameters": self._provider_request_parameters(),
                 }
             )
             self._failed_request_recorded = True
@@ -1718,6 +2586,7 @@ class EpisodeController:
             {
                 "stage": stage,
                 "country": country,
+                **self._message_policy_request_fields(),
                 **self._notebook_operation_fields(stage),
                 "observation": deepcopy(observation),
                 "schema": deepcopy(schema),
@@ -1727,9 +2596,21 @@ class EpisodeController:
                 "status": "ok",
                 "repair": repair_hint is not None,
                 "automatic_retry": automatic_retry,
+                "provider_parameters": self._provider_request_parameters(),
             }
         )
         return result
+
+    def _check_checkpoint_room(self, observation: dict[str, Any], schema: dict[str, Any]) -> None:
+        """Refuse a dispatch whose request record and response could not be checkpointed."""
+        if self.trace_dir is None or self._checkpoint_bytes is None:
+            return
+        record_bytes = len(
+            encode_trace({"observation": observation, "schema": schema}).encode("utf-8")
+        )
+        projected = self._checkpoint_bytes + record_bytes + CHECKPOINT_RESPONSE_RESERVE_BYTES
+        if projected > MAX_TRACE_BYTES:
+            raise ModelFailure(CHECKPOINT_FAILURE_MESSAGE, model="engine", category="engine")
 
     @classmethod
     def _preflight_failure(cls, failure: Exception) -> ModelFailure:
@@ -1746,6 +2627,7 @@ class EpisodeController:
                 category=category,
                 retryable=False,
                 retry_after_seconds=failure.retry_after_seconds,
+                provider_diagnostics=failure.provider_diagnostics,
             )
         safe_failure = cls._safe_failure(failure)
         if safe_failure.category == "engine":
@@ -1769,6 +2651,7 @@ class EpisodeController:
             {
                 "stage": stage,
                 "country": country,
+                **self._message_policy_request_fields(),
                 **self._notebook_operation_fields(stage),
                 "observation": None,
                 "schema": None,
@@ -1786,6 +2669,11 @@ class EpisodeController:
                 "retryable": failure.retryable,
                 "automatic_retry": automatic_retry,
                 "retry_after_seconds": failure.retry_after_seconds,
+                **(
+                    {"provider_diagnostics": deepcopy(failure.provider_diagnostics)}
+                    if isinstance(getattr(failure, "provider_diagnostics", None), dict)
+                    else {}
+                ),
             }
         )
         self._failed_request_recorded = True
@@ -1819,8 +2707,9 @@ class EpisodeController:
             if (
                 isinstance(probability, bool)
                 or not isinstance(probability, (int, float))
-                or not math.isfinite(float(probability))
+                # The range check precedes float() so a huge integer cannot overflow.
                 or not 0 <= probability <= 1
+                or not math.isfinite(float(probability))
             ):
                 raise ModelFailure("Forecast probabilities must be finite numbers from 0 to 1.")
             result[action] = float(probability)
@@ -1843,6 +2732,8 @@ class EpisodeController:
         message = data.get("message", "")
         if self.is_m3 and (not isinstance(message, str) or len(message) > 280):
             raise ModelFailure("Trade message must be at most 280 characters.")
+        if self._bilateral_messages_active() and self.is_m3 and action != "HOLD" and offers[action].get("kind") != "investment" and not message.strip():
+            raise ModelFailure("Trade message must contain non-whitespace text.")
         if self.is_m3 and offers[action].get("kind") == "investment" and message:
             raise ModelFailure("Investments cannot include a bilateral message.")
         if self.is_m3 and action == "HOLD" and message:
@@ -1869,15 +2760,31 @@ class EpisodeController:
             raise ModelFailure("Response explanation must be a short string.")
         return {"decision": decision, "explanation": explanation}
 
+    def _bilateral_messages_active(self) -> bool:
+        policy = self.trace_metadata.get(MESSAGE_POLICY_KEY)
+        return (
+            isinstance(policy, dict)
+            and type(policy.get("version")) is int
+            and policy.get("version") == MESSAGE_POLICY_VERSION
+        )
+
     def _settle(self, actor: str, offer: dict[str, Any]) -> None:
         partner = offer["partner"]
         buyer, seller = (actor, partner) if offer["direction"] == "BUY" else (partner, actor)
         buyer_state, seller_state = self.countries[buyer], self.countries[seller]
         resource = offer.get("resource", "energy")
         quantity = offer["quantity"]
-        if buyer_state["credits"] < offer["payment"] or self._stock(
-            seller_state, resource
-        ) - quantity < self._need(seller_state, resource):
+        payment = offer["payment"]
+        if (
+            type(quantity) is not int
+            or type(payment) is not int
+            or quantity <= 0
+            or payment <= 0
+            or buyer == seller
+            or buyer_state["credits"] < payment
+            or self._stock(seller_state, resource) - quantity < self._need(seller_state, resource)
+            or self._stock(seller_state, resource) < quantity
+        ):
             raise ModelFailure(
                 "Atomic settlement became infeasible.",
                 model="engine",
@@ -2029,6 +2936,7 @@ class EpisodeController:
                 {
                     "stage": self.stage,
                     "country": country,
+                    **self._message_policy_request_fields(),
                     **self._notebook_operation_fields(self.stage),
                     "observation": None,
                     "schema": None,
@@ -2070,6 +2978,17 @@ class EpisodeController:
         if self.trace_dir is None:
             return
         self.trace_dir.mkdir(parents=True, exist_ok=True)
+        self._recompute_pending()
+        encoded = encode_trace(self.snapshot())
+        try:
+            TraceStore(self.trace_dir).save_encoded(self.run_id, encoded)
+        except UnicodeEncodeError:
+            raise  # unsaveable text is not a size failure; do not report it as one
+        except ValueError as exc:
+            raise _CheckpointError(str(exc)) from exc
+        self._checkpoint_bytes = len(encoded.encode("utf-8"))
+
+    def _recompute_pending(self) -> None:
         self.pending = (
             {
                 "round_started": self._round_started,
@@ -2080,7 +2999,6 @@ class EpisodeController:
             if self._round_started
             else None
         )
-        TraceStore(self.trace_dir).save(self.run_id, self.snapshot())
 
 
 class _ReplayAdapter:

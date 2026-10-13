@@ -32,6 +32,7 @@ class Usage:
     input_tokens: int
     output_tokens: int
     cached_input_tokens: int = 0
+    cache_write_tokens: int = 0
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,9 @@ class ModelFailure(RuntimeError):
         category: FailureCategory = "unknown",
         retryable: bool = False,
         retry_after_seconds: float | None = None,
+        repair_hint: str | None = None,
+        diagnostics: dict[str, Any] | None = None,
+        provider_diagnostics: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
@@ -64,6 +68,13 @@ class ModelFailure(RuntimeError):
         self.category = category
         self.retryable = retryable
         self.retry_after_seconds = retry_after_seconds
+        # These are deliberately separate from the user-facing message.  The
+        # provider may attach a bounded, allowlisted repair instruction and
+        # safe diagnostics without ever retaining response text or exception
+        # details.
+        self.repair_hint = repair_hint
+        self.diagnostics = diagnostics
+        self.provider_diagnostics = provider_diagnostics
 
 
 class ModelAdapter(Protocol):

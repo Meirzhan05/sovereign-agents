@@ -146,6 +146,13 @@ def render_config_preview(config: EpisodeConfig | M1EpisodeConfig) -> None:
     )
 
 
+def met_fraction(consumed: float, need: float) -> float:
+    """Share of a need that was met, kept within the range a progress bar accepts."""
+    if need <= 0:
+        return 1.0
+    return min(max(consumed / need, 0.0), 1.0)
+
+
 def render_m1_country_state(snapshot: Snapshot) -> None:
     rules = snapshot["config"].get("rules_version", "M1")
     st.caption(
@@ -176,9 +183,12 @@ def render_m1_country_state(snapshot: Snapshot) -> None:
                     if code in latest:
                         outcome = latest[code]
                         consumed = outcome["consumed"][resource]
+                        # The round's recorded need: a condition event can have changed
+                        # the current need since, and it must not rescale last round.
+                        round_need = outcome.get("needs", {}).get(resource, need)
                         st.progress(
-                            consumed / need,
-                            text=f"Last round {resource}: {consumed}/{need} needs met",
+                            met_fraction(consumed, round_need),
+                            text=f"Last round {resource}: {consumed}/{round_need} needs met",
                         )
                         st.caption(
                             f"Last-round {resource} shortage: {outcome['shortfall'][resource]} units."

@@ -4,11 +4,23 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import sys
 import tempfile
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+import dotenv
+
+if sys.platform == "win32":  # pragma: no cover - the owner's platform is POSIX
+    import msvcrt
+else:
+    import fcntl
+
 MAX_TRACE_BYTES = 25_000_000
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def encode_trace(value: Any) -> str:
@@ -20,6 +32,27 @@ def encode_trace(value: Any) -> str:
         separators=(",", ":"),
         allow_nan=False,
     )
+
+
+def resolve_runs_dir(repo_root: Path | None = None) -> Path:
+    """Choose the runs directory once, before any ledger, trace or report is opened.
+
+    The process environment wins, then only the ``SOVEREIGN_RUNS_DIR`` key of the
+    repository ``.env``. Other values in that file, including credentials, are
+    neither returned nor placed in the environment. A relative directory is
+    anchored at the repository root, where the CLI and the dashboard both load
+    ``.env``, so the working directory cannot change where a run is stored.
+    """
+    root = Path(repo_root) if repo_root is not None else REPO_ROOT
+    configured = os.environ.get("SOVEREIGN_RUNS_DIR")
+    if not configured:
+        try:
+            values = dotenv.dotenv_values(root / ".env", interpolate=False)
+        except OSError:
+            values = {}
+        configured = values.get("SOVEREIGN_RUNS_DIR")
+    path = Path(configured) if configured else Path("runs")
+    return path if path.is_absolute() else root / path
 
 
 def read_trace_bytes(path: Path) -> bytes:
@@ -48,7 +81,10 @@ class TraceStore:
         self.directory = Path(directory)
 
     def save(self, run_id: str, snapshot: dict[str, Any]) -> Path:
-        encoded = encode_trace(snapshot)
+        return self.save_encoded(run_id, encode_trace(snapshot))
+
+    def save_encoded(self, run_id: str, encoded: str) -> Path:
+        """Atomically write an already encoded snapshot within the size limit."""
         if len(encoded.encode("utf-8")) > MAX_TRACE_BYTES:
             raise ValueError("trace is missing or exceeds the 25 MB limit")
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -90,3 +126,102 @@ class TraceStore:
         if not self.directory.exists():
             return []
         return sorted(self.directory.glob("*.json"))
+
+
+class RunInUseError(RuntimeError):
+    """Another session or process is driving this run right now."""
+
+
+class StaleRunError(RuntimeError):
+    """The saved copy of this run holds evidence that this copy does not."""
+
+
+_RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+def _lock_descriptor(descriptor: int) -> None:
+    if sys.platform == "win32":  # pragma: no cover
+        os.lseek(descriptor, 0, os.SEEK_SET)
+        msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
+    else:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _unlock_descriptor(descriptor: int) -> None:
+    if sys.platform == "win32":  # pragma: no cover
+        os.lseek(descriptor, 0, os.SEEK_SET)
+        msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
+    else:
+        fcntl.flock(descriptor, fcntl.LOCK_UN)
+
+
+@contextmanager
+def run_lock(trace_dir: Path, run_id: str) -> Iterator[None]:
+    """Hold an exclusive per-run lock while this caller may write the run's trace.
+
+    The lock is an operating-system advisory lock on ``.<run_id>.lock`` in the
+    trace directory. The operating system drops it when the holder closes the
+    descriptor or its process dies, so a crash cannot leave a lock behind and the
+    leftover file is simply reused. Two sessions in one server and two processes
+    exclude each other alike. The call never waits: a held lock raises
+    ``RunInUseError`` so the caller can report it instead of freezing a session.
+    """
+    if not _RUN_ID_PATTERN.fullmatch(run_id):
+        raise ValueError("run identifier is not a safe file name")
+    directory = Path(trace_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f".{run_id}.lock"
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        try:
+            _lock_descriptor(descriptor)
+        except OSError as error:
+            raise RunInUseError(
+                "Another session or process is running this run right now. "
+                "Wait for it to finish, or close it, then try again."
+            ) from error
+        try:
+            yield
+        finally:
+            _unlock_descriptor(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def ensure_not_ahead_of_disk(trace_dir: Path, run_id: str, requests: Sequence[Any]) -> None:
+    """Refuse to write a run whose saved copy holds requests this copy lacks.
+
+    ``requests`` is the request list of the copy that is about to write (an
+    in-memory controller or a loaded file). The saved trace may be absent or an
+    earlier prefix of it. If it holds anything else, a later write would replace
+    recorded paid requests, so this raises ``StaleRunError`` and writes nothing.
+    """
+    path = Path(trace_dir) / f"{run_id}.json"
+    try:
+        saved = json.loads(read_trace_bytes(path).decode("utf-8"))
+    except FileNotFoundError:
+        return
+    except (ValueError, OSError):
+        raise StaleRunError(
+            "The saved copy of this run cannot be read, so it will not be overwritten. "
+            "Download this run's JSON, then repair or remove the saved file."
+        ) from None
+    saved_requests = saved.get("requests") if isinstance(saved, dict) else None
+    if not isinstance(saved_requests, list):
+        raise StaleRunError(
+            "The saved copy of this run has no readable request record, so it will not be "
+            "overwritten. Download this run's JSON, then repair or remove the saved file."
+        )
+    try:
+        same_prefix = encode_trace(list(requests)[: len(saved_requests)]) == encode_trace(
+            saved_requests
+        )
+    except ValueError:
+        same_prefix = False
+    if len(saved_requests) > len(requests) or not same_prefix:
+        raise StaleRunError(
+            f"The saved copy of this run differs from this one: {len(saved_requests)} "
+            f"requests are saved, and this copy holds {len(requests)}. Writing would replace "
+            "recorded requests, so nothing was changed. Continue from the newer saved copy "
+            "(in the dashboard, choose it under Saved trace)."
+        )

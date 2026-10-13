@@ -1,8 +1,8 @@
 """Stateless OpenAI adapter for the researcher report writer.
 
-The country-stage adapter in :mod:`sovereign_agents.providers` has a smaller
-request and output contract.  Reporting is a separate paid operation, so it
-has its own request, settings, usage accounting, and failure types here.
+The country-stage adapter in :mod:`sovereign_agents.providers` has a separate
+request contract. Reporting is a separate paid operation, so it has its own
+request, settings, usage accounting, and failure types here.
 """
 
 from __future__ import annotations
@@ -14,8 +14,16 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from .report_narration import (
-    REPORT_NARRATION_SCHEMA_VERSION,
+    ALIASED_NARRATION_SCHEMA_VERSION,
+    LEGACY_REPORT_PROMPT_VERSION,
+    NORMALIZED_ALIAS_NARRATION_SCHEMA_VERSION,
+    NUMBERS_ONLY_NARRATION_SCHEMA_VERSION,
+    PROSE_NUMBER_PROMPT_VERSIONS,
     REPORT_PROMPT_VERSION,
+    REPORT_REASONING_EFFORTS,
+    REPORT_SCHEMA_VERSIONS,
+    alias_packet,
+    canonical_narration,
     narration_schema,
 )
 
@@ -28,6 +36,15 @@ CACHE_WRITE_RATE = 0.125
 OUTPUT_RATE = 0.50
 SHORT_CONTEXT_LIMIT = 272_000
 REQUEST_MARGIN_BYTES = 1_024
+OPENAI_MAX_OUTPUT_TOKENS = 128_000
+# The strict narration schema nests well below this; deeper output is a defect.
+MAX_OUTPUT_JSON_DEPTH = 64
+# Reported token counts beyond this are corrupt metadata, not usage: pricing them
+# would overflow float arithmetic (ADR 0012). No request approaches one billion.
+MAX_USAGE_TOKENS = 10**9
+# New report versions allow uncapped narration this long (ADR 0019). A saved
+# version is retried with its own recorded ``timeout_seconds``.
+REPORT_REQUEST_TIMEOUT_SECONDS = 300.0
 _MISSING = object()
 
 REPORT_INSTRUCTIONS = (
@@ -52,6 +69,71 @@ REPORT_INSTRUCTIONS = (
     "within-run conclusions remain unavailable. Capture context is caller attestation, "
     "not a change to recorded source status or completion."
 )
+
+# r2 (ADR 0012): numeric claims resolve against the supplied packet.
+NUMERIC_CLAIM_INSTRUCTIONS = (
+    " Numeric claims: each block's numbers list records every number its text states "
+    "from the packet, or is empty. For each claim, reference is the reference field of "
+    "the supplied packet object that contains the number, such as a turn, round, "
+    "request or notebook record, or a registered fact reference such as "
+    "facts.metrics_reference. path is an RFC 6901 JSON Pointer relative to that object, "
+    "for example /forecast_error, /comparator/selection_gap or /transfer/payment; an "
+    "empty path is the object itself. Do not pass into a nested object that has its own "
+    "reference field; cite that object directly. value is the number or null found "
+    "there, copied exactly as supplied without rounding; a null object yields null. "
+    "Values agree within a relative tolerance of 1e-9. Booleans, strings, quoted "
+    "country explanations and your own arithmetic are not numeric claims."
+)
+
+# r3 (ADR 0020): the model sees and cites short packet aliases, never digests,
+# and names only each planned turn or chronology alias.
+ALIAS_INSTRUCTIONS = (
+    " References: every key of packet.references is a short alias such as #/turns/0, "
+    "#/turns/0/response or #fact/metrics. Copy aliases exactly wherever a reference is "
+    "required, in evidence lists and numeric claim reference fields; never add a digest "
+    "or prefix. Each turn names only its coverage turn_reference, and each chronology item "
+    "only its coverage reference, once each in coverage order; the plan supplies response "
+    "coverage and negotiation, attempt and provenance references."
+)
+# r4 (ADR 0022): numeric claims carry numbers only. The r2 sentence that let a
+# claim copy null is replaced, and non-numeric facts are cited in evidence only.
+_NULL_CLAIM_SENTENCE = (
+    "value is the number or null found there, copied exactly as supplied without rounding; "
+    "a null object yields null. "
+)
+_NUMBER_CLAIM_SENTENCE = (
+    "value is the number found there, copied exactly as supplied without rounding. "
+)
+NUMBERS_ONLY_INSTRUCTIONS = (
+    " Numbers only: a numbers list contains only numeric values that appear in its block's "
+    "text, each a JSON number. Never list text, booleans, IDs such as counter_id, decisions, "
+    "null fields, objects or lists there, and never use null to mean not a number. When a "
+    "sentence mentions a non-numeric fact, cite its reference in evidence only. A repair "
+    "names the claim and the type of the value recorded at its path."
+)
+# r5 (ADR 0023): the genuine r4 repair cited #turns/0 and /choice/chosen_probability.
+CLAIM_PATH_INSTRUCTIONS = (
+    " Claim paths start at the cited object's own fields: a turn record #/turns/0 has "
+    "top-level /chosen_probability, /forecast_error and /comparator/selection_gap, never "
+    "/choice/chosen_probability. Every alias keeps its exact prefix, such as #/turns/0 or "
+    "#fact/metrics. A turns or items list includes every planned entry in coverage order."
+)
+# r6 (ADR 0025): in the genuine r5 report for run 916ab53f, three sections cited a
+# number written inside a country's recorded explanation as a numeric claim.
+PROSE_NUMBER_INSTRUCTIONS = (
+    " A number written inside recorded text, such as a country's explanation, message, "
+    "rationale or notebook entry, is part of that text, not a numeric field: never list it "
+    "as a numeric claim and never give a claim a path such as /explanation or /text. Say "
+    "that the text states it, cite the text's reference in evidence only, and claim only "
+    "numbers recorded in numeric fields."
+)
+_ECHO_SENTENCES = {
+    "Copy each turn's negotiation_references exactly once and in the supplied order. ": (
+        "Explain each turn's negotiation_references in the supplied order. "
+    ),
+    "Copy chronology reference/kind, attempt_references and provenance_references exactly "
+    "once in supplied order. ": "Name each chronology reference exactly once in supplied order. ",
+}
 
 
 @dataclass(frozen=True)
@@ -79,11 +161,16 @@ class ReportRequest:
 
 @dataclass(frozen=True)
 class ReportSettings:
-    """Bounded, explicitly selected settings for one report request."""
+    """Settings for one report request.
+
+    A null output setting leaves the provider free to use its native model
+    capacity.  Integer values are retained for saved/legacy report versions
+    and explicit bounded retries.
+    """
 
     model: str = MODEL_ID
     max_input_bytes: int = 250_000
-    max_output_tokens: int = 8_192
+    max_output_tokens: int | None = None
 
     def __post_init__(self) -> None:
         if self.model != MODEL_ID:
@@ -96,12 +183,12 @@ class ReportSettings:
             raise ValueError("max_input_bytes must be a positive integer")
         if self.max_input_bytes + REQUEST_MARGIN_BYTES >= SHORT_CONTEXT_LIMIT:
             raise ValueError("max_input_bytes plus 1024 must stay below 272000")
-        if (
+        if self.max_output_tokens is not None and (
             isinstance(self.max_output_tokens, bool)
             or not isinstance(self.max_output_tokens, int)
-            or not 1 <= self.max_output_tokens <= 128_000
+            or not 1 <= self.max_output_tokens <= OPENAI_MAX_OUTPUT_TOKENS
         ):
-            raise ValueError("max_output_tokens must be between 1 and 128000")
+            raise ValueError("max_output_tokens must be null or between 1 and 128000")
 
 
 @dataclass(frozen=True)
@@ -121,7 +208,11 @@ class ReportUsage:
             "cache_write_tokens",
         ):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or not 0 <= value <= MAX_USAGE_TOKENS
+            ):
                 raise ValueError(f"provider usage field {name} is invalid")
         if self.cached_input_tokens + self.cache_write_tokens > self.input_tokens:
             raise ValueError("input usage categories are inconsistent")
@@ -184,14 +275,22 @@ class OpenAIReportNarrator:
         *,
         settings: ReportSettings | None = None,
         client: Any | None = None,
-        timeout_seconds: float = 60.0,
+        timeout_seconds: float = REPORT_REQUEST_TIMEOUT_SECONDS,
         build_client: bool = True,
+        prompt_version: str = PROMPT_VERSION,
     ) -> None:
         self.settings = settings or ReportSettings()
+        if prompt_version not in REPORT_SCHEMA_VERSIONS:
+            raise ValueError("Unknown report prompt version.")
+        # Saved versions are retried with their recorded prompt/schema pair.
+        self.prompt_version = prompt_version
+        self.schema_version = REPORT_SCHEMA_VERSIONS[prompt_version]
+        # Bills as output within the uncapped output allowance (ADRs 0007, 0023).
+        self.reasoning_effort = REPORT_REASONING_EFFORTS[prompt_version]
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
         self.timeout_seconds = float(timeout_seconds)
-        self._schema = narration_schema()
+        self._schema = narration_schema(schema_version=self.schema_version)
         if not isinstance(self._schema, dict):
             raise ValueError("report narration schema must be an object")
         self._client = client if client is not None or not build_client else self._build_client()
@@ -200,10 +299,10 @@ class OpenAIReportNarrator:
             "provider": "openai",
             "model": self.settings.model,
             "model_id": self.settings.model,
-            "prompt_version": PROMPT_VERSION,
+            "prompt_version": self.prompt_version,
             "schema_name": SCHEMA_NAME,
-            "schema": {"name": SCHEMA_NAME, "version": REPORT_NARRATION_SCHEMA_VERSION},
-            "reasoning_effort": "none",
+            "schema": {"name": SCHEMA_NAME, "version": self.schema_version},
+            "reasoning_effort": self.reasoning_effort,
             "max_input_bytes": self.settings.max_input_bytes,
             "max_output_tokens": self.settings.max_output_tokens,
             "timeout_seconds": self.timeout_seconds,
@@ -249,7 +348,10 @@ class OpenAIReportNarrator:
         return getattr(value, name, default)
 
     def _payload(self, request: ReportRequest) -> tuple[str, int]:
-        payload: dict[str, Any] = {"packet": request.packet}
+        packet = request.packet
+        if self.schema_version >= ALIASED_NARRATION_SCHEMA_VERSION:
+            packet = alias_packet(packet)
+        payload: dict[str, Any] = {"packet": packet}
         if request.repair is not None:
             payload["repair"] = request.repair
         try:
@@ -260,12 +362,7 @@ class OpenAIReportNarrator:
             instruction_bytes = len(self._instructions(request).encode("utf-8"))
             schema_bytes = len(
                 json.dumps(
-                    narration_schema(
-                        request.kind,
-                        negotiation=request.packet.get("source", {}).get("rules_version")
-                        in {"M3", "M4"},
-                        chronology=request.packet.get("source", {}).get("rules_version") == "M4",
-                    ),
+                    self._request_schema(request),
                     ensure_ascii=False,
                     separators=(",", ":"),
                     allow_nan=False,
@@ -277,9 +374,43 @@ class OpenAIReportNarrator:
             ) from exc
         return encoded, input_bytes + instruction_bytes + schema_bytes
 
-    @staticmethod
-    def _instructions(request: ReportRequest) -> str:
+    def _request_schema(self, request: ReportRequest) -> dict[str, Any]:
+        rules = request.packet.get("source", {}).get("rules_version")
+        return narration_schema(
+            request.kind,
+            negotiation=rules in {"M3", "M4"},
+            chronology=rules == "M4",
+            schema_version=self.schema_version,
+        )
+
+    def canonical_narration(
+        self, data: Any, packet: dict[str, Any], kind: str = "report"
+    ) -> Any:
+        """Stored form of this prompt's output; r1/r2 outputs are already canonical."""
+        if self.schema_version < ALIASED_NARRATION_SCHEMA_VERSION:
+            return data
+        return canonical_narration(data, packet, kind, schema_version=self.schema_version)
+
+    def _instructions(self, request: ReportRequest) -> str:
+        instructions = self._base_instructions(request)
+        if self.schema_version >= ALIASED_NARRATION_SCHEMA_VERSION:
+            for sentence, replacement in _ECHO_SENTENCES.items():
+                instructions = instructions.replace(sentence, replacement)
+            instructions += ALIAS_INSTRUCTIONS
+        if self.schema_version >= NUMBERS_ONLY_NARRATION_SCHEMA_VERSION:
+            instructions = instructions.replace(_NULL_CLAIM_SENTENCE, _NUMBER_CLAIM_SENTENCE)
+            instructions += NUMBERS_ONLY_INSTRUCTIONS
+        if self.schema_version >= NORMALIZED_ALIAS_NARRATION_SCHEMA_VERSION:
+            instructions += CLAIM_PATH_INSTRUCTIONS
+        if self.prompt_version in PROSE_NUMBER_PROMPT_VERSIONS:
+            instructions += PROSE_NUMBER_INSTRUCTIONS
+        return instructions
+
+    def _base_instructions(self, request: ReportRequest) -> str:
+        """The r1/r2 instruction text, which saved plans size requests with."""
         instructions = REPORT_INSTRUCTIONS
+        if self.prompt_version != LEGACY_REPORT_PROMPT_VERSION:
+            instructions += NUMERIC_CLAIM_INSTRUCTIONS
         if request.packet.get("source", {}).get("rules_version") == "M2":
             instructions += (
                 " Explain investment purchases and maturity using their frozen engine evidence, "
@@ -345,11 +476,12 @@ class OpenAIReportNarrator:
         return encoded, size
 
     def estimate(self, request: ReportRequest) -> float:
-        """Estimate one call before dispatch, using the highest input rate."""
+        """Estimate one call before dispatch, using conservative native capacity."""
         _, size = self._validate_request(request)
+        output_bound = self.settings.max_output_tokens or OPENAI_MAX_OUTPUT_TOKENS
         return (
             (size + REQUEST_MARGIN_BYTES) * CACHE_WRITE_RATE
-            + self.settings.max_output_tokens * OUTPUT_RATE
+            + output_bound * OUTPUT_RATE
         ) / 1_000_000
 
     @staticmethod
@@ -377,7 +509,9 @@ class OpenAIReportNarrator:
         input_tokens = self._value(raw, "input_tokens")
         output_tokens = self._value(raw, "output_tokens")
         if any(
-            isinstance(value, bool) or not isinstance(value, int) or value < 0
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or not 0 <= value <= MAX_USAGE_TOKENS
             for value in (input_tokens, output_tokens)
         ):
             raise ReportFailure(
@@ -421,32 +555,28 @@ class OpenAIReportNarrator:
         client = self._client
         assert client is not None
         try:
-            response = client.responses.create(
-                model=self.settings.model,
-                instructions=self._instructions(request),
-                input=encoded,
-                reasoning={"effort": "none"},
-                max_output_tokens=self.settings.max_output_tokens,
-                service_tier="default",
-                text={
+            request_kwargs: dict[str, Any] = {
+                "model": self.settings.model,
+                "instructions": self._instructions(request),
+                "input": encoded,
+                "reasoning": {"effort": self.reasoning_effort},
+                "service_tier": "default",
+                "text": {
                     "format": {
                         "type": "json_schema",
                         "name": SCHEMA_NAME
                         if request.kind == "report"
                         else f"{SCHEMA_NAME}_{request.kind}",
                         "strict": True,
-                        "schema": narration_schema(
-                            request.kind,
-                            negotiation=request.packet.get("source", {}).get("rules_version")
-                            in {"M3", "M4"},
-                            chronology=request.packet.get("source", {}).get("rules_version")
-                            == "M4",
-                        ),
+                        "schema": self._request_schema(request),
                     }
                 },
-                store=False,
-                prompt_cache_options={"mode": "explicit"},
-            )
+                "store": False,
+                "prompt_cache_options": {"mode": "explicit"},
+            }
+            if self.settings.max_output_tokens is not None:
+                request_kwargs["max_output_tokens"] = self.settings.max_output_tokens
+            response = client.responses.create(**request_kwargs)
         except Exception as exc:
             raise ReportFailure(
                 f"OpenAI request failed ({type(exc).__name__})", model=self.settings.model
@@ -483,7 +613,9 @@ class OpenAIReportNarrator:
             raise ReportFailure("OpenAI returned no report JSON", usage, response_model)
         try:
             data = json.loads(text)
-        except json.JSONDecodeError as exc:
+        except (ValueError, RecursionError) as exc:
+            # JSONDecodeError, integer-digit limits and excessive nesting are all
+            # defects in returned text: keep usage and allow the bounded repair.
             raise ReportFailure(
                 "OpenAI returned malformed report JSON", usage, response_model, True
             ) from exc
@@ -491,4 +623,21 @@ class OpenAIReportNarrator:
             raise ReportFailure(
                 "OpenAI returned a non-object report JSON response", usage, response_model, True
             )
+        if _json_depth_exceeds(data, MAX_OUTPUT_JSON_DEPTH):
+            raise ReportFailure(
+                "OpenAI returned report JSON nested beyond its schema", usage, response_model, True
+            )
         return ReportResult(data=data, usage=usage, model=response_model)
+
+
+def _json_depth_exceeds(value: Any, limit: int) -> bool:
+    """Iteratively bound nesting so later recursive checks cannot overflow."""
+    pending = [(value, 1)]
+    while pending:
+        item, depth = pending.pop()
+        if isinstance(item, (dict, list)):
+            if depth > limit:
+                return True
+            children = item.values() if isinstance(item, dict) else item
+            pending.extend((child, depth + 1) for child in children)
+    return False

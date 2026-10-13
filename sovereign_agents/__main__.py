@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import uuid
@@ -20,10 +21,18 @@ from .config import (
     require_current_m4_config,
 )
 from .contracts import ModelAdapter
-from .episode import EpisodeController
-from .providers import OpenAIAdapter
+from .episode import EpisodeController, progress_marker
+from .providers import OpenAIAdapter, extend_country_request_timeout
 from .recovery_guidance import recovery_guidance
-from .trace import read_trace_text
+from .trace import (
+    REPO_ROOT,
+    RunInUseError,
+    StaleRunError,
+    ensure_not_ahead_of_disk,
+    read_trace_text,
+    resolve_runs_dir,
+    run_lock,
+)
 
 
 def _feedback_progress(snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -113,7 +122,7 @@ def main() -> int:
             path = args.replay or args.resume
             resume_text = read_trace_text(path)
             retained = EpisodeController.load_replay(resume_text)
-        except (ValueError, OSError, KeyError, TypeError):
+        except (ValueError, OSError, KeyError, TypeError, AttributeError, RecursionError):
             parser.error("Invalid recorded run. Check the file, versions and retained evidence.")
         if retained.source_mode != "live":
             parser.error(
@@ -155,49 +164,74 @@ def main() -> int:
                 if isinstance(config, M4FullNotebookEpisodeConfig):
                     overrides["event_seed_reuse"] = True
             config = replace(config, **overrides)
-        except (ValueError, TypeError, OSError):
+        except (ValueError, TypeError, OSError) as error:
             parser.error(
-                "Invalid configuration. New runs require a full current M4 configuration "
-                "(version 8); check the scenario JSON and economic rules."
+                f"Invalid configuration: {error}. New runs require a full current M4 "
+                "configuration (version 8); check the scenario JSON and economic rules."
             )
     if not args.allow_paid:
         parser.error("Live inference requires --allow-paid.")
     # Replay has returned above, before loading local configuration or looking
     # at credentials. Resuming and starting a run are explicit paid actions.
-    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
+    load_dotenv(REPO_ROOT / ".env", override=False)
     if not os.environ.get("OPENAI_API_KEY"):
         parser.error(
             "Set OPENAI_API_KEY in local environment configuration; do not paste it into chat."
         )
-    runs_dir = Path(os.environ.get("SOVEREIGN_RUNS_DIR", "runs"))
-    ledger = open_application_ledger(runs_dir / "budget.json")
-    adapter: ModelAdapter
-    adapter = (
-        OpenAIAdapter.from_recording(retained.snapshot())
-        if retained is not None
-        else OpenAIAdapter(
-            model_id=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
-            rules_version=config.as_dict().get("rules_version", "v1") if config else "v1",
-            **({"contract_version": config.as_dict()["version"]}
-               if config and config.as_dict().get("rules_version") == "M4" else {}),
+    runs_dir = resolve_runs_dir(REPO_ROOT)
+    traces = runs_dir / "traces"
+    with contextlib.ExitStack() as held:
+        if retained is not None:
+            # Resuming writes traces/<run_id>.json. Refuse a run another process is
+            # driving and any copy that is behind the saved one, before spending anything.
+            try:
+                held.enter_context(run_lock(traces, retained.run_id))
+                ensure_not_ahead_of_disk(
+                    traces, retained.run_id, retained.snapshot()["requests"]
+                )
+            except (RunInUseError, StaleRunError) as error:
+                parser.error(str(error))
+        ledger = open_application_ledger(runs_dir / "budget.json")
+        adapter: ModelAdapter
+        adapter = (
+            OpenAIAdapter.from_recording(
+                retained.snapshot(), remove_output_limit=True, remove_input_limit=True,
+                upgrade_bilateral_message_policy=True,
+            )
+            if retained is not None
+            else OpenAIAdapter(
+                model_id=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
+                rules_version=config.as_dict().get("rules_version", "v1") if config else "v1",
+                **({"contract_version": config.as_dict()["version"]}
+                   if config and config.as_dict().get("rules_version") == "M4" else {}),
+            )
         )
-    )
-    if args.resume:
-        assert resume_text is not None
-        episode = EpisodeController.resume(resume_text, adapter, ledger, runs_dir / "traces")
-        if episode.snapshot()["status"] == "error":
-            episode.retry(f"cli-resume:{uuid.uuid4().hex}")
-    else:
-        assert config is not None
-        episode = EpisodeController(
-            config,
-            adapter,
-            trace_dir=runs_dir / "traces",
-            ledger=ledger,
-        )
+        if args.resume:
+            assert resume_text is not None
+            # A resumed run uses the current longer request timeout from its next
+            # request onward; resume records the boundary (ADR 0019).
+            extend_country_request_timeout(adapter)
+            episode = EpisodeController.resume(resume_text, adapter, ledger, traces)
+            if episode.snapshot()["status"] == "error":
+                episode.retry(f"cli-resume:{uuid.uuid4().hex}")
+        else:
+            assert config is not None
+            episode = EpisodeController(
+                config,
+                adapter,
+                trace_dir=traces,
+                ledger=ledger,
+            )
+            held.enter_context(run_lock(traces, episode.run_id))
+        return _drive(episode, runs_dir)
+
+
+def _drive(episode: EpisodeController, runs_dir: Path) -> int:
+    """Advance a prepared run to a stop, then print its recording summary."""
     while episode.snapshot()["status"] == "ready":
         snapshot = episode.snapshot()
-        episode.advance_round(f"{snapshot['run_id']}:round:{snapshot['round']}")
+        # A fresh ID per invocation: a resumed run may already hold this round's ID.
+        episode.advance_round(f"{snapshot['run_id']}:round:{snapshot['round']}:{uuid.uuid4().hex}")
         result = episode.snapshot()
         print(
             json.dumps(
@@ -211,6 +245,8 @@ def main() -> int:
             ),
             flush=True,
         )
+        if progress_marker(result) == progress_marker(snapshot):
+            break
     episode.export()
     snapshot = episode.snapshot()
     print(

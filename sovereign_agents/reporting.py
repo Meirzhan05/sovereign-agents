@@ -5,10 +5,13 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import tempfile
+import threading
 import uuid
+from collections import OrderedDict
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import asdict
@@ -16,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from . import trace as trace_limits
 from .budget import BudgetError, BudgetLedger, read_existing_budget
 from .config import EpisodeConfig
 from .episode import EpisodeController
@@ -25,15 +29,221 @@ from .report_sections import (
     REPAIR_PREFLIGHT,
     assemble_narration,
     plan_sections,
+    planning_prompt_version,
     section_plan_version,
     validate_section_plan_version,
 )
 from .report_validation import reject_secret_fields, validate_legacy_facts
-from .trace import TraceStore, encode_trace
+from .trace import TraceStore, encode_trace, read_trace_bytes
+
+# Stored versions written by this release reference the frozen facts, references
+# and section packets by digest; all are re-derived from the frozen source on
+# load. Files without the marker are storage version 1 and embed every copy.
+STORAGE_SCHEMA_VERSION = 2
+_STORAGE_KEYS = ("storage_schema_version", "facts_sha256", "references_sha256")
+# Conservative projection for narration not yet stored: bytes per output token,
+# and stored copies (attempt output, one repair output, accepted section, and
+# the assembled report), plus each attempt's own record.
+PROJECTED_BYTES_PER_OUTPUT_TOKEN = 4
+PROJECTED_OUTPUT_COPIES = 4
+PROJECTED_ATTEMPT_BYTES = 4096
+# Automatic repair bound of one invocation. Invocations recorded before ADR 0025
+# carry no scope and allowed one repair in total; later ones allow one per section.
+REPAIR_SCOPE_INVOCATION = "invocation"
+REPAIR_SCOPE_SECTION = "section"
+
+
+def _repair_bound_exceeded(
+    attempts: list[dict[str, Any]], identity: str, scope: Any, section_ids: set[str]
+) -> bool:
+    """Whether one invocation's saved repairs break the bound it ran under.
+
+    An invocation-scope record allows one repair in total. A section-scope
+    record allows one per planned section, each directly after that section's
+    invalid output in the same invocation.
+    """
+    own = [attempt for attempt in attempts if attempt["operation_id"] == identity]
+    if scope != REPAIR_SCOPE_SECTION:
+        return sum(bool(attempt["repair"]) for attempt in own) > 1
+    repaired: set[str] = set()
+    for index, attempt in enumerate(own):
+        if not attempt["repair"]:
+            continue
+        section_id = attempt.get("section_id")
+        previous = own[index - 1] if index else None
+        if (
+            not isinstance(section_id, str)
+            or section_id not in section_ids
+            or section_id in repaired
+            or previous is None
+            or previous.get("section_id") != section_id
+            or previous.get("state") != "invalid_output"
+            or previous["repair"]
+        ):
+            return True
+        repaired.add(section_id)
+    return False
+
+
+# Verified results are memoized per process by exact stored bytes; the frozen
+# source digest is re-checked on every reopen.
+_VERIFIED_CACHE_BYTES = 256_000_000
+_EVIDENCE_CACHE_ENTRIES = 8
+_verified: OrderedDict[tuple[Any, ...], tuple[str, str, bool, str]] = OrderedDict()
+_evidence: OrderedDict[tuple[str, bool], tuple[dict[str, Any], str, str, str, str]] = OrderedDict()
+_cache_lock = threading.Lock()
+
+
+def remaining_estimate(version: dict[str, Any]) -> dict[str, Any] | None:
+    """Price the sections a Retry would still request, from persisted estimates.
+
+    The maximum includes one automatic repair for every unfinished section
+    (ADR 0025), whatever repair rule the version was first estimated under.
+    """
+    estimates = version.get("estimates")
+    sections = version.get("sections")
+    if not isinstance(estimates, dict) or not isinstance(sections, list):
+        return None
+    rows = {
+        row.get("section_id"): row for row in estimates.get("sections", []) if isinstance(row, dict)
+    }
+    initial = repair = 0.0
+    remaining = 0
+    for section in sections:
+        if not isinstance(section, dict) or section.get("state") == "accepted":
+            continue
+        row = rows.get(section.get("section_id"))
+        if row is None:
+            return None
+        first, again = row.get("initial_estimate_usd"), row.get("repair_estimate_usd")
+        if not (
+            isinstance(first, (int, float))
+            and isinstance(again, (int, float))
+            and not isinstance(first, bool)
+            and not isinstance(again, bool)
+            and math.isfinite(first)
+            and math.isfinite(again)
+        ):
+            return None
+        initial += first
+        repair += again
+        remaining += 1
+    return {
+        "remaining_sections": remaining,
+        "initial_estimate_usd": initial,
+        "maximum_estimate_usd": initial + repair,
+        "repair_scope": REPAIR_SCOPE_SECTION,
+    }
 
 
 class UnsupportedReportRules(ValueError):
     """The recording uses economic facts the writer cannot yet explain safely."""
+
+
+class ReportStorageLimit(ValueError):
+    """A report version cannot be stored within the bounded trace size."""
+
+
+def _narrator_prompt_version(narrator: Any) -> str:
+    """The prompt group a narrator's recorded settings re-derive their plan under."""
+    return planning_prompt_version({"settings": getattr(narrator, "metadata", None)})
+
+
+def _canonical_output(narrator: Any, data: Any, section: dict[str, Any]) -> Any:
+    """A narrator's output in stored form; aliased (r3 to r6) wire output is mapped back.
+
+    The paid attempt keeps the model's own output. Only the accepted section and
+    assembled narration carry canonical references (ADR 0020).
+    """
+    canonical = getattr(narrator, "canonical_narration", None)
+    if canonical is None:
+        return data
+    return canonical(data, section["packet"], section["kind"])
+
+
+def _sha256(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
+
+
+def _evidence_digest(value: Any) -> str:
+    return _sha256(encode_trace(value).encode("utf-8"))
+
+
+def _cached(key: tuple[Any, ...]) -> tuple[str, str, bool, str] | None:
+    with _cache_lock:
+        entry = _verified.get(key)
+        if entry is not None:
+            _verified.move_to_end(key)
+        return entry
+
+
+def _remember(key: tuple[Any, ...], version: dict[str, Any]) -> None:
+    entry = (
+        version["source"]["digest"],
+        version["source"]["run_id"],
+        "preview_id" in version,
+        encode_trace(version),
+    )
+    with _cache_lock:
+        _verified[key] = entry
+        _verified.move_to_end(key)
+        total = sum(len(item[3]) for item in _verified.values())
+        while total > _VERIFIED_CACHE_BYTES and len(_verified) > 1:
+            _, evicted = _verified.popitem(last=False)
+            total -= len(evicted[3])
+
+
+class _VersionWriter:
+    """Persist versions with frozen evidence referenced by digest, never copied.
+
+    Frozen facts and packets are not mutated while a version is written, so each
+    object's digest is computed once per action; the object is retained with
+    its digest so the identity cannot be reused.
+    """
+
+    def __init__(self, directory: Path) -> None:
+        self.store = TraceStore(directory)
+        self._digests: dict[int, tuple[Any, str]] = {}
+
+    def _digest(self, value: Any) -> str:
+        known = self._digests.get(id(value))
+        if known is None or known[0] is not value:
+            known = (value, _evidence_digest(value))
+            self._digests[id(value)] = known
+        return known[1]
+
+    def stored(self, version: dict[str, Any]) -> dict[str, Any]:
+        stored = {
+            key: value
+            for key, value in version.items()
+            if key not in {"facts", "references", "sections"}
+        }
+        stored.update(
+            {
+                "storage_schema_version": STORAGE_SCHEMA_VERSION,
+                "facts_sha256": self._digest(version["facts"]),
+                "references_sha256": self._digest(version["references"]),
+            }
+        )
+        if "sections" in version:
+            stored["sections"] = [
+                {
+                    **{key: value for key, value in row.items() if key != "packet"},
+                    "packet_sha256": self._digest(row["packet"]),
+                }
+                for row in version["sections"]
+            ]
+        return stored
+
+    def encoded(self, version: dict[str, Any]) -> bytes:
+        return encode_trace(self.stored(version)).encode("utf-8")
+
+    def save(self, version: dict[str, Any]) -> dict[str, Any]:
+        stored = self.stored(version)
+        if len(encode_trace(stored).encode("utf-8")) > trace_limits.MAX_TRACE_BYTES:
+            raise ReportStorageLimit("The report version exceeds the storage limit.")
+        self.store.save(version["report_id"], stored)
+        return stored
 
 
 class ReportController:
@@ -57,6 +267,8 @@ class ReportController:
         self.narrator = narrator
         self.ledger = ledger
         self.allow_test_recordings = allow_test_recordings
+        # Versions the most recent listing could not verify, with the reason.
+        self.skipped_versions: list[dict[str, str]] = []
 
     def prepare(self, source: bytes | str, *, stopped: bool = False) -> dict[str, Any]:
         """Freeze evidence; ``stopped`` attests capture outside active stepping.
@@ -75,7 +287,7 @@ class ReportController:
             **evidence,
         }
         self._freeze(preview["source"]["digest"], raw)
-        TraceStore(self.directory / "versions").save(preview["report_id"], preview)
+        _VersionWriter(self.directory / "versions").save(preview)
         return preview
 
     def _source_preview(
@@ -87,6 +299,7 @@ class ReportController:
         original, snapshot = self._validated_source(raw)
         digest = hashlib.sha256(raw).hexdigest()
         facts, references = build_facts(snapshot, original, digest)
+        self._remember_evidence(digest, original, facts, references)
         evidence: dict[str, Any] = {
             "source": self._source_identity(original, digest),
             "facts": facts,
@@ -163,53 +376,191 @@ class ReportController:
 
     def load_preview(self, report_id: str) -> dict[str, Any]:
         """Reopen a saved preparation after verifying its frozen evidence."""
-        if not re.fullmatch(r"[0-9a-f]{32}", report_id):
+        raw, stored = self._read_stored(report_id)
+        return self._verified_version(report_id, raw, stored)[0]
+
+    def _read_stored(self, report_id: str) -> tuple[bytes, Any]:
+        if not isinstance(report_id, str) or not re.fullmatch(r"[0-9a-f]{32}", report_id):
             raise ValueError("Invalid report identifier.")
         try:
-            preview = json.loads(
-                (self.directory / "versions" / f"{report_id}.json").read_text(encoding="utf-8")
-            )
-            reject_secret_fields(preview)
-            digest = preview["source"]["digest"]
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raw = read_trace_bytes(self.directory / "versions" / f"{report_id}.json")
+            return raw, json.loads(raw)
+        except (OSError, ValueError, RecursionError) as exc:
             raise ValueError("Saved report data is missing, altered or incompatible.") from exc
+
+    def _cache_key(self, level: str, report_id: str, *parts: Any) -> tuple[Any, ...]:
+        return (
+            level,
+            os.path.abspath(self.directory),
+            report_id,
+            self.allow_test_recordings,
+            *parts,
+        )
+
+    def _verified_version(
+        self, report_id: str, raw: bytes, stored: Any
+    ) -> tuple[dict[str, Any], list[dict[str, Any]] | None]:
+        """Verify exact stored bytes; a section plan is returned when re-derived."""
+        key = self._cache_key("preview", report_id, _sha256(raw))
+        cached = _cached(key)
+        if cached is not None:
+            self._frozen_source(cached[0])
+            return json.loads(cached[3]), None
+        try:
+            reject_secret_fields(stored)
+            digest = stored["source"]["digest"]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValueError("Saved report data is missing, altered or incompatible.") from exc
+        identity, facts_text, references_text, facts_digest, references_digest = (
+            self._frozen_evidence(digest)
+        )
+        plan = None
+        if "storage_schema_version" not in stored:
+            preview = stored
+            evidence_matches = preview.get("facts") == json.loads(facts_text) and preview.get(
+                "references"
+            ) == json.loads(references_text)
+        elif stored["storage_schema_version"] == STORAGE_SCHEMA_VERSION and (
+            type(stored["storage_schema_version"]) is int
+        ):
+            preview = {key: value for key, value in stored.items() if key not in _STORAGE_KEYS}
+            evidence_matches = (
+                "facts" not in stored
+                and "references" not in stored
+                and stored.get("facts_sha256") == facts_digest
+                and stored.get("references_sha256") == references_digest
+            )
+            preview["facts"] = json.loads(facts_text)
+            preview["references"] = json.loads(references_text)
+        else:
+            raise ValueError("Unsupported saved report storage version.")
+        if (
+            preview.get("report_schema_version") != 1
+            or preview.get("report_id") != report_id
+            or preview.get("source") != identity
+            or not evidence_matches
+            or ("source_stopped" in preview and type(preview["source_stopped"]) is not bool)
+        ):
+            raise ValueError("Saved facts or evidence identity do not match frozen evidence.")
+        if preview is not stored and "sections" in preview:
+            plan = self._expand_sections(preview)
+        _remember(key, preview)
+        return dict(preview), plan
+
+    def _expand_sections(self, version: dict[str, Any]) -> list[dict[str, Any]]:
+        """Restore each section packet from the frozen plan after matching its digest."""
+        plan = self._saved_plan(version)
+        sections = version["sections"]
+        if not isinstance(sections, list) or len(plan) != len(sections):
+            raise ValueError("Saved section coverage does not match frozen evidence.")
+        expanded = []
+        for expected, row in zip(plan, sections, strict=True):
+            if (
+                not isinstance(row, dict)
+                or "packet" in row
+                or row.get("packet_sha256") != _evidence_digest(expected["packet"])
+            ):
+                raise ValueError("Saved section coverage does not match frozen evidence.")
+            expanded.append(
+                {
+                    **{key: value for key, value in row.items() if key != "packet_sha256"},
+                    "packet": deepcopy(expected["packet"]),
+                }
+            )
+        version["sections"] = expanded
+        return plan
+
+    def _frozen_source(self, digest: Any) -> bytes:
+        """Read frozen source bytes and verify them against their digest."""
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ValueError("Invalid frozen evidence digest.")
         try:
             raw = (self.directory / "sources" / f"{digest}.json").read_bytes()
         except OSError as exc:
             raise ValueError("Frozen evidence is missing or unreadable.") from exc
-        if hashlib.sha256(raw).hexdigest() != digest:
+        if _sha256(raw) != digest:
             raise ValueError("Frozen evidence does not match its digest.")
-        original, snapshot = self._validated_source(raw)
-        facts, references = build_facts(snapshot, original, digest)
-        if (
-            preview.get("report_schema_version") != 1
-            or preview.get("report_id") != report_id
-            or preview.get("source") != self._source_identity(original, digest)
-            or preview.get("facts") != facts
-            or preview.get("references") != references
-            or ("source_stopped" in preview and type(preview["source_stopped"]) is not bool)
-        ):
-            raise ValueError("Saved facts or evidence identity do not match frozen evidence.")
-        return dict(preview)
+        return raw
+
+    def _frozen_evidence(self, digest: Any) -> tuple[dict[str, Any], str, str, str, str]:
+        """Identity, facts and references derived from verified frozen bytes."""
+        raw = self._frozen_source(digest)
+        with _cache_lock:
+            entry = _evidence.get((digest, self.allow_test_recordings))
+        if entry is None:
+            original, snapshot = self._validated_source(raw)
+            facts, references = build_facts(snapshot, original, digest)
+            entry = self._remember_evidence(digest, original, facts, references)
+        return (deepcopy(entry[0]), *entry[1:])
+
+    def _remember_evidence(
+        self,
+        digest: str,
+        original: dict[str, Any],
+        facts: dict[str, Any],
+        references: dict[str, Any],
+    ) -> tuple[dict[str, Any], str, str, str, str]:
+        facts_text = encode_trace(facts)
+        references_text = encode_trace(references)
+        entry = (
+            self._source_identity(original, digest),
+            facts_text,
+            references_text,
+            _sha256(facts_text.encode("utf-8")),
+            _sha256(references_text.encode("utf-8")),
+        )
+        with _cache_lock:
+            _evidence[(digest, self.allow_test_recordings)] = entry
+            _evidence.move_to_end((digest, self.allow_test_recordings))
+            while len(_evidence) > _EVIDENCE_CACHE_ENTRIES:
+                _evidence.popitem(last=False)
+        return entry
+
+    def _stored_summary(self, report_id: str) -> tuple[Any, bool]:
+        """Cheap listing filter: run identity and kind, before full verification."""
+        raw, stored = self._read_stored(report_id)
+        cached = _cached(self._cache_key("preview", report_id, _sha256(raw)))
+        if cached is not None:
+            return cached[1], cached[2]
+        source = stored.get("source") if isinstance(stored, dict) else None
+        if not isinstance(source, dict):
+            raise ValueError("Saved report data is missing, altered or incompatible.")
+        return source.get("run_id"), "preview_id" in stored
+
+    def _listed(
+        self,
+        run_id: str | None,
+        load: Callable[[str], dict[str, Any]],
+        *,
+        generated_only: bool,
+    ) -> list[dict[str, Any]]:
+        self.skipped_versions = []
+        listed = []
+        for path in sorted((self.directory / "versions").glob("*.json")):
+            try:
+                stored_run, generated = self._stored_summary(path.stem)
+                if (run_id is not None and stored_run != run_id) or (
+                    generated_only and not generated
+                ):
+                    continue
+                listed.append(load(path.stem))
+            except (ValueError, OSError, KeyError, TypeError) as exc:
+                # One unverifiable version stays unavailable without hiding others.
+                self.skipped_versions.append({"report_id": path.stem, "error": str(exc)[:160]})
+        return listed
 
     def list_previews(self, run_id: str | None = None) -> list[dict[str, Any]]:
-        """List retained versions; visible integrity failures are not skipped."""
-        previews = [
-            self.load_preview(path.stem)
-            for path in sorted((self.directory / "versions").glob("*.json"))
-        ]
-        return [
-            preview
-            for preview in previews
-            if run_id is None or preview["source"]["run_id"] == run_id
-        ]
+        """List verified retained versions, filtering by run before verification.
+
+        A version that cannot be verified is skipped and recorded in
+        ``skipped_versions``; it never blocks other versions or runs.
+        """
+        return self._listed(run_id, self.load_preview, generated_only=False)
 
     def source_bytes(self, report_id: str) -> bytes:
         """Read the exact source, never the replay-normalized snapshot."""
         preview = self.load_preview(report_id)
-        return (self.directory / "sources" / f"{preview['source']['digest']}.json").read_bytes()
+        return self._frozen_source(preview["source"]["digest"])
 
     def resolve_reference(self, report_id: str, reference: str) -> dict[str, Any]:
         """Resolve a registered source or derived fact reference offline."""
@@ -253,7 +604,9 @@ class ReportController:
             raise ValueError("Report generation requires a completed or stopped recording.")
         narrator = self.narrator or OpenAIReportNarrator(build_client=False)
         settings = getattr(narrator, "settings", ReportSettings())
-        plan = plan_sections(preview, settings)
+        plan = plan_sections(
+            preview, settings, prompt_version=_narrator_prompt_version(narrator)
+        )
         initial = [
             narrator.estimate(ReportRequest(row["packet"], kind=row["kind"])) for row in plan
         ]
@@ -264,7 +617,9 @@ class ReportController:
         return {
             "supported": True,
             "initial_estimate_usd": sum(initial),
-            "maximum_estimate_usd": sum(initial) + max(repair),
+            # Every section may use its own automatic repair (ADR 0025).
+            "maximum_estimate_usd": sum(initial) + sum(repair),
+            "repair_scope": REPAIR_SCOPE_SECTION,
             "required_output_tokens": max(row["required_output_tokens"] for row in plan),
             "max_output_tokens": settings.max_output_tokens,
             "section_count": len(plan),
@@ -341,8 +696,13 @@ class ReportController:
                 raise ValueError("A shared reporting spending ledger is required.")
             preview = self.load_preview(report_id)
             plan_version = section_plan_version(preview)
+            # Plan under the narrator's own prompt: reopening re-derives the plan
+            # from the settings recorded below, so both must agree (ADR 0012).
             plan = plan_sections(
-                preview, getattr(self.narrator, "settings", ReportSettings()), plan_version=plan_version
+                preview,
+                getattr(self.narrator, "settings", ReportSettings()),
+                plan_version=plan_version,
+                prompt_version=_narrator_prompt_version(self.narrator),
             )
             version = deepcopy(preview)
             version.update(
@@ -372,6 +732,7 @@ class ReportController:
                                 "action": "generate",
                                 "created_at": datetime.now(timezone.utc).isoformat(),
                                 "automatic_repair_used": False,
+                                "repair_scope": REPAIR_SCOPE_SECTION,
                             }
                         ],
                     },
@@ -379,8 +740,11 @@ class ReportController:
                     "error": None,
                 }
             )
-            store = TraceStore(self.directory / "versions")
-            store.save(version["report_id"], version)
+            writer = _VersionWriter(self.directory / "versions")
+            # The projected final size is checked before any version, operation
+            # identity or reservation exists.
+            self._preflight_storage(writer, version)
+            writer.save(version)
             TraceStore(self.directory / "operations").save(
                 operation_key,
                 {
@@ -389,7 +753,7 @@ class ReportController:
                     "report_id": version["report_id"],
                 },
             )
-            return self._run_sections_locked(version, store, on_progress)
+            return self._run_sections_locked(version, writer, on_progress)
 
     def retry(
         self,
@@ -450,6 +814,9 @@ class ReportController:
                     "action": "retry",
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "automatic_repair_used": False,
+                    "repair_scope": REPAIR_SCOPE_SECTION,
+                    # What this Retry was priced at before it dispatched anything.
+                    "estimate": remaining_estimate(version),
                 }
             )
             version.update({"state": "generating", "error": None})
@@ -460,7 +827,10 @@ class ReportController:
                     "active_section_id": None,
                 }
             )
-            store = TraceStore(self.directory / "versions")
+            writer = _VersionWriter(self.directory / "versions")
+            # A version whose retained and projected narration cannot be stored
+            # is refused before its identity is consumed or anything is paid.
+            self._preflight_storage(writer, version)
             # Consume identity before publishing the new invocation. A crash
             # between these writes cannot create the same boundary twice.
             TraceStore(self.directory / "operations").save(
@@ -472,8 +842,39 @@ class ReportController:
                     "report_id": report_id,
                 },
             )
-            store.save(report_id, version)
-            return self._run_sections_locked(version, store, on_progress)
+            writer.save(version)
+            return self._run_sections_locked(version, writer, on_progress)
+
+    @staticmethod
+    def _preflight_storage(writer: _VersionWriter, version: dict[str, Any]) -> None:
+        """Refuse a version whose projected final size exceeds the trace bound.
+
+        Accepted narration is counted once more for the assembled report. Each
+        unfinished section projects the larger of its declared coverage
+        allowance and any output size already observed for it.
+        """
+        projected = len(writer.encoded(version))
+        for section in version["sections"]:
+            if section["state"] == "accepted":
+                projected += len(encode_trace(section["narration"]).encode("utf-8"))
+                continue
+            observed = [
+                attempt["usage"]["output_tokens"]
+                for attempt in version["attempts"]
+                if attempt.get("section_id") == section["section_id"]
+                and isinstance(attempt.get("usage"), dict)
+                and type(attempt["usage"].get("output_tokens")) is int
+            ]
+            tokens = max([section["required_output_tokens"], *observed])
+            projected += (
+                tokens * PROJECTED_BYTES_PER_OUTPUT_TOKEN * PROJECTED_OUTPUT_COPIES
+                + 2 * PROJECTED_ATTEMPT_BYTES
+            )
+        if projected > trace_limits.MAX_TRACE_BYTES:
+            raise ReportStorageLimit(
+                "This report version would exceed the 25 MB storage limit; "
+                "no request was dispatched."
+            )
 
     def _restore_reservation_identities(self, version: dict[str, Any]) -> None:
         """Join a reservation saved just before a failed version checkpoint.
@@ -511,14 +912,14 @@ class ReportController:
     def _run_sections_locked(
         self,
         version: dict[str, Any],
-        store: TraceStore,
+        writer: _VersionWriter,
         on_progress: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         """Dispatch unfinished sections under the caller's exclusive generation lock."""
         from .report_provider import ReportFailure, ReportRequest
 
         assert self.narrator is not None and self.ledger is not None
-        source = json.loads(self.source_bytes(version["report_id"]))
+        source = json.loads(self._frozen_source(version["source"]["digest"]))
         generation = version["generation"]
         operation_id = generation["invocation_id"]
         if on_progress:
@@ -527,6 +928,30 @@ class ReportController:
             if section["state"] == "accepted":
                 continue
             generation["active_section_id"] = section["section_id"]
+            retained = self._retained_output(version, section, source, self.narrator)
+            if retained is not None:
+                # A prior process paid for this valid output and stopped before
+                # accepting it. Accepting it dispatches and reserves nothing.
+                retained.update(
+                    {
+                        "state": "accepted",
+                        "accepted_from_retained_output": True,
+                        "error": "Accepted from a retained paid output; "
+                        "no new request was dispatched.",
+                    }
+                )
+                self._settle_retained(retained)
+                section.update(
+                    {
+                        "state": "accepted",
+                        "narration": _canonical_output(self.narrator, retained["output"], section),
+                    }
+                )
+                if not self._paid_checkpoint(writer, version):
+                    return self._storage_failure(writer, version, section, retained, on_progress)
+                if on_progress:
+                    on_progress(self._progress_snapshot(version))
+                continue
             repair_hint = None
             while True:
                 request = ReportRequest(deepcopy(section["packet"]), repair_hint, section["kind"])
@@ -551,7 +976,7 @@ class ReportController:
                     "error": None,
                 }
                 version["attempts"].append(attempt)
-                store.save(version["report_id"], version)
+                writer.save(version)
                 try:
                     reservation = self.ledger.reserve(
                         attempt["estimate_usd"],
@@ -565,7 +990,7 @@ class ReportController:
                         },
                     )
                     attempt.update({"reservation_id": reservation, "state": "dispatched"})
-                    store.save(version["report_id"], version)
+                    writer.save(version)
                     try:
                         result = self.narrator.narrate(request)
                     except ReportFailure as failure:
@@ -583,28 +1008,37 @@ class ReportController:
                         raise ReportFailure(
                             "Reporting transport failed; usage remains unconfirmed."
                         ) from failure
-                    cost = self.narrator.usage_cost(result.usage) if result.usage else None
-                    self.ledger.reconcile(reservation, cost)
                     attempt.update(
                         {
                             "usage": asdict(result.usage) if result.usage else None,
-                            "cost_estimate_usd": cost,
                             "model": result.model,
                         }
                     )
                     try:
                         reject_secret_fields(result.data)
                         json.dumps(result.data, allow_nan=False)
-                        attempt["output"] = deepcopy(result.data)
+                    except (ValueError, TypeError) as failure:
+                        self._reconcile_paid(reservation, result.usage, attempt)
+                        raise ReportFailure(str(failure), repairable=True) from failure
+                    attempt["output"] = deepcopy(result.data)
+                    # A paid output is durable before reconciliation or validation
+                    # can fail, so neither failure discards what was bought.
+                    if not self._paid_checkpoint(writer, version):
+                        self._reconcile_paid(reservation, result.usage, attempt)
+                        return self._storage_failure(writer, version, section, attempt, on_progress)
+                    self._reconcile_paid(reservation, result.usage, attempt)
+                    try:
                         # The external narrator receives a copy. Validate against
                         # our frozen plan even if that boundary mutates its copy.
-                        validate_narration(result.data, section["packet"], source, section["kind"])
-                    except (ValueError, TypeError) as failure:
+                        narration = _canonical_output(self.narrator, result.data, section)
+                        validate_narration(narration, section["packet"], source, section["kind"])
+                    except (ValueError, TypeError, KeyError) as failure:
                         raise ReportFailure(str(failure), repairable=True) from failure
                     attempt["state"] = "accepted"
-                    section.update({"state": "accepted", "narration": deepcopy(result.data)})
+                    section.update({"state": "accepted", "narration": deepcopy(narration)})
                     # Checkpoint each accepted effect before the following request.
-                    store.save(version["report_id"], version)
+                    if not self._paid_checkpoint(writer, version):
+                        return self._storage_failure(writer, version, section, attempt, on_progress)
                     if on_progress:
                         on_progress(self._progress_snapshot(version))
                     break
@@ -616,31 +1050,191 @@ class ReportController:
                             "error": str(failure)[:160],
                         }
                     )
-                    if repairable and not generation["automatic_repair_used"]:
+                    # Each section gets one automatic repair per invocation;
+                    # its second invalid output stops the invocation (ADR 0025).
+                    if repairable and repair_hint is None:
                         generation["automatic_repair_used"] = True
                         if "invocations" in generation:
                             generation["invocations"][-1]["automatic_repair_used"] = True
                         repair_hint = {"errors": [str(failure)[:160]]}
-                        store.save(version["report_id"], version)
+                        writer.save(version)
                         continue
                     section["state"] = "error"
                     version.update(
                         {
                             "state": "error",
-                            "error": "Report output validation failed after one repair."
+                            "error": f"Report section {section['section_id']} output "
+                            "validation failed after its one repair."
                             if repairable
                             else str(failure)[:160],
                         }
                     )
-                    store.save(version["report_id"], version)
+                    writer.save(version)
                     if on_progress:
                         on_progress(self._progress_snapshot(version))
                     return version
-        narration = assemble_narration(version["sections"], researcher_packet(version))
-        validate_narration(narration, researcher_packet(version), source)
+        try:
+            narration = assemble_narration(version["sections"], researcher_packet(version))
+            validate_narration(narration, researcher_packet(version), source)
+        except (ValueError, TypeError, KeyError) as failure:
+            # Every section passed its own checks but the whole report did not.
+            # Record a visible error; a Retry would request nothing and fail the
+            # same way, so a new version is the way forward.
+            generation["active_section_id"] = None
+            version.update(
+                {
+                    "state": "error",
+                    "error": (
+                        "Accepted sections did not assemble into a valid report "
+                        f"({str(failure)[:100]}); generate a new version."
+                    )[:240],
+                }
+            )
+            writer.save(version)
+            if on_progress:
+                on_progress(self._progress_snapshot(version))
+            return version
         generation["active_section_id"] = None
         version.update({"state": "complete", "narration": narration, "error": None})
-        self._publish_complete(version)
+        try:
+            self._publish_complete(version, writer)
+        except ReportStorageLimit:
+            # Accepted sections stay retained; nothing further is dispatched.
+            version.update(
+                {
+                    "state": "error",
+                    "narration": None,
+                    "error": "The assembled report exceeds the version storage limit; "
+                    "accepted sections are retained.",
+                }
+            )
+            writer.save(version)
+        if on_progress:
+            on_progress(self._progress_snapshot(version))
+        return version
+
+    @staticmethod
+    def _retained_output(
+        version: dict[str, Any],
+        section: dict[str, Any],
+        source: dict[str, Any],
+        narrator: Any = None,
+    ) -> dict[str, Any] | None:
+        """The latest interrupted attempt for this section whose paid output is valid.
+
+        A process can stop after a paid output was checkpointed and before it was
+        reconciled or accepted. The output passes exactly the checks a fresh
+        response passes, against the frozen section packet; otherwise it is
+        ignored and the section is requested again.
+        """
+        for attempt in reversed(version["attempts"]):
+            output = attempt.get("output")
+            if (
+                attempt.get("section_id") != section["section_id"]
+                or attempt["state"] != "interrupted"
+                or attempt["reservation_id"] is None
+                or not isinstance(output, dict)
+            ):
+                continue
+            try:
+                reject_secret_fields(output)
+                json.dumps(output, allow_nan=False)
+                validate_narration(
+                    _canonical_output(narrator, output, section),
+                    section["packet"],
+                    source,
+                    section["kind"],
+                )
+            except (ValueError, TypeError, KeyError, RecursionError):
+                continue
+            return attempt
+        return None
+
+    def _settle_retained(self, attempt: dict[str, Any]) -> None:
+        """Reconcile a retained output's recorded usage once; unrecorded usage stays unknown.
+
+        Reconciliation is idempotent, so a prior process that stopped after the
+        ledger write is recognized from the ledger and never counted again.
+        """
+        from .report_provider import ReportUsage
+
+        assert self.ledger is not None
+        entry = next(
+            (
+                row
+                for row in self.ledger.snapshot()["entries"]
+                if row["reservation_id"] == attempt["reservation_id"]
+            ),
+            None,
+        )
+        if entry is not None and entry["status"] == "reconciled":
+            attempt["cost_estimate_usd"] = entry["cost"]
+            return
+        try:
+            usage = ReportUsage(**attempt["usage"]) if isinstance(attempt["usage"], dict) else None
+        except (TypeError, ValueError):
+            usage = None
+        if usage is not None:
+            self._reconcile_paid(attempt["reservation_id"], usage, attempt)
+
+    def _reconcile_paid(
+        self, reservation: str, usage: Any, attempt: dict[str, Any]
+    ) -> None:
+        """Reconcile a returned response; a failure retains the reservation as unknown usage."""
+        assert self.narrator is not None and self.ledger is not None
+        try:
+            cost = self.narrator.usage_cost(usage) if usage else None
+            self.ledger.reconcile(reservation, cost)
+        except (BudgetError, ValueError, ArithmeticError):
+            attempt.update(
+                {
+                    "cost_estimate_usd": None,
+                    "error": "Spending reconciliation failed; the reservation is retained.",
+                }
+            )
+            return
+        attempt["cost_estimate_usd"] = cost
+
+    @staticmethod
+    def _paid_checkpoint(writer: _VersionWriter, version: dict[str, Any]) -> bool:
+        try:
+            writer.save(version)
+        except ReportStorageLimit:
+            return False
+        return True
+
+    def _storage_failure(
+        self,
+        writer: _VersionWriter,
+        version: dict[str, Any],
+        section: dict[str, Any],
+        attempt: dict[str, Any],
+        on_progress: Callable[[dict[str, Any]], None] | None,
+    ) -> dict[str, Any]:
+        """Record a paid output that cannot be checkpointed as a visible error.
+
+        The output stays retained when the unaccepted record fits. Its observed
+        usage makes the storage preflight refuse a Retry that cannot fit either.
+        """
+        section.update({"state": "error", "narration": None})
+        attempt.update(
+            {
+                "state": "error",
+                "error": "Paid report output exceeds the version storage limit.",
+            }
+        )
+        version.update(
+            {
+                "state": "error",
+                "error": "The report version reached its storage limit; "
+                "Retry is refused while the projected report cannot fit.",
+            }
+        )
+        try:
+            writer.save(version)
+        except ReportStorageLimit:
+            attempt["output"] = None
+            writer.save(version)
         if on_progress:
             on_progress(self._progress_snapshot(version))
         return version
@@ -659,9 +1253,18 @@ class ReportController:
             "total_sections": len(sections),
             "accepted_sections": sum(row["state"] == "accepted" for row in sections),
             "active_section_id": version.get("generation", {}).get("active_section_id"),
+            # Whether any section was repaired in the current invocation. Since
+            # ADR 0025 this is not a remaining allowance: each section has its own.
             "automatic_repair_used": version.get("generation", {}).get(
                 "automatic_repair_used", False
             ),
+            "repaired_sections": [
+                attempt["section_id"]
+                for attempt in version.get("attempts", [])
+                if attempt.get("repair")
+                and attempt.get("operation_id")
+                == version.get("generation", {}).get("invocation_id")
+            ],
             "unfinished_sections": [
                 row["section_id"] for row in sections if row["state"] != "accepted"
             ],
@@ -669,29 +1272,54 @@ class ReportController:
         }
 
     def load_report(self, report_id: str) -> dict[str, Any]:
-        """Load a generated version offline, verifying its frozen factual evidence."""
-        version = self.load_preview(report_id)
+        """Load a generated version offline, verifying its frozen factual evidence.
+
+        A verified result is reused only for identical version and seal bytes;
+        the frozen source is re-checked against its digest on every reopen.
+        """
+        raw, stored = self._read_stored(report_id)
+        seal = self._seal_bytes(report_id)
+        key = self._cache_key(
+            "report", report_id, _sha256(raw), None if seal is None else _sha256(seal)
+        )
+        cached = _cached(key)
+        if cached is not None:
+            self._frozen_source(cached[0])
+            return json.loads(cached[3])
+        version, plan = self._verified_version(report_id, raw, stored)
         if "preview_id" not in version:
             raise ValueError("This version is a factual preview, not a generated report.")
         if version["state"] not in {"complete", "error", "generating", "interrupted"}:
             raise ValueError("Invalid reporting generation state.")
+        source: dict[str, Any] | None = None
         if "sections" in version:
             generation = version["generation"]
             if not isinstance(generation, dict):
                 raise ValueError("Invalid saved report section plan version.")
             validate_section_plan_version(generation.get("plan_version"))
-            repairs = [
-                attempt
-                for attempt in version["attempts"]
-                if attempt["operation_id"] == generation["invocation_id"] and attempt["repair"]
-            ]
-            if (
-                type(generation.get("automatic_repair_used")) is not bool
-                or len(repairs) > 1
-                or (repairs and not generation["automatic_repair_used"])
-            ):
+            section_ids = {
+                row["section_id"]
+                for row in version["sections"]
+                if isinstance(row, dict) and isinstance(row.get("section_id"), str)
+            }
+            if type(generation.get("automatic_repair_used")) is not bool:
                 raise ValueError("Invalid saved automatic repair boundary.")
-            if "invocations" in generation:
+            if "invocations" not in generation:
+                # Versions saved before invocation histories had one invocation,
+                # bounded to one repair in total. Later ones are checked per
+                # invocation below, including the current (last) one.
+                repaired = any(
+                    attempt["operation_id"] == generation["invocation_id"] and attempt["repair"]
+                    for attempt in version["attempts"]
+                )
+                if _repair_bound_exceeded(
+                    version["attempts"],
+                    generation["invocation_id"],
+                    REPAIR_SCOPE_INVOCATION,
+                    section_ids,
+                ) or (repaired and not generation["automatic_repair_used"]):
+                    raise ValueError("Invalid saved automatic repair boundary.")
+            else:
                 invocations = generation["invocations"]
                 identities: set[str] = set()
                 if not isinstance(invocations, list) or not invocations:
@@ -706,37 +1334,44 @@ class ReportController:
                         or identity in identities
                         or invocation.get("action") != ("generate" if index == 0 else "retry")
                         or type(invocation.get("automatic_repair_used")) is not bool
+                        or not isinstance(
+                            invocation.get("repair_scope", REPAIR_SCOPE_INVOCATION), str
+                        )
+                        or invocation.get("repair_scope", REPAIR_SCOPE_INVOCATION)
+                        not in {REPAIR_SCOPE_INVOCATION, REPAIR_SCOPE_SECTION}
                     ):
                         raise ValueError("Invalid saved invocation history.")
                     identities.add(identity)
-                    prior_repairs = [
-                        attempt
+                    repaired = any(
+                        attempt["operation_id"] == identity and attempt["repair"]
                         for attempt in version["attempts"]
-                        if attempt["operation_id"] == identity and attempt["repair"]
-                    ]
-                    if len(prior_repairs) > 1 or (
-                        prior_repairs and not invocation["automatic_repair_used"]
-                    ):
+                    )
+                    if _repair_bound_exceeded(
+                        version["attempts"],
+                        identity,
+                        invocation.get("repair_scope", REPAIR_SCOPE_INVOCATION),
+                        section_ids,
+                    ) or (repaired and not invocation["automatic_repair_used"]):
                         raise ValueError("Invalid saved automatic repair boundary.")
+                if invocations[-1]["automatic_repair_used"] != generation["automatic_repair_used"]:
+                    raise ValueError("Invalid saved automatic repair boundary.")
                 if (
                     invocations[0]["invocation_id"] != version["operation_id"]
                     or invocations[-1]["invocation_id"] != generation["invocation_id"]
-                    or invocations[-1]["automatic_repair_used"]
-                    != generation["automatic_repair_used"]
                     or any(
                         attempt["operation_id"] not in identities for attempt in version["attempts"]
                     )
                 ):
                     raise ValueError("Invalid saved invocation history.")
-            source = json.loads(self.source_bytes(report_id))
-            self._validate_saved_plan(version, source)
+            source = json.loads(self._frozen_source(version["source"]["digest"]))
+            self._validate_saved_plan(version, source, plan)
         if version["state"] == "complete":
             validate_narration(
                 version["narration"],
                 researcher_packet(version),
-                json.loads(self.source_bytes(report_id)),
+                source or json.loads(self._frozen_source(version["source"]["digest"])),
             )
-            self._verify_complete_seal(report_id)
+            self._verify_complete_seal(report_id, raw, seal)
             if (
                 "sections" in version
                 and assemble_narration(version["sections"], researcher_packet(version))
@@ -759,20 +1394,43 @@ class ReportController:
                         finally:
                             fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
             version = self._recover_interrupted_locked(report_id)
+            return version
+        _remember(key, version)
         return version
 
+    def _seal_bytes(self, report_id: str) -> bytes | None:
+        try:
+            return (self.directory / "seals" / f"{report_id}.json").read_bytes()
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            raise ValueError("Saved report integrity seal is missing or does not match.") from exc
+
     @staticmethod
-    def _validate_saved_plan(version: dict[str, Any], source: dict[str, Any]) -> None:
-        """Verify local and portable sections using their recorded planner contract."""
-        from .report_provider import ReportSettings
+    def _saved_plan(version: dict[str, Any]) -> list[dict[str, Any]]:
+        """Re-derive the frozen section plan under its recorded planner contract."""
+        from .report_provider import ReportFailure, ReportSettings
 
         generation = version.get("generation")
         if not isinstance(generation, dict):
             raise ValueError("Invalid saved report section plan version.")
         plan_version = validate_section_plan_version(generation.get("plan_version"))
-        plan = plan_sections(
-            version, ReportSettings(**version["section_settings"]), plan_version=plan_version
-        )
+        try:
+            return plan_sections(
+                version, ReportSettings(**version["section_settings"]), plan_version=plan_version
+            )
+        except (ReportFailure, TypeError, KeyError) as exc:
+            raise ValueError("Saved section coverage does not match frozen evidence.") from exc
+
+    @staticmethod
+    def _validate_saved_plan(
+        version: dict[str, Any],
+        source: dict[str, Any],
+        plan: list[dict[str, Any]] | None = None,
+    ) -> None:
+        """Verify local and portable sections using their recorded planner contract."""
+        if plan is None:
+            plan = ReportController._saved_plan(version)
         if len(plan) != len(version["sections"]):
             raise ValueError("Saved section coverage does not match frozen evidence.")
         for expected, section in zip(plan, version["sections"], strict=True):
@@ -783,7 +1441,9 @@ class ReportController:
             elif section["state"] not in {"pending", "error"} or section["narration"] is not None:
                 raise ValueError("Invalid saved section state.")
 
-    def _publish_complete(self, version: dict[str, Any]) -> None:
+    def _publish_complete(
+        self, version: dict[str, Any], writer: _VersionWriter | None = None
+    ) -> None:
         """Make the atomic complete-version write the publication commit point.
 
         Persist the seal first. An interruption before the final version write
@@ -791,22 +1451,27 @@ class ReportController:
         for an unpublished version can be replaced as invocation audit changes;
         completed artifacts must verify and are never silently resealed.
         This checksum detects accidental artifact changes, not coordinated tampering.
+        The seal covers the stored bytes, which reference frozen evidence by digest.
         """
         if version["state"] != "complete":
             raise ValueError("Only complete reports can receive a completed-artifact seal.")
-        raw = encode_trace(version).encode("utf-8")
+        writer = writer or _VersionWriter(self.directory / "versions")
+        stored = writer.stored(version)
+        raw = encode_trace(stored).encode("utf-8")
+        if len(raw) > trace_limits.MAX_TRACE_BYTES:
+            raise ReportStorageLimit("The completed report exceeds the storage limit.")
         seal = {
             "seal_schema_version": 1,
             "report_id": version["report_id"],
             "sha256": hashlib.sha256(raw).hexdigest(),
         }
-        current = self.load_preview(version["report_id"])
-        if current["state"] == "complete":
+        _, current_stored = self._read_stored(version["report_id"])
+        if isinstance(current_stored, dict) and current_stored.get("state") == "complete":
             self._verify_complete_seal(version["report_id"])
-            if current != version:
+            if self.load_preview(version["report_id"]) != version:
                 raise ValueError("Saved report seal cannot be replaced with changed content.")
             return
-        for directory, payload in (("seals", seal), ("versions", version)):
+        for directory, payload in (("seals", seal), ("versions", stored)):
             target = self.directory / directory
             TraceStore(target).save(version["report_id"], payload)
             directory_fd = os.open(target, os.O_RDONLY)
@@ -815,10 +1480,17 @@ class ReportController:
             finally:
                 os.close(directory_fd)
 
-    def _verify_complete_seal(self, report_id: str) -> None:
+    def _verify_complete_seal(
+        self, report_id: str, raw: bytes | None = None, seal_bytes: bytes | None = None
+    ) -> None:
         try:
-            seal = json.loads((self.directory / "seals" / f"{report_id}.json").read_bytes())
-            raw = (self.directory / "versions" / f"{report_id}.json").read_bytes()
+            seal = json.loads(
+                seal_bytes
+                if seal_bytes is not None
+                else (self.directory / "seals" / f"{report_id}.json").read_bytes()
+            )
+            if raw is None:
+                raw = (self.directory / "versions" / f"{report_id}.json").read_bytes()
             if seal != {
                 "seal_schema_version": 1,
                 "report_id": report_id,
@@ -843,16 +1515,16 @@ class ReportController:
                             "error": "Prior reporting result is unconfirmed; reservation is retained.",
                         }
                     )
-            TraceStore(self.directory / "versions").save(report_id, version)
+            _VersionWriter(self.directory / "versions").save(version)
         return version
 
     def list_reports(self, run_id: str | None = None) -> list[dict[str, Any]]:
-        """List retained generated versions, including visible failed attempts."""
-        return [
-            self.load_report(version["report_id"])
-            for version in self.list_previews(run_id)
-            if "preview_id" in version
-        ]
+        """List verified generated versions, including visible failed attempts.
+
+        Like ``list_previews``, an unverifiable version is skipped and recorded
+        in ``skipped_versions`` rather than blocking the others.
+        """
+        return self._listed(run_id, self.load_report, generated_only=True)
 
     def export_report(self, report_id: str, *, format: str = "html") -> bytes:
         """Download a saved complete narration with its frozen evidence, API-free."""
@@ -871,24 +1543,58 @@ class ReportController:
         """Verify a portable saved report offline without writing to local storage."""
         from .report_exports import read_package
 
+        derived: dict[str, Any] = {}
+
+        def evidence(raw: bytes) -> dict[str, Any]:
+            # The packaged source is replayed once, for re-derivation and checks alike.
+            if derived.get("raw") is not raw:
+                original, snapshot = self._validated_source(raw)
+                digest = hashlib.sha256(raw).hexdigest()
+                facts, references = build_facts(snapshot, original, digest)
+                derived.clear()
+                derived.update(
+                    raw=raw, original=original, digest=digest, facts=facts, references=references
+                )
+            return derived
+
+        def derive(portable: dict[str, Any], raw: bytes) -> dict[str, Any]:
+            """Restore format-2 frozen evidence from the packaged source by digest."""
+            frozen = evidence(raw)
+            if (
+                "facts" in portable
+                or "references" in portable
+                or portable.get("facts_sha256") != _evidence_digest(frozen["facts"])
+                or portable.get("references_sha256") != _evidence_digest(frozen["references"])
+            ):
+                raise ValueError("Packaged facts do not match the packaged source.")
+            report = {
+                key: value
+                for key, value in portable.items()
+                if key not in {"facts_sha256", "references_sha256"}
+            }
+            report["facts"] = frozen["facts"]
+            report["references"] = frozen["references"]
+            if "sections" in report:
+                frozen["plan"] = self._expand_sections(report)
+            return report
+
         try:
-            report, raw = read_package(package)
+            report, raw = read_package(package, derive)
             reject_secret_fields(report)
             json.dumps(report, allow_nan=False)
-            original, snapshot = self._validated_source(raw)
-            digest = hashlib.sha256(raw).hexdigest()
-            facts, references = build_facts(snapshot, original, digest)
+            frozen = evidence(raw)
+            original, digest = frozen["original"], frozen["digest"]
             if (
                 report["report_schema_version"] != 1
                 or report["state"] != "complete"
                 or report["source"] != self._source_identity(original, digest)
-                or report["facts"] != facts
-                or report["references"] != references
+                or report["facts"] != frozen["facts"]
+                or report["references"] != frozen["references"]
             ):
                 raise ValueError
             validate_narration(report["narration"], researcher_packet(report), original)
             if "sections" in report:
-                self._validate_saved_plan(report, original)
+                self._validate_saved_plan(report, original, frozen.get("plan"))
                 if assemble_narration(report["sections"], researcher_packet(report)) != report["narration"]:
                     raise ValueError("Saved assembled narration does not match accepted sections.")
             return report

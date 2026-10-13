@@ -380,28 +380,37 @@ class BudgetLedger:
                 current["limit"], expected, rel_tol=0, abs_tol=1e-12
             ):
                 raise BudgetStateError("stale uncapped-policy migration")
-            old_state = deepcopy(self._state)
-            self._state["version"] = self._VERSION
-            self._state["policy"] = {
-                "kind": "uncapped",
-                "limit": None,
-            }
-            self._state["previous_policy"] = deepcopy(current)
-            self._state["ceiling"] = None
-            try:
-                self._atomic_write()
-            except Exception:
-                self._state = old_state
-                raise
-            return self._snapshot_unlocked()
+            return self._migrate_to_uncapped_unlocked(current)
+
+    def _migrate_to_uncapped_unlocked(self, current: dict[str, Any]) -> dict[str, Any]:
+        """Persist the uncapped policy; the caller holds the file lock."""
+        old_state = deepcopy(self._state)
+        self._state["version"] = self._VERSION
+        self._state["policy"] = {
+            "kind": "uncapped",
+            "limit": None,
+        }
+        self._state["previous_policy"] = deepcopy(current)
+        self._state["ceiling"] = None
+        try:
+            self._atomic_write()
+        except Exception:
+            self._state = old_state
+            raise
+        return self._snapshot_unlocked()
 
     def ensure_uncapped_policy(self) -> dict[str, Any]:
-        """Adopt the current legacy policy when needed for an explicit app action."""
+        """Adopt the current legacy policy when needed for an explicit app action.
+
+        The check and migration share one lock acquisition, which reloads the
+        persisted state first.  A concurrent process that migrated the ledger
+        earlier therefore makes this call a no-op rather than a stale write.
+        """
         with self._file_lock():
-            if self._state["policy"]["kind"] == "uncapped":
+            current = self._state["policy"]
+            if current["kind"] == "uncapped":
                 return self._snapshot_unlocked()
-            expected = self._state["policy"]["limit"]
-        return self.adopt_uncapped_policy(expected_ceiling=expected)
+            return self._migrate_to_uncapped_unlocked(current)
 
 
 # Keep this noncreating read boundary independent of the paid writer constructor.

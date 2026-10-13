@@ -7,17 +7,60 @@ import json
 from copy import deepcopy
 from typing import Any
 
-from .report_narration import required_output_tokens, researcher_packet
-from .report_provider import OpenAIReportNarrator, ReportFailure, ReportRequest, ReportSettings
+from .report_narration import (
+    LEGACY_REPORT_PROMPT_VERSION,
+    NUMERIC_REPORT_PROMPT_VERSION,
+    REPORT_PROMPT_VERSION,
+    REPORT_SCHEMA_VERSIONS,
+    required_output_tokens,
+    researcher_packet,
+)
+from .report_provider import (
+    OPENAI_MAX_OUTPUT_TOKENS,
+    OpenAIReportNarrator,
+    ReportFailure,
+    ReportRequest,
+    ReportSettings,
+)
 
 SECTION_PLAN_VERSION = 2
 SUPPORTED_SECTION_PLAN_VERSIONS = (1, SECTION_PLAN_VERSION)
 REPAIR_PREFLIGHT = {"errors": ["x" * 160]}
+# Plans for the r2 to r6 prompts group coverage against this fixed output target,
+# independent of the provider cap, so one request's output (and its request
+# timeout: 300 s for new versions, the recorded value for saved ones) stays
+# bounded. An indivisible unit may still use the full provider capacity. Saved r1
+# plans keep the provider-cap rule (ADR 0012).
+PLANNING_OUTPUT_TOKENS = 8_192
 
 
 def section_plan_version(preview: dict[str, Any]) -> int:
     """New M4 plans scope synthesis; legacy economic versions keep their v1 plan."""
     return SECTION_PLAN_VERSION if preview["source"]["rules_version"] == "M4" else 1
+
+
+def planning_prompt_version(preview: dict[str, Any]) -> str:
+    """The prompt a plan is sized for: a saved version's recorded one, else the current one.
+
+    Request sizes depend on the prompt and schema, so a saved version re-derives
+    its plan under its recorded prompt. Previews use the current prompt (r6), and
+    a generation plans under its narrator's own prompt
+    (``plan_sections(prompt_version=...)``) so that reopening the saved version
+    re-derives the same plan. Recorded settings without a known prompt keep the
+    r2 sizing they were saved with before r3 existed (ADR 0020). r4 changes the
+    instructions and schema text, so its plans are sized and recorded under r4
+    while saved r1, r2 and r3 versions keep their own sizing (ADR 0022). r5
+    likewise plans under its own instructions and schema text; saved r4 versions
+    keep r4 sizing (ADR 0023). r6 adds one instruction and plans under it; saved
+    r5 versions keep r5 sizing (ADR 0025).
+    """
+    settings = preview.get("settings")
+    if not isinstance(settings, dict):
+        return REPORT_PROMPT_VERSION
+    recorded = settings.get("prompt_version")
+    if isinstance(recorded, str) and recorded in REPORT_SCHEMA_VERSIONS:
+        return recorded
+    return NUMERIC_REPORT_PROMPT_VERSION
 
 
 def validate_section_plan_version(value: Any) -> int:
@@ -27,7 +70,11 @@ def validate_section_plan_version(value: Any) -> int:
 
 
 def plan_sections(
-    preview: dict[str, Any], settings: ReportSettings, *, plan_version: int | None = None
+    preview: dict[str, Any],
+    settings: ReportSettings,
+    *,
+    plan_version: int | None = None,
+    prompt_version: str | None = None,
 ) -> list[dict[str, Any]]:
     """Preflight complete requests, with deterministic contiguous turn subdivision.
 
@@ -39,18 +86,29 @@ def plan_sections(
     plan_version = validate_section_plan_version(
         section_plan_version(preview) if plan_version is None else plan_version
     )
-    estimator = OpenAIReportNarrator(settings=settings, build_client=False)
+    if prompt_version is None:
+        prompt_version = planning_prompt_version(preview)
+    fixed_target = prompt_version != LEGACY_REPORT_PROMPT_VERSION
+    estimator = OpenAIReportNarrator(
+        settings=settings, build_client=False, prompt_version=prompt_version
+    )
     packet = researcher_packet(preview)
     m4 = packet["source"]["rules_version"] == "M4"
 
-    def checked(candidate: dict[str, Any], kind: str) -> None:
-        if required_output_tokens(candidate, kind) > settings.max_output_tokens:
+    def checked(candidate: dict[str, Any], kind: str, grouped: bool) -> None:
+        required = required_output_tokens(candidate, kind)
+        output_capacity = settings.max_output_tokens or OPENAI_MAX_OUTPUT_TOKENS
+        if grouped and fixed_target:
+            output_capacity = min(output_capacity, PLANNING_OUTPUT_TOKENS)
+        if required > output_capacity:
             raise ReportFailure("Required report coverage exceeds the configured output capacity.")
         estimator.estimate(ReportRequest(candidate, kind=kind))
         estimator.estimate(ReportRequest(candidate, REPAIR_PREFLIGHT, kind))
 
-    def section(identity: str, kind: str, candidate: dict[str, Any]) -> dict[str, Any]:
-        checked(candidate, kind)
+    def section(
+        identity: str, kind: str, candidate: dict[str, Any], *, grouped: bool = False
+    ) -> dict[str, Any]:
+        checked(candidate, kind, grouped)
         return {
             "section_id": identity,
             "kind": kind,
@@ -60,7 +118,7 @@ def plan_sections(
         }
 
     try:
-        return [section("report", "report", packet)]
+        return [section("report", "report", packet, grouped=True)]
     except ReportFailure:
         pass
     base = {
@@ -173,7 +231,12 @@ def plan_sections(
                     },
                 )
                 try:
-                    chosen = section(f"turns-{number:04d}-{start:04d}", "turn_details", candidate)
+                    chosen = section(
+                        f"turns-{number:04d}-{start:04d}",
+                        "turn_details",
+                        candidate,
+                        grouped=end > start + 1,
+                    )
                 except ReportFailure:
                     if chosen is None:
                         raise
@@ -216,7 +279,10 @@ def plan_sections(
                     )
                     try:
                         chosen = section(
-                            f"chronology-{number:04d}-{start:04d}", "chronology_details", candidate
+                            f"chronology-{number:04d}-{start:04d}",
+                            "chronology_details",
+                            candidate,
+                            grouped=end > start + 1,
                         )
                     except ReportFailure:
                         if chosen is None:

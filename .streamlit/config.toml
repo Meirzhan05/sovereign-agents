@@ -7,8 +7,18 @@ gatherUsageStats = false
 
 [theme]
 base = "light"
-primaryColor = "#235E82"
-backgroundColor = "#FCFCFD"
-secondaryBackgroundColor = "#EFF4F7"
-textColor = "#172D3B"
-font = "sans serif"
+primaryColor = "#3E63DD"
+backgroundColor = "#F6F7F9"
+secondaryBackgroundColor = "#ECEFF4"
+textColor = "#142231"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "'Space Grotesk':https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"
+baseRadius = "medium"
+borderColor = "#E3E7EC"
+
+[theme.sidebar]
+backgroundColor = "#0B1422"
+secondaryBackgroundColor = "#16233A"
+textColor = "#DCE5F2"
+borderColor = "#22324D"

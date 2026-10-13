@@ -45,16 +45,20 @@ uv run streamlit run app.py
 ```
 
 Open http://127.0.0.1:8501. New runs use genuine LLM inference for each configured country.
-The dashboard starts with a configuration preview. It creates no active episode,
-provider or spending ledger until explicit initialization, and rendering makes no
-paid requests.
+The dashboard opens with no active episode, provider or spending ledger until
+explicit initialization, and rendering makes no paid requests. Rounds, seeds and
+condition-event bounds sit under **Run settings** in the sidebar.
 You can also load a saved real-model recording. A recording link uses
 `?run=<run_id>` and opens read-only replay. The application has no scripted mode;
 deterministic fakes are confined to automated tests.
 
 To enable live inference, copy `.env.example` to `.env` and set the application
 OpenAI API key locally. Keep it out of chat and Git. Use model `gpt-6-luna`.
-Allow paid inference, initialize a run, then advance.
+Choose **Initialize new run**, then **Run remaining rounds**; each click is the
+explicit paid action (there is no separate opt-in checkbox, see
+[ADR 0024](docs/adr/0024-dashboard-action-is-the-paid-opt-in.md)). The sidebar
+shows only the controls that apply to the open run; Reset and Download are under
+**More actions**.
 Changing new-run settings does not relabel an existing run. The application
 uses its own API credentials, separate from Codex login.
 
@@ -69,8 +73,11 @@ uv run python -m sovereign_agents --resume runs/traces/<run_id>.json --allow-pai
 Executing a new or resumed episode requires `--allow-paid`; the CLI has no
 scripted execution path. Replay remains API-free and accepts live-model recordings.
 Replay and dashboard inspection do not load `.env` or inspect `OPENAI_API_KEY`.
-If recordings live outside the default `runs/` directory, provide the non-secret
-directory explicitly when launching a fresh process, for example:
+The runs directory comes from `SOVEREIGN_RUNS_DIR` in the process environment,
+else that single key in the repository's `.env` (read without loading
+credentials), else `runs/`. A relative value resolves against the repository
+root, so the dashboard and CLI share one ledger regardless of the launch
+directory. To use another directory for one process, set it explicitly, for example:
 
 ```bash
 SOVEREIGN_RUNS_DIR=/path/to/runs uv run python -m sovereign_agents --replay /path/to/runs/traces/<run_id>.json
@@ -81,13 +88,26 @@ resume, **Generate report** or **Retry report** action. An existing live adapter
 is retained for advance and retry; stale sessions remain paused until an explicit
 action can rebuild that adapter.
 Resume requires the recording's original model and supported
-observation version. It restores saved request limits and pricing, rejecting
-incompatible provider settings rather than changing an episode mid-run.
+observation version. The dashboard and CLI remove saved country input and output
+caps for future requests, recording each transition without rewriting earlier
+requests. Other saved transport settings and pricing retain their recorded values;
+incompatible provider settings are rejected.
 An interrupted model stage resumes paused with its completed outputs retained.
 Use **Retry failed stage** in the dashboard; the opted-in CLI resume command
 performs that retry explicitly. Unknown spending reservations remain retained.
 Missing credentials leave live inference unavailable, with recorded replay still
 available. The compatibility flag `--live` is accepted but no longer selects a mode.
+
+Only one writer may drive a run at a time: dashboard sessions, servers and the
+CLI take a per-run lock (`runs/traces/.<run_id>.lock`, released automatically if
+the holder exits). Resuming an exported or older copy of a run whose saved trace
+already has more requests is refused rather than overwriting that evidence.
+Run controls are disabled while an action works. If a running round is still
+interrupted (for example by Streamlit's **Stop** or a closed tab), the run keeps
+a valid checkpoint and becomes a retryable interruption; **Retry failed stage**
+or **Resume interrupted run** continues it without repeating completed requests.
+See ADRs [0015](docs/adr/0015-record-interruptions-and-bound-checkpoints.md) and
+[0018](docs/adr/0018-serialize-run-writers-and-refuse-stale-copies.md).
 
 ## Economic configuration
 
@@ -97,8 +117,7 @@ configuration. There is no milestone preset selector. The [M1](examples/m1-defau
 [M2](examples/m2-default.json) and [M3](examples/m3-default.json) examples are
 historical reference configurations. Earlier recordings are replayed or resumed
 under their original rules.
-The preview shows the roster, resource production/needs, reserves,
-treasury and permitted grids. New-run controls cannot mutate an active episode;
+New-run controls cannot mutate an active episode;
 Reset on a current M4 episode retains that episode's configuration. Earlier
 recordings support replay and resume; start a fresh M4 episode with
 **Initialize new run** rather than resetting a historical milestone.
@@ -135,6 +154,19 @@ resource and participants. Only after a counter does the initiator give one
 final accept/reject response. Messages cannot change engine terms or balances.
 The dashboard shows the recorded conversation and original, counter and final
 terms.
+
+Countries must write a nonempty message to their trading partner with each offer,
+initial response and final counter-response. Whitespace-only text is invalid.
+The existing single repair attempt asks the model to supply the missing message;
+a second invalid response pauses the saved stage. HOLD and domestic investments
+use an empty message because they involve no counterpart. Private decision
+explanations are not substituted for spoken messages.
+
+Earlier recordings retain their original text, including empty messages.
+New runs require speaking from their first request; dashboard and CLI recovery
+record the boundary where future requests adopt this requirement. Replaying or
+rendering a run makes no request to fill old blanks. See
+[the speaking decision](docs/adr/0009-require-bilateral-trade-messages.md).
 
 Trade forecasts target direct execution of the original offer. An accepted counter
 can meet real needs while scoring as nonexecution of the original terms. The
@@ -221,8 +253,35 @@ Versions 5–7 never acquire round-end feedback during replay or resume.
 
 ## Following the agents
 
-**Round activity** leads the dashboard. Choose a round, then a country in the
-actual turn order. Each exchange shows the resource, quantity, unit price and payment, the
+A compact header shows the round, run status, which country currently holds the
+floor (forecasting, choosing, replying or revising its notebook) and the research
+question. A status strip lists each country's credits, stock against need,
+last-round shortages and current activity.
+
+Pick a round beside the run details. The **trade map** draws every offer:
+animated arrows are engine-settled transfers in the direction goods moved, dotted
+lines are rejections or failed deals. Beside it, the **conversation feed** lists
+each turn as a short transcript: the offer with its own execution forecast, the
+partner's accept/reject/counter with message and stated reason, the settlement
+recorded by the engine, condition events, round-end shortages and a collapsed
+list of private notebook updates. Each trade turn ends with two plain checks
+taken from the recording: the committed forecast against whether the original
+offer executed, and whether the choice matched the best option by the country's
+own forecasts (the recorded selection gap). Gaps below 0.005 are near-ties and
+are not shown as a worse pick. During live execution the room redraws as each
+request finishes, with a typing indicator for the country being waited on;
+replays and runs paused on an error show none. It shows only text the countries
+returned and makes no model requests. The run details beside the round picker
+list the rules version, seed, model and the model IDs the provider returned on
+successful requests. **Configuration preview** (collapsed) shows the settings
+**Initialize new run** will use.
+
+The **Report writer** section follows the feed: step 1 prepares the recorded
+facts (free); step 2 asks the AI writer for a plain-language report (a paid
+request on click). Saved reports reopen offline.
+
+The **Turn inspector** tab keeps the detailed single-exchange view. Choose a
+country in the actual turn order. Each exchange shows the resource, quantity, unit price and payment, the
 initiator's recorded explanation, its execution forecast, the partner's recorded
 accept/reject explanation, and the actual settlement. HOLD and failed requests
 have explicit states. Live execution updates this panel during forecasting,
@@ -236,8 +295,8 @@ private internal reasoning. M3 also presents bounded bilateral messages, which
 are recorded participant statements rather than engine instructions.
 
 Round navigation inspects the saved evidence without advancing the world or
-calling the model. Country state, performance and history remain in the tabs
-below; country-state balances refer to the latest checkpoint, while each exchange
+calling the model. Country state, performance, history and notebooks remain in
+the tabs beside the Turn inspector; country-state balances refer to the latest checkpoint, while each exchange
 shows the initiator's state at that turn.
 
 After a code update, **Rerun** recovers an existing browser session from its saved
@@ -248,9 +307,8 @@ model settings; an interrupted run remains paused until **Retry failed stage**.
 
 ## Reporting
 
-For a completed or stopped recorded real-model v1, M1, M2, M3 or M4 episode, enable
-**Allow paid report generation with uncapped spending**, then choose
-**Generate report**. **Prepare factual preview** is optional if you want to
+For a completed or stopped recorded real-model v1, M1, M2, M3 or M4 episode,
+choose **Generate report**; the click is the explicit paid action. **Prepare factual preview** is optional if you want to
 inspect the evidence first. Generation validates and freezes the current source
 before inference, reusing a verified preview of the same bytes when available.
 The writer uses separate stateless OpenAI `gpt-6-luna` requests; reporting leaves
@@ -294,7 +352,10 @@ earlier frozen source.
 Long reports use bounded sections without truncating recorded turns. Accepted
 narration is saved before the next request, and the dashboard shows accepted
 progress and remaining work. Each Generate or explicit Retry invocation permits
-at most one automatic output repair across all sections. Provider refusal,
+one automatic output repair per section; a section's second invalid output stops
+the invocation ([ADR 0025](docs/adr/0025-one-automatic-repair-per-report-section.md)).
+The estimate's maximum, and the Retry estimate for unfinished sections, include
+that repair for every section. Provider refusal,
 incomplete output and transport failure stop for explicit recovery. Unsupported
 recordings or evidence that cannot fit a bounded section reject before spending.
 New reports use a 250,000-byte request bound, including instructions, schema and
@@ -306,12 +367,11 @@ retain plan 1. Saved versions retain their recorded limits. The dashboard shows
 a safe limit diagnostic when a whole evidence section cannot fit; it does
 not discard evidence or send a paid request.
 
-Open a failed or interrupted saved version and choose **Retry report** with
-paid opt-in to resume only unfinished work using its frozen source and saved
+Open a failed or interrupted saved version and choose **Retry report** to resume
+only unfinished work using its frozen source and saved
 settings. Accepted sections, attempts and reservations remain retained. Busy
 actions, duplicate clicks and reruns cannot dispatch another request. After a
-retry fails, **Retry again** explicitly rearms the control and requires fresh
-opt-in. Reopening an interrupted report never sends a replacement request, and
+retry fails, **Retry again** explicitly rearms the control. Reopening an interrupted report never sends a replacement request, and
 report recovery never retries a country action or advances the simulation.
 
 Simulation and reporting share one uncapped spending ledger. Finite estimates
@@ -339,7 +399,33 @@ without regeneration. Restore the original files to read that version; an older
 unsealed development report is not automatically trusted or resealed. These
 checks detect corruption, not malicious edits coordinated across every checksum.
 
-Genuine writer inference has not been run for R1 or M2/M3/M4. Routine reporting
+New report generations use the r6 writer prompt (`low` reasoning effort;
+number-only claims per [ADR 0022](docs/adr/0022-number-only-report-claims.md);
+alias normalization and citation canonicalization per ADR 0023; r6 adds that a
+number written inside recorded text is never a numeric claim, ADR 0025). Saved
+versions are retried with their recorded prompt. Numeric claims cite paths in
+the evidence packet the writer actually received, with a small documented float
+tolerance ([ADR 0012](docs/adr/0012-packet-relative-report-numeric-claims.md)).
+The packet shows short per-packet reference aliases (such as `#/turns/0`)
+instead of 64-character digests, which the writer copied unreliably; the
+application maps them back to canonical references and still rejects unknown,
+missing, duplicate or reordered references
+([ADR 0020](docs/adr/0020-short-report-reference-aliases.md)).
+New and rewritten report versions store digests of re-derivable facts and section
+packets instead of copies, so a twelve-round report stays far below the 25 MB
+limit; a size preflight runs before any paid section, and a valid paid section
+retained across a crash is accepted on retry instead of being paid for again
+([ADR 0016](docs/adr/0016-report-versions-reference-frozen-evidence.md)).
+Offline packages verify by rebuilding every rendered file byte for byte
+([ADR 0013](docs/adr/0013-verify-export-packages-by-rebuild.md)). Saved r1
+versions keep their recorded prompt and settings for retry.
+
+A genuine M4 report completed on October 12 (prompt r5 with `low` reasoning
+effort, [ADR 0023](docs/adr/0023-r5-report-writer-effort-and-alias-normalization.md)):
+94/94 sections after explicit retries, with all rejected attempts retained and
+offline packages verified (see `STATUS.md`). Report checks are mechanical —
+citations and numeric claims — so generated prose still needs human review.
+Genuine writer inference has not been run for R1 or M2/M3. Routine reporting
 checks use injected, test-only narrators. M4 still requires a genuine twelve-round
 Stable/Changing pair, a genuine report for each, and offline export/replay checks
 after separate paid opt-in. Older genuine gates remain separate. Simulated
@@ -377,21 +463,66 @@ or inconsistently configured state.
 Errors identify the country and stage. Retry preserves completed stages;
 earlier valid trades stay committed and an incomplete round is excluded from
 window measurements. Keys never enter observations, exports or traces.
-New runs allow 2,048 output tokens and bound input to 30,000 UTF-8 bytes including
-schema and instructions. Each stage invocation permits one output repair and one
+When Responses supplies one explicit final-answer message, the country adapter
+parses its text without joining intermediate commentary into the JSON. Multiple
+final messages, invalid final-message metadata and unfinished final messages
+remain failures; unphased responses still require one complete JSON object.
+Rejected API requests retain only validated HTTP status and known error codes,
+types and parameter names, with derived recovery guidance. When a specific code
+is absent, recognized error wording becomes a fixed classification, labeled as
+wording rather than a confirmed cause. Raw provider error messages, request
+bodies and headers are excluded. Historical failures without these diagnostics
+remain replayable. Notebook replay validates the full run's
+retry total before calculating the filtered economic-stage retry count.
+New country requests have no application input-size or output-token cap. Full
+allowlisted observations, schemas and instructions are sent without truncation.
+New report requests also omit the output-token cap; report evidence retains its
+separate 250,000-byte input planning bound. Country spending reservations use
+the provider's documented native input and output capacities only for accounting,
+then reconcile to actual usage. Estimates apply published long-context rates
+when total input exceeds 272,000 tokens. Native provider limits still apply.
+Saved country runs resume with both application caps removed for future requests,
+retaining original metadata, completed requests and separate recorded settings
+transitions. Historical report versions retain their saved settings.
+Incomplete responses pause the saved stage. Known provider reasons are shown
+safely, and recovery guidance reports available output usage against the recorded
+limit. **Retry failed stage** preserves completed work and makes a new accounted
+request for the missing stage. Partial responses cannot become notebooks or
+decisions. Saved interaction and investment notebook pauses retain the current
+round's completed economic work during replay and recovery. To continue an
+interrupted recording, enable paid inference, select **Resume interrupted run**,
+then **Retry failed stage**. Malformed JSON failures retain fixed reason codes
+and bounded parser-position/count diagnostics, without raw responses or decoder
+messages. The existing repair receives specific JSON-format instructions and
+safe position context; malformed or partial output remains rejected.
+Each stage invocation permits one output repair and one
 automatic retry for an eligible transient connection, timeout, rate-limit,
 conflict or server failure: at most three dispatches in total. Each dispatch is
 recorded and reserved separately. Quota, authentication, permission and invalid
 request errors stop for local correction. A valid server retry delay above ten
 seconds stops for explicit recovery instead of retrying early. Further retry
-requires an explicit action with fresh bounded allowances. Recorded runs retain their
-original settings. Older traces remain replayable even if they cannot resume.
+requires an explicit action with fresh retry allowances. New country and report
+requests use a 300-second client timeout; uncapped `gpt-6-luna` responses can
+exceed the former 30/60-second values. Resumed runs record an audited timeout
+transition at the next request boundary, and saved report versions keep their
+recorded timeout ([ADR 0019](docs/adr/0019-lengthen-request-timeouts-with-audited-resume-transition.md)).
+Reconciliation prices cache-written input tokens at the published cache-write
+rate ([ADR 0010](docs/adr/0010-country-request-cache-write-accounting.md)).
+Older traces remain replayable even if they cannot resume.
+
+Country observations under the current observation policy cite their own
+condition changes with country-local IDs (`condition:<round>:<resource>`); the
+global event schedule and IDs remain researcher-only. Notebook revisions are
+bounded to 200 words and 2,000 characters
+([ADR 0017](docs/adr/0017-country-local-evidence-ids-and-notebook-size-bound.md)).
 
 Provider integration follows the official [model documentation](https://developers.openai.com/api/docs/models/gpt-6-luna),
 [Structured Outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs)
 and [pricing](https://developers.openai.com/api/docs/pricing).
 The application retry policy follows the official
 [rate-limit recovery guidance](https://developers.openai.com/api/docs/guides/rate-limits#retrying-with-exponential-backoff).
+Incomplete-response handling follows the official
+[Responses output-limit guidance](https://developers.openai.com/api/docs/guides/reasoning#allocating-space-for-reasoning).
 
 ## Verification
 

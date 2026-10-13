@@ -265,9 +265,15 @@ def validate_legacy_facts(original: dict[str, Any], config: EpisodeConfig) -> No
 
 
 def reject_secret_fields(value: Any) -> None:
-    """Reject credential-shaped extras; errors never retain detected values."""
-    if isinstance(value, dict):
-        for key, item in value.items():
+    """Reject credential-shaped extras; errors never retain detected values.
+
+    The depth-first walk is iterative so deeply nested input cannot raise
+    RecursionError; it reports the same first finding as a recursive walk.
+    """
+    pending: list[tuple[Any, Any]] = [(None, value)]
+    while pending:
+        key, value = pending.pop()
+        if key is not None:
             normalized = str(key).lower().replace("-", "").replace("_", "")
             if normalized in {
                 "apikey",
@@ -283,9 +289,9 @@ def reject_secret_fields(value: Any) -> None:
                 "credentials",
             }:
                 raise ValueError("Recording contains credential-like fields.")
-            reject_secret_fields(item)
-    elif isinstance(value, list):
-        for item in value:
-            reject_secret_fields(item)
-    elif isinstance(value, str) and (value.startswith(("sk-", "Bearer ")) and len(value) > 16):
-        raise ValueError("Recording contains credential-like data.")
+        if isinstance(value, dict):
+            pending.extend(reversed(list(value.items())))
+        elif isinstance(value, list):
+            pending.extend((None, item) for item in reversed(value))
+        elif isinstance(value, str) and (value.startswith(("sk-", "Bearer ")) and len(value) > 16):
+            raise ValueError("Recording contains credential-like data.")

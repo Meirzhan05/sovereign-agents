@@ -107,6 +107,14 @@ class EpisodeConfig:
 
 RESOURCES = ("food", "energy")
 
+# New-run (current M4) economic quantities stay far below float overflow, so a
+# configuration that passes validation can always be priced before inference.
+MAX_CONFIG_MAGNITUDE = 10**9
+# Event sampling defaults exist only for the 12-round episode they were designed for.
+DEFAULT_EVENT_ROUNDS = 12
+DEFAULT_EVENT_ROUND_BOUNDS = (5, 9)
+DEFAULT_EVENT_COUNT_RANGE = (1, 3)
+
 
 def _integer(value: Any, label: str, minimum: int | None = None, maximum: int | None = None) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
@@ -443,7 +451,9 @@ def _validate_event_sampling(
         or bounds[1] > rounds
         or bounds[0] > bounds[1]
     ):
-        raise ValueError("event bounds must fit the configured rounds")
+        raise ValueError(
+            f"event bounds must fit the configured rounds (bounds {bounds}, rounds 1 to {rounds})"
+        )
     if (
         not isinstance(counts, tuple)
         or len(counts) != 2
@@ -452,7 +462,10 @@ def _validate_event_sampling(
         or counts[0] > counts[1]
         or counts[1] > bounds[1] - bounds[0] + 1
     ):
-        raise ValueError("event count range must fit distinct event bounds")
+        raise ValueError(
+            f"event count range must fit distinct event bounds "
+            f"(count range {counts}, bounds {bounds})"
+        )
 
 
 def _optional_int_pair(value: Any, label: str) -> tuple[int, int] | None:
@@ -527,9 +540,6 @@ def _validate_external_events(
     codes = {country.code for country in countries}
     seen_ids: set[str] = set()
     seen_rounds: set[int] = set()
-    underlying = {country.code: dict(country.production) for country in countries}
-    needs = {country.code: dict(country.needs) for country in countries}
-    weights = {country.code: {resource: 0 for resource in RESOURCES} for country in countries}
     for event in events:
         if not isinstance(event, dict) or set(event) != {
             "id", "round", "type", "country", "resource", "before", "after", "delta"
@@ -556,6 +566,12 @@ def _validate_external_events(
             raise ValueError("external event values are invalid")
         seen_ids.add(event_id)
         seen_rounds.add(number)
+    underlying = {country.code: dict(country.production) for country in countries}
+    needs = {country.code: dict(country.needs) for country in countries}
+    weights = {country.code: {resource: 0 for resource in RESOURCES} for country in countries}
+    # The engine applies events by round, so each before/after link follows round order
+    # whatever order the list is written in.
+    for event in sorted(events, key=lambda item: item["round"]):
         code, resource = event["country"], event["resource"]
         if event["type"] == "production":
             if event["before"] != underlying[code][resource] or event["after"] < 0:
@@ -600,21 +616,8 @@ class M4EpisodeConfig(M3EpisodeConfig):
                 raise ValueError("stable M4 external_events must be an empty list")
             object.__setattr__(self, "external_events", ())
             return
-        bounds = self.event_round_bounds
-        counts = self.event_count_range
-        if self.rounds == 12:
-            bounds = (5, 9) if bounds is None else bounds
-            counts = (1, 3) if counts is None else counts
-        elif bounds is None or counts is None:
-            raise ValueError(
-                "short changing episodes require explicit event bounds and event count range"
-            )
-        assert bounds is not None and counts is not None
-        bounds_pair = (bounds[0], bounds[1])
-        counts_pair = (counts[0], counts[1])
-        _validate_event_sampling(self.rounds, bounds_pair, counts_pair)
-        object.__setattr__(self, "event_round_bounds", bounds_pair)
-        object.__setattr__(self, "event_count_range", counts_pair)
+        bounds, counts = self._resolved_event_sampling()
+        _validate_event_sampling(self.rounds, bounds, counts)
         seed = self.event_seed
         if seed is None:
             seed = random.SystemRandom().randrange(0, 2**63)
@@ -626,8 +629,8 @@ class M4EpisodeConfig(M3EpisodeConfig):
                     self.countries,
                     seed,
                     rounds=self.rounds,
-                    event_round_bounds=bounds_pair,
-                    event_count_range=counts_pair,
+                    event_round_bounds=bounds,
+                    event_count_range=counts,
                 )
             )
         _validate_external_events(events, self.countries, self.rounds)
@@ -637,7 +640,51 @@ class M4EpisodeConfig(M3EpisodeConfig):
             raise ValueError("external event count is outside the configured range")
         object.__setattr__(self, "external_events", events)
 
+    def _resolved_event_sampling(self) -> tuple[tuple[int, int], tuple[int, int]]:
+        """Return the bounds and count range a changing schedule is drawn from.
+
+        Defaults belong to the 12-round design only.  They are resolved here and
+        never stored, so ``replace(config, rounds=...)`` cannot silently carry
+        them to another episode length.
+        """
+        bounds, counts = self.event_round_bounds, self.event_count_range
+        if bounds is None or counts is None:
+            if self.rounds != DEFAULT_EVENT_ROUNDS:
+                raise ValueError(
+                    f"changing M4 episodes with {self.rounds} rounds require explicit event bounds "
+                    "(event_round_bounds=(first, last) within rounds 1 to "
+                    f"{self.rounds}) and an event count range (event_count_range=(min, max) "
+                    "that fits the distinct rounds in those bounds); defaults exist only for "
+                    f"{DEFAULT_EVENT_ROUNDS}-round episodes"
+                )
+            bounds = DEFAULT_EVENT_ROUND_BOUNDS if bounds is None else bounds
+            counts = DEFAULT_EVENT_COUNT_RANGE if counts is None else counts
+        for label, pair in (("event_round_bounds", bounds), ("event_count_range", counts)):
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise ValueError(f"{label} must contain exactly two integers")
+        return (bounds[0], bounds[1]), (counts[0], counts[1])
+
+    @property
+    def resolved_event_round_bounds(self) -> tuple[int, int] | None:
+        """Effective event bounds (defaults applied), or None for stable conditions."""
+        return None if self.scenario == "stable" else self._resolved_event_sampling()[0]
+
+    @property
+    def resolved_event_count_range(self) -> tuple[int, int] | None:
+        """Effective event count range (defaults applied), or None for stable conditions."""
+        return None if self.scenario == "stable" else self._resolved_event_sampling()[1]
+
     def as_dict(self) -> dict[str, Any]:
+        bounds = (
+            self.resolved_event_round_bounds
+            if self.scenario == "changing"
+            else self.event_round_bounds
+        )
+        counts = (
+            self.resolved_event_count_range
+            if self.scenario == "changing"
+            else self.event_count_range
+        )
         return {
             **super().as_dict(),
             "version": 5 if self.scenario == "stable" else 6,
@@ -645,12 +692,8 @@ class M4EpisodeConfig(M3EpisodeConfig):
             "scenario": self.scenario,
             "event_seed": self.event_seed,
             "external_events": [dict(event) for event in self.external_events],
-            "event_round_bounds": list(self.event_round_bounds)
-            if self.event_round_bounds is not None
-            else None,
-            "event_count_range": list(self.event_count_range)
-            if self.event_count_range is not None
-            else None,
+            "event_round_bounds": list(bounds) if bounds is not None else None,
+            "event_count_range": list(counts) if counts is not None else None,
         }
 
     @classmethod
@@ -741,18 +784,16 @@ def validate_reproducible_external_events(config: M4EpisodeConfig) -> None:
     """Require a changing production schedule to match its recorded seed."""
     if config.scenario != "changing":
         return
-    if (
-        config.event_seed is None
-        or config.event_round_bounds is None
-        or config.event_count_range is None
-    ):
+    bounds = config.resolved_event_round_bounds
+    counts = config.resolved_event_count_range
+    if config.event_seed is None or bounds is None or counts is None:
         raise ValueError("changing M4 event schedule is missing reproducibility metadata")
     expected = generate_external_events(
         config.countries,
         config.event_seed,
         rounds=config.rounds,
-        event_round_bounds=config.event_round_bounds,
-        event_count_range=config.event_count_range,
+        event_round_bounds=bounds,
+        event_count_range=counts,
     )
     if tuple(expected) != config.external_events:
         raise ValueError("changing M4 event schedule is not reproducible from event_seed")
@@ -788,7 +829,33 @@ class M4FullNotebookEpisodeConfig(M4NotebookEpisodeConfig):
         if reuse and self.scenario == "changing" and self.event_seed is None:
             raise ValueError("explicit event seed reuse requires an event_seed")
         object.__setattr__(self, "event_seed_reuse", reuse)
+        self._validate_new_run_inputs()
         super().__post_init__()
+
+    def _validate_new_run_inputs(self) -> None:
+        """Apply the new-run limits that earlier recorded versions never promised."""
+        if self.scenario == "stable" and (
+            self.event_round_bounds is not None or self.event_count_range is not None
+        ):
+            raise ValueError(
+                "stable M4 configurations must not define event_round_bounds or event_count_range"
+            )
+        countries = self.countries if isinstance(self.countries, (tuple, list)) else ()
+        for country in countries:
+            if not isinstance(country, M1CountryConfig):
+                continue
+            code = country.code
+            _integer(country.initial_credits, f"{code}.initial_credits", 0, MAX_CONFIG_MAGNITUDE)
+            for label in ("initial_reserves", "production", "needs"):
+                for resource, amount in getattr(country, label).items():
+                    _integer(amount, f"{code}.{label}.{resource}", 0, MAX_CONFIG_MAGNITUDE)
+        grids = self.trade_grids if isinstance(self.trade_grids, Mapping) else {}
+        for resource, grid in grids.items():
+            if not isinstance(grid, TradeGrid):
+                continue
+            for label in ("quantities", "prices"):
+                for term in getattr(grid, label):
+                    _integer(term, f"trade_grids.{resource}.{label}", 1, MAX_CONFIG_MAGNITUDE)
 
     def as_dict(self) -> dict[str, Any]:
         return {**super().as_dict(), "version": 8, "notebook_policy": "interaction-and-round-end-v1",
