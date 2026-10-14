@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import uuid
@@ -10,7 +11,31 @@ from typing import Any, Callable
 
 import streamlit as st
 
+from . import report_jobs
 from .reporting import REPAIR_SCOPE_SECTION, ReportController, remaining_estimate
+
+# Display-only cost previews of exact recording bytes. Estimating replays and plans
+# the whole recording, which takes seconds; the paid action re-derives everything.
+_SOURCE_ESTIMATES: dict[tuple[str, str, bool], dict[str, Any]] = {}
+_SOURCE_ESTIMATE_LIMIT = 16
+
+
+def _estimate_source(
+    estimator: ReportController, directory: Path, source: bytes, *, stopped: bool, cacheable: bool
+) -> Any:
+    key = (str(directory.resolve()), hashlib.sha256(source).hexdigest(), stopped)
+    if cacheable and key in _SOURCE_ESTIMATES:
+        return copy.deepcopy(_SOURCE_ESTIMATES[key])
+    estimate = estimator.estimate_source(source, stopped=stopped)
+    if cacheable and isinstance(estimate, dict):
+        if len(_SOURCE_ESTIMATES) >= _SOURCE_ESTIMATE_LIMIT:
+            _SOURCE_ESTIMATES.pop(next(iter(_SOURCE_ESTIMATES)))
+        _SOURCE_ESTIMATES[key] = copy.deepcopy(estimate)
+    return estimate
+
+
+# How often an open page refreshes the progress of a background report job.
+REPORT_JOB_REFRESH_SECONDS = 3.0
 
 
 def _report_identity(report: dict[str, Any]) -> str | None:
@@ -39,25 +64,69 @@ def _report_kind(state: str, source_complete: bool) -> str:
     }.get(state, "Unfinished report attempt")
 
 
-def _progress_reporter() -> Callable[[dict[str, Any]], None]:
-    """Build a progress callback that survives preemption by a Streamlit rerun.
+def _start_report_job(
+    action: str,
+    operation_id: str,
+    work: Callable[[Callable[[dict[str, Any]], None]], dict[str, Any]],
+    error_prefix: str,
+) -> None:
+    """Run an explicit paid action in the background so no rerun can stop it (ADR 0027)."""
+    job = report_jobs.start_job(
+        action,
+        operation_id,
+        work,
+        format_error=lambda failure: _safe_error(error_prefix, failure),
+    )
+    st.session_state["report_job_id"] = job.job_id
 
-    A widget interaction raises a rerun at the next ``st.*`` call, which would
-    leave the saved version unselected. Selecting it uses session state only and
-    precedes every element call, so a preempted run still reopens its version.
+
+def _own_report_job() -> report_jobs.ReportJob | None:
+    """The job this session started, whether running or ended."""
+    return report_jobs.get_job(st.session_state.get("report_job_id"))
+
+
+def _render_report_job() -> bool:
+    """Show any running job, refreshing while it runs; True while one runs.
+
+    Every session sees a running job and cannot start another, but only the
+    session that started a job adopts its version and error when it ends.
     """
-    placeholder: list[Any] = []
+    own = _own_report_job()
+    if own is not None and not own.running:
+        handled = st.session_state.setdefault("report_jobs_handled", [])
+        if own.job_id not in handled:
+            handled.append(own.job_id)
+            if own.report_id:
+                st.session_state["report_selected_id"] = own.report_id
+            if own.error:
+                st.session_state["report_error"] = own.error
+            else:
+                st.session_state.pop("report_error", None)
+    active = report_jobs.active_job()
+    if active is None:
+        return False
+    _report_job_panel(active.job_id)
+    return True
 
-    def show_progress(progress: dict[str, Any]) -> None:
-        identity = progress.get("report_id")
-        if isinstance(identity, str) and identity:
-            st.session_state["report_selected_id"] = identity
-        if not placeholder:
-            placeholder.append(st.empty())
-        with placeholder[0].container():
-            _render_section_progress(progress)
 
-    return show_progress
+@st.fragment(run_every=REPORT_JOB_REFRESH_SECONDS)
+def _report_job_panel(job_id: str) -> None:
+    job = report_jobs.get_job(job_id)
+    if job is None or not job.running:
+        # The job ended since the last refresh: rerender the whole page once.
+        st.rerun()
+        return
+    verb = "Retrying" if job.action == "retry" else "Writing"
+    st.info(
+        f"{verb} the report in the background. You can click, reload or close this tab; "
+        "the writer keeps going while this dashboard server runs."
+    )
+    if job.report_id:
+        st.caption(f"Report version: {job.report_id[:8]}")
+    if job.progress:
+        _render_section_progress(job.progress)
+    else:
+        st.caption("Preparing the first section...")
 
 
 def _preflight_error_message(error: BaseException) -> str:
@@ -100,7 +169,7 @@ def _is_m4_facts(facts: Any) -> bool:
 def _render_m4_chronology(
     chronology: Any,
     *,
-    title: str = "M4 chronological evidence",
+    title: str = "Chronological evidence",
     story: Any = None,
 ) -> None:
     """Show recorded events and notebook claims without presenting claims as facts."""
@@ -168,15 +237,15 @@ def _render_m4_fact_summary(facts: dict[str, Any]) -> None:
     scenario = facts.get("scenario")
     completion = facts.get("completion")
     if scenario is not None:
-        st.subheader("M4 scenario")
+        st.subheader("Scenario")
         st.json(scenario)
     if completion is not None:
-        st.subheader("M4 completion")
+        st.subheader("Completion")
         st.json(completion)
     metrics = facts.get("metrics")
     adaptation = metrics.get("adaptation") if isinstance(metrics, dict) else None
     if isinstance(adaptation, dict):
-        st.subheader("M4 adaptation evidence")
+        st.subheader("Before and after each condition change")
         st.caption(adaptation.get("interpretation", "Descriptive evidence only."))
         st.caption(
             adaptation.get(
@@ -241,7 +310,7 @@ def _render_m4_inspection(
                     "Provenance": len(item.get("provenance", [])),
                 }
             )
-    st.subheader("M4 recorded evidence")
+    st.subheader("Recorded evidence")
     st.caption(
         "Every recorded event, notebook stage and country turn is listed. "
         "Choose one for complete details; all evidence remains in the downloads."
@@ -260,7 +329,7 @@ def _render_m4_inspection(
         if isinstance(item, dict)
     }
     selected = _select_m4_detail(
-        "M4 evidence detail", list(stages), key=f"{key_prefix}:evidence"
+        "Evidence detail", list(stages), key=f"{key_prefix}:evidence"
     )
     if selected is not None:
         item = stages[selected]
@@ -276,7 +345,7 @@ def _render_m4_inspection(
                 _render_block(story.get("explanation"), title="Writer explanation of recorded facts")
                 _render_block(story.get("interpretation"), title="Writer interpretation (human review)")
     by_round = {row["round"]: row for row in rounds}
-    number = _select_m4_detail("M4 round detail", list(by_round), key=f"{key_prefix}:round")
+    number = _select_m4_detail("Round detail", list(by_round), key=f"{key_prefix}:round")
     if number is not None:
         row = by_round[number]
         st.caption(
@@ -346,6 +415,53 @@ def _m4_feedback_stopping_message(facts: dict[str, Any], stop: dict[str, Any]) -
     )
 
 
+def _render_within_run_comparison(facts: dict[str, Any]) -> None:
+    """Show the agreed first-four versus last-four comparison from engine facts."""
+    metrics = facts.get("metrics")
+    if not isinstance(metrics, dict) or not all(
+        isinstance(metrics.get(window), dict) for window in ("early", "late")
+    ):
+        return
+    st.subheader("Within-run comparison")
+    counts = facts.get("counts") or {}
+    rounds = facts.get("rounds") or []
+    st.text(
+        f"{counts.get('committed_choices', 'Unavailable')} committed choices; "
+        f"{counts.get('executions', 'Unavailable')} executed trades; "
+        f"{sum(isinstance(row, dict) and row.get('complete') is True for row in rounds)} "
+        "completed rounds."
+    )
+    st.dataframe(
+        [
+            {
+                "Window": label,
+                "Needs met": window.get("overall_fulfillment", window.get("energy_fulfillment")),
+                "Execution forecast error": window.get("forecast_error"),
+                "Eligible offers": window.get("forecast_count"),
+                "Country-round samples": window.get(
+                    "country_round_count", window.get("energy_count")
+                ),
+            }
+            for label, window in (
+                ("First four", metrics["early"]),
+                ("Configured final four", metrics["late"]),
+            )
+        ],
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        f"Within-run comparison: {metrics.get('joint_status', 'unavailable')}. "
+        "Engine facts; empty values are unavailable. Descriptive evidence only."
+    )
+    # Definitions only: the complete metrics stay in the facts panel or download.
+    definitions = facts.get("definitions")
+    if isinstance(definitions, dict) and definitions:
+        with st.expander("Metric definitions"):
+            for definition in definitions.values():
+                st.caption(str(definition))
+
+
 def _render_generated_report(report: dict[str, Any]) -> None:
     """Render a validated generated version while keeping fact and prose layers apart."""
     state = str(report.get("state", report.get("status", "saved")))
@@ -413,6 +529,8 @@ def _render_generated_report(report: dict[str, Any]) -> None:
         st.caption(
             "Stopped source capture: caller attestation. The original recorded status is unchanged."
         )
+    if isinstance(facts, dict):
+        _render_within_run_comparison(facts)
     _render_block(narration.get("overview"), title="Overview")
 
     rounds = narration.get("rounds")
@@ -685,7 +803,9 @@ def _render_report_retry(
     report_id = _report_identity(report)
     sections = report.get("sections")
     if report_id is None or not isinstance(sections, list):
-        st.info("This saved report has no recovery plan. Generate a new report from its preview.")
+        st.info(
+            "This saved report has no recovery plan. Load its recording and choose Generate report."
+        )
         return
     next_section = next(
         (section for section in sections if section.get("state") != "accepted"), None
@@ -706,6 +826,15 @@ def _render_report_retry(
     operation_key = f"report_retry_operation:{report_id}"
     consumed_key = f"report_retry_consumed:{report_id}"
     action_busy = busy or bool(st.session_state.get("report_busy", False))
+    own = _own_report_job()
+    if (
+        st.session_state.get(consumed_key, False)
+        and own is not None
+        and own.running
+        and own.operation_id == st.session_state.get(operation_key)
+    ):
+        st.caption("This retry is running in the background; progress is shown above.")
+        return
     if st.session_state.get(consumed_key, False):
         st.info(
             f"This retry attempt ended; the saved report is {report['state']}. "
@@ -717,7 +846,12 @@ def _render_report_retry(
             st.rerun()
         return
     # Clicking Retry report is the explicit paid action (owner decision, ADR 0024).
-    can_retry = not action_busy and capacity_available and load_live_environment is not None
+    can_retry = (
+        not action_busy
+        and report_jobs.active_job() is None
+        and capacity_available
+        and load_live_environment is not None
+    )
     if not st.button("Retry report", key=f"retry_report:{report_id}", disabled=not can_retry):
         return
     assert load_live_environment is not None
@@ -735,8 +869,13 @@ def _render_report_retry(
             narrator_factory=narrator_factory,
             saved_report=report,
         )
-        controller.retry(
-            report_id, operation_id, paid_opt_in=True, on_progress=_progress_reporter()
+        _start_report_job(
+            "retry",
+            operation_id,
+            lambda progress: controller.retry(
+                report_id, operation_id, paid_opt_in=True, on_progress=progress
+            ),
+            "Report retry failed",
         )
         st.session_state["report_selected_id"] = report_id
         st.session_state.pop("report_error", None)
@@ -762,7 +901,35 @@ def _warn_skipped_versions(skipped: list[dict[str, str]], *, kind: str) -> None:
             st.text(f"{str(item.get('report_id', '?'))[:12]}: {item.get('error', 'unverifiable')}")
 
 
-def render_report_preview(
+def _render_frozen_evidence(reports: ReportController, report: dict[str, Any]) -> None:
+    """Resolve the report's evidence references against its frozen recording on request."""
+    references = report.get("references")
+    preview_id = report.get("preview_id")
+    if not isinstance(references, dict) or not references or not isinstance(preview_id, str):
+        return
+    source = report.get("source") or {}
+    with st.expander("Inspect frozen evidence"):
+        st.caption(
+            f"Source SHA-256: {source.get('digest', 'unavailable')}. A reference resolves to "
+            "the retained original recording or to the engine facts built from it."
+        )
+        reference = _select_m4_detail(
+            "Evidence reference",
+            list(references),
+            key=f"report_evidence:{_report_identity(report)}",
+            format_func=lambda value: str((references.get(value) or {}).get("location", value)),
+        )
+        if reference is not None:
+            try:
+                st.json(reports.resolve_reference(preview_id, reference))
+            except (ValueError, OSError, KeyError, TypeError, IndexError):
+                st.error("This reference could not be resolved from the frozen recording.")
+
+
+NO_RUN_HINT = "Load a recorded run to generate its report."
+
+
+def render_report_writer(
     directory: Path,
     *,
     source: bytes | None = None,
@@ -771,279 +938,31 @@ def render_report_preview(
     load_live_environment: Callable[[], None] | None = None,
     narrator_factory: Callable[..., Any] | None = None,
 ) -> None:
-    """Render factual previews and generated reports without paid work on rerun."""
-    st.markdown('<p class="sa-step">Step 1 · Recorded facts</p>', unsafe_allow_html=True)
-    st.caption("Factual preparation for reporting. No AI-written report or model request.")
-    reports = ReportController(directory)
-    run_id = snapshot["run_id"] if snapshot else None
-    generation_source = source if (snapshot or {}).get("source_mode") == "live" else None
-    capture_stopped = not busy and (snapshot or {}).get("status") == "ready"
-    skipped_previews: list[dict[str, str]] = []
-    try:
-        saved = [
-            preview
-            for preview in reports.list_previews(run_id)
-            if isinstance(preview, dict) and "preview_id" not in preview
-        ]
-        skipped_previews = list(getattr(reports, "skipped_versions", []))
-    except (ValueError, OSError, KeyError, TypeError):
-        saved = []
-        st.error(
-            "A saved preview or its frozen evidence is missing or changed. Restore its original files to reopen it."
-        )
-    _warn_skipped_versions(skipped_previews, kind="report version")
-    if st.button(
-        "Prepare factual preview",
-        key="prepare_facts",
-        disabled=busy or source is None or (snapshot or {}).get("source_mode") != "live",
-    ):
-        assert source is not None
-        try:
-            digest = hashlib.sha256(source).hexdigest()
-            preview = next(
-                (
-                    version
-                    for version in saved
-                    if version["source"]["digest"] == digest
-                    and (not capture_stopped or version.get("source_stopped") is True)
-                ),
-                None,
-            )
-            if preview is None:
-                preview = reports.prepare(source, stopped=capture_stopped)
-                saved.append(preview)
-            st.session_state["report_preview_id"] = preview["report_id"]
-            st.session_state.pop("report_preview_error", None)
-        except (ValueError, OSError, KeyError, TypeError):
-            st.session_state["report_preview_error"] = (
-                "This recording could not be prepared. Load a supported, consistent recording and try again. Earlier saved previews are preserved."
-            )
-    if saved:
-        versions = {version["report_id"]: version for version in saved}
-        selected = st.selectbox(
-            "Saved factual preview",
-            list(versions),
-            key=f"saved_fact_version:{run_id}",
-            format_func=lambda identity: (
-                f"{'Complete' if versions[identity]['source']['complete'] else 'Partial'} · "
-                f"{versions[identity]['created_at'][:19]} · {identity[:8]}"
-            ),
-        )
-        if st.button("Open saved factual preview", key="open_facts", disabled=busy):
-            st.session_state["report_preview_id"] = selected
-            st.session_state.pop("report_preview_error", None)
-    if error := st.session_state.get("report_preview_error"):
-        st.error(error)
-    identity = st.session_state.get("report_preview_id")
-    if not identity:
-        st.info(
-            "Factual inspection is optional. Generate from the current recording below, "
-            "or prepare/open a preview to inspect its evidence first."
-        )
-        _render_saved_reports(
-            reports,
-            directory,
-            run_id=run_id,
-            preview=None,
-            source=generation_source,
-            stopped=capture_stopped,
-            busy=busy,
-            load_live_environment=load_live_environment,
-            narrator_factory=narrator_factory,
-            skipped_previews=skipped_previews,
-        )
-        return
-    try:
-        preview = reports.load_preview(identity)
-    except (ValueError, OSError, KeyError, TypeError):
-        st.error(
-            "The saved preview cannot be verified. Its frozen evidence or facts are missing or changed."
-        )
-        return
-    facts = preview["facts"]
-    origin = preview["source"]
-    if run_id is not None and origin["run_id"] != run_id:
-        st.session_state.pop("report_preview_id", None)
-        st.info("Open this recording's facts optionally, or generate its report below.")
-        _render_saved_reports(
-            reports,
-            directory,
-            run_id=run_id,
-            preview=None,
-            source=generation_source,
-            stopped=capture_stopped,
-            busy=busy,
-            load_live_environment=load_live_environment,
-            narrator_factory=narrator_factory,
-            skipped_previews=skipped_previews,
-        )
-        return
-    st.caption(
-        f"{'Complete source' if origin['complete'] else 'Partial source'} · "
-        f"{origin['rules_version']} · Run {origin['run_id'][:12]} · "
-        f"Source status: {origin['status']} · Preparation: {preview['state']}."
-    )
-    if facts["stopping_point"]:
-        stop = facts["stopping_point"]
-        st.warning(
-            _m4_feedback_stopping_message(facts, stop)
-            or (
-                f"Stopped at round {stop['round']}, {stop['pending_step']}. "
-                "Only completed rounds contribute consumption and forecast scores."
-            )
-        )
-    st.write(
-        f"{facts['counts']['committed_choices']} committed choices; {facts['counts']['executions']} executed trades; {len([r for r in facts['rounds'] if r['complete']])} completed rounds."
-    )
-    metrics = facts["metrics"]
-    st.dataframe(
-        [
-            {
-                "Window": label,
-                "Needs met": window.get("overall_fulfillment", window.get("energy_fulfillment")),
-                "Execution forecast error": window["forecast_error"],
-                "Eligible offers": window["forecast_count"],
-                "Country-round samples": window.get(
-                    "country_round_count", window.get("energy_count")
-                ),
-            }
-            for label, window in (
-                ("First four", metrics["early"]),
-                ("Configured last four", metrics["late"]),
-            )
-        ],
-        hide_index=True,
-        width="stretch",
-    )
-    st.caption(
-        f"Within-run comparison: {metrics['joint_status']}. Empty metric values are unavailable."
-    )
-    if _is_m4_facts(facts):
-        _render_m4_fact_summary(facts)
-        _render_m4_inspection(facts, key_prefix=f"m4_preview:{identity}")
-    with st.expander("Official metrics and definitions"):
-        for definition in facts["definitions"].values():
-            st.caption(definition)
-        st.json(facts["metrics"])
-        st.json(facts["totals"])
-    for round_fact in ([] if _is_m4_facts(facts) else facts["rounds"]):
-        with st.expander(
-            f"Round {round_fact['round']} · {'complete' if round_fact['complete'] else 'unfinished'}"
-        ):
-            st.write("Opening state before production")
-            st.json(round_fact["opening"])
-            if "investment_events" in round_fact:
-                st.write("Investment purchases and maturity")
-                st.json(round_fact["investment_events"])
-            st.write("Production")
-            st.json(round_fact["production"])
-            for turn in round_fact["turns"]:
-                action = (turn["choice"] or {}).get("action_id", "No committed choice")
-                response = (
-                    "No recipient response (domestic investment)"
-                    if turn.get("action_kind") == "investment"
-                    else "No recipient response (HOLD)"
-                    if action == "HOLD"
-                    else (turn["response"] or {}).get("decision", "No committed response")
-                )
-                st.write(
-                    f"{turn['actor']}: {action} · {response}"
-                    + (" · pending" if turn["pending"] else "")
-                )
-                if turn.get("action_kind") == "investment":
-                    st.write("Domestic investment purchase and finite horizon")
-                    st.json(
-                        {"investment": turn["investment"], "horizon": turn["investment_horizon"]}
-                    )
-                    st.caption(
-                        "Investment has no recipient response or immediate trade selection gap."
-                    )
-                elif turn.get("negotiation_stages"):
-                    st.write("Bilateral negotiation chronology")
-                    st.json(turn["negotiation_stages"])
-                    st.write("Actual final transfer")
-                    st.json(turn["transfer"])
-                    st.caption(
-                        f"Original execution forecast target: {turn['original_executed']}. "
-                        "Final counter settlement is distinct from original direct execution."
-                    )
-                elif turn["offer"] and action != "HOLD":
-                    offer = turn["offer"]
-                    st.write(
-                        f"{offer['direction']} {offer['quantity']} {offer['resource']} units "
-                        f"with {offer['partner']} at {offer['unit_price']} credits/unit "
-                        f"({offer['payment']} credits). "
-                        f"Settlement: {'executed' if turn['executed'] is True else 'did not execute' if turn['executed'] is False else 'pending'}."
-                    )
-                if turn["comparator"] is not None:
-                    st.caption(
-                        f"Same-state numerical reference: {turn['comparator']['best_action']}; "
-                        f"selection gap {turn['comparator']['selection_gap']:.6g}. "
-                        "The numerical alternative was not executed."
-                    )
-                st.json(turn)
-            if round_fact["consumption"] is None:
-                st.caption(
-                    "Consumption, shortages and closing state are unavailable for this unfinished round."
-                )
-            else:
-                st.write("Consumption and shortages")
-                st.json(round_fact["consumption"])
-                st.write("Closing state")
-                st.json(round_fact["closing"])
-    with st.expander("Inspect frozen evidence"):
-        st.caption(
-            f"Source SHA-256: {origin['digest']}. Evidence resolves to the retained original recording."
-        )
-        if _is_m4_facts(facts):
-            reference = _select_m4_detail(
-                "Evidence reference",
-                list(preview["references"]),
-                key=f"fact_reference:{identity}",
-                format_func=lambda value: preview["references"][value]["location"],
-            )
-        else:
-            reference = st.selectbox(
-                "Evidence reference",
-                list(preview["references"]),
-                key=f"fact_reference:{identity}",
-                format_func=lambda value: preview["references"][value]["location"],
-            )
-        if reference is not None:
-            st.json(reports.resolve_reference(identity, reference))
-    with st.expander("Recorded request attempts"):
-        st.caption(
-            "Transport success alone is not a committed country choice. Forecast rationales and private internal reasoning were not recorded."
-        )
-        if _is_m4_facts(facts):
-            attempts = {row["reference"]: row for row in facts["request_audit"]}
-            st.dataframe(
-                [
-                    {key: row.get(key) for key in ("reference", "country", "stage", "status")}
-                    for row in attempts.values()
-                ],
-                hide_index=True,
-                width="stretch",
-            )
-            selected_attempt = _select_m4_detail(
-                "Recorded request attempt", list(attempts), key=f"m4_preview:{identity}:attempt"
-            )
-            if selected_attempt is not None:
-                st.json(attempts[selected_attempt])
-        else:
-            st.json(facts["request_audit"])
+    """Render the one Generate report action and saved reports without paid work on rerun.
 
+    Generation freezes the recording's facts itself; the generated report shows
+    them beside the writer's prose (owner decision, ADR 0029).
+    """
+    live = (snapshot or {}).get("source_mode") == "live"
+    if snapshot is None:
+        no_source_hint = NO_RUN_HINT
+    elif not live:
+        no_source_hint = "Reports can be generated only from live recordings."
+    else:
+        no_source_hint = (
+            "This run's recording file could not be read, so a report cannot be "
+            "generated. Its saved reports still open."
+        )
     _render_saved_reports(
-        reports,
+        ReportController(directory),
         directory,
-        run_id=run_id,
-        preview=preview,
-        source=generation_source,
-        stopped=capture_stopped,
+        run_id=snapshot["run_id"] if snapshot else None,
+        source=source if live else None,
+        stopped=not busy and (snapshot or {}).get("status") == "ready",
         busy=busy,
         load_live_environment=load_live_environment,
         narrator_factory=narrator_factory,
-        skipped_previews=skipped_previews,
+        no_source_hint=no_source_hint,
     )
 
 
@@ -1052,13 +971,12 @@ def _render_saved_reports(
     directory: Path,
     *,
     run_id: str | None,
-    preview: dict[str, Any] | None,
     source: bytes | None,
     stopped: bool,
     busy: bool,
     load_live_environment: Callable[[], None] | None,
     narrator_factory: Callable[..., Any] | None,
-    skipped_previews: list[dict[str, str]] | None = None,
+    no_source_hint: str = NO_RUN_HINT,
 ) -> None:
     """Show durable generated versions and controls for an explicit paid action."""
     capacity_available = True
@@ -1067,9 +985,7 @@ def _render_saved_reports(
     except (ValueError, OSError, KeyError, TypeError, RuntimeError, AttributeError):
         capacity = {"error": "Shared budget capacity is unavailable."}
     if capacity is None:
-        st.text(
-            "Shared spending ledger: uncapped policy; no numeric allowance until the first paid action"
-        )
+        st.caption("Spending so far: nothing recorded. No spending limit is set.")
     elif (
         isinstance(capacity, dict)
         and capacity.get("remaining") is None
@@ -1077,9 +993,10 @@ def _render_saved_reports(
             isinstance(capacity.get(key), (int, float)) for key in ("spent_estimate", "reserved")
         )
     ):
-        st.text(
-            f"Shared spending: uncapped (known estimate ${float(capacity['spent_estimate']):.3f}; "
-            f"unknown reservations ${float(capacity['reserved']):.3f})"
+        # USD, not "$": a caption is Markdown, and two dollar signs render as math.
+        st.caption(
+            f"Spending so far: USD {float(capacity['spent_estimate']):.3f} known, plus up to "
+            f"USD {float(capacity['reserved']):.3f} not yet confirmed. No spending limit is set."
         )
     elif isinstance(capacity, dict) and all(
         isinstance(capacity.get(key), (int, float))
@@ -1100,19 +1017,9 @@ def _render_saved_reports(
     try:
         saved_reports = reports.list_reports(run_id)
     except (ValueError, OSError, KeyError, TypeError):
-        st.error(
-            "Saved generated reports could not be loaded. Earlier factual previews remain available."
-        )
+        st.error("Saved reports could not be loaded. Their files were not changed.")
         return
-    already_shown = {item.get("report_id") for item in skipped_previews or []}
-    _warn_skipped_versions(
-        [
-            item
-            for item in getattr(reports, "skipped_versions", [])
-            if item.get("report_id") not in already_shown
-        ],
-        kind="generated report version",
-    )
+    _warn_skipped_versions(list(getattr(reports, "skipped_versions", [])), kind="report version")
     if not isinstance(saved_reports, list):
         saved_reports = []
     reports_by_id = {
@@ -1123,10 +1030,7 @@ def _render_saved_reports(
         and (identity := _report_identity(item)) is not None
     }
 
-    st.markdown('<p class="sa-step">Step 2 · AI-written report</p>', unsafe_allow_html=True)
-    st.caption(
-        "Generated prose is a separate, paid reporting step. Loading a saved version is offline and does not call a model."
-    )
+    job_running = _render_report_job()
     selected_report_id = st.session_state.get("report_selected_id")
     if reports_by_id:
         selected_report_id = st.selectbox(
@@ -1147,19 +1051,17 @@ def _render_saved_reports(
         st.session_state.pop("report_selected_id", None)
 
     estimate: dict[str, Any] | None = None
-    preview_id = _report_identity(preview) if preview else None
-    source_digest = hashlib.sha256(source).hexdigest() if source is not None else None
-    action_identity = source_digest or preview_id
-    if action_identity:
+    if source is not None:
+        source_digest = hashlib.sha256(source).hexdigest()
         try:
             estimator = ReportController(
                 directory,
                 narrator=_make_narrator(narrator_factory, build_client=False),
             )
-            estimate_value = (
-                estimator.estimate_source(source, stopped=stopped)
-                if source is not None
-                else estimator.estimate(str(preview_id))
+            # Only the default narrator is cached; an injected one may price differently.
+            estimate_value = _estimate_source(
+                estimator, directory, source, stopped=stopped,
+                cacheable=narrator_factory is None,
             )
             if isinstance(estimate_value, dict):
                 estimate = estimate_value
@@ -1180,17 +1082,19 @@ def _render_saved_reports(
                 initial = estimate.get("initial_estimate_usd")
                 maximum = estimate.get("maximum_estimate_usd")
                 if isinstance(initial, (int, float)) and isinstance(maximum, (int, float)):
+                    sections = estimate.get("section_count")
                     st.caption(
-                        f"Estimated reporting cost: USD {float(initial):.4f} initially; "
-                        f"up to USD {float(maximum):.4f} {_repair_bound_text(estimate)}."
-                    )
-                    if isinstance(estimate.get("section_count"), int):
-                        st.caption(
-                            f"Planned bounded narration sections: {estimate['section_count']}. All recorded turns remain covered."
+                        f"Estimated cost USD {float(initial):.2f}, up to USD "
+                        f"{float(maximum):.2f} {_repair_bound_text(estimate)}"
+                        + (
+                            f" · {sections} sections covering every recorded turn."
+                            if isinstance(sections, int)
+                            else "."
                         )
+                    )
 
-        operation_key = f"report_operation:{action_identity}"
-        completed_key = f"report_completed_operation:{action_identity}"
+        operation_key = f"report_operation:{source_digest}"
+        completed_key = f"report_completed_operation:{source_digest}"
         if st.session_state.get(completed_key, False):
             attempted = next(
                 (
@@ -1201,7 +1105,12 @@ def _render_saved_reports(
                 None,
             )
             attempt_state = attempted.get("state") if attempted else None
-            if attempt_state == "complete":
+            own = _own_report_job()
+            if own is not None and own.running and own.operation_id == st.session_state.get(
+                operation_key
+            ):
+                st.caption("This generation is running in the background; progress is shown above.")
+            elif attempt_state == "complete":
                 st.info(
                     "This paid generation attempt is complete. Re-arm explicitly to generate another version."
                 )
@@ -1223,8 +1132,8 @@ def _render_saved_reports(
                 )
             if st.button(
                 "Generate another report",
-                key=f"rearm_report:{action_identity}",
-                disabled=busy or attempt_state == "generating",
+                key=f"rearm_report:{source_digest}",
+                disabled=busy or job_running or attempt_state == "generating",
             ):
                 st.session_state.pop(operation_key, None)
                 st.session_state.pop(completed_key, None)
@@ -1235,58 +1144,44 @@ def _render_saved_reports(
             can_generate = (
                 not busy
                 and not st.session_state.get("report_busy", False)
+                and not job_running
                 and load_live_environment is not None
                 and capacity_available
                 and bool(estimate is None or estimate.get("supported", True))
             )
             if st.button(
                 "Generate report",
-                key=f"generate_report:{action_identity}",
+                key=f"generate_report:{source_digest}",
                 disabled=not can_generate,
             ):
                 assert load_live_environment is not None
                 operation_id = st.session_state.get(operation_key)
                 if not isinstance(operation_id, str):
-                    operation_id = f"report-{action_identity}-{uuid.uuid4().hex}"
+                    operation_id = f"report-{source_digest}-{uuid.uuid4().hex}"
                     st.session_state[operation_key] = operation_id
                 # Mark the operation consumed before any external work. A queued duplicate
                 # click therefore cannot silently dispatch a second paid request.
                 st.session_state[completed_key] = True
                 st.session_state["report_busy"] = True
                 try:
-                    if source is not None:
-                        # Freeze only on this explicit action, reusing verified evidence
-                        # when optional inspection already prepared these exact bytes.
-                        prepared = next(
-                            (
-                                item
-                                for item in reports.list_previews(run_id)
-                                if "preview_id" not in item
-                                and item["source"]["digest"] == source_digest
-                                and (not stopped or item.get("source_stopped") is True)
-                            ),
-                            None,
-                        )
-                        if prepared is None:
-                            prepared = reports.prepare(source, stopped=stopped)
-                        preview_id = prepared["report_id"]
-                    if preview_id is None:
-                        raise ValueError("A validated frozen recording is required.")
+                    # Credentials are checked first, so a refused click freezes nothing.
                     controller = _make_live_report_controller(
                         directory,
                         load_live_environment=load_live_environment,
                         narrator_factory=narrator_factory,
                     )
-                    generated = controller.generate(
-                        preview_id,
+                    # Freeze only on this explicit action, reusing a verified earlier
+                    # preparation of these exact bytes.
+                    prepared = reports.prepared_source(source, stopped=stopped)
+                    frozen_id = str(prepared["report_id"])
+                    _start_report_job(
+                        "generate",
                         operation_id,
-                        paid_opt_in=True,
-                        on_progress=_progress_reporter(),
+                        lambda progress: controller.generate(
+                            frozen_id, operation_id, paid_opt_in=True, on_progress=progress
+                        ),
+                        "Report generation failed",
                     )
-                    new_id = _report_identity(generated) if isinstance(generated, dict) else None
-                    if new_id is None:
-                        raise ValueError("generated report did not return a report identity")
-                    st.session_state["report_selected_id"] = new_id
                     st.session_state.pop("report_error", None)
                 except (ValueError, OSError, RuntimeError, KeyError, TypeError) as generation_error:
                     st.session_state["report_error"] = _safe_error(
@@ -1295,6 +1190,8 @@ def _render_saved_reports(
                 finally:
                     st.session_state["report_busy"] = False
                 st.rerun()
+    else:
+        st.caption(no_source_hint)
     if error := st.session_state.get("report_error"):
         st.error(error)
 
@@ -1324,6 +1221,7 @@ def _render_saved_reports(
         narrator_factory=narrator_factory,
     )
     _render_generated_report(selected_report)
+    _render_frozen_evidence(reports, selected_report)
     if selected_report.get("state") == "complete":
         m4 = _is_m4_facts(selected_report.get("facts"))
         packages_key = f"m4_report:{selected_report_id}:packages"

@@ -290,6 +290,31 @@ class ReportController:
         _VersionWriter(self.directory / "versions").save(preview)
         return preview
 
+    def prepared_source(self, source: bytes | str, *, stopped: bool = False) -> dict[str, Any]:
+        """Reuse a verified preparation of these exact bytes, or prepare one.
+
+        Generated versions and other sources are skipped by their stored source
+        digest before verification. ``stopped`` has the same meaning as in
+        ``prepare``; a stopped capture reuses only a preparation that attested it.
+        An unverifiable version is never reused; listings report it.
+        """
+        raw = source.encode("utf-8") if isinstance(source, str) else source
+        digest = hashlib.sha256(raw).hexdigest()
+        for path in sorted((self.directory / "versions").glob("*.json")):
+            try:
+                _, stored = self._read_stored(path.stem)
+                if (
+                    not isinstance(stored, dict)
+                    or "preview_id" in stored
+                    or (stored.get("source") or {}).get("digest") != digest
+                    or (stopped and stored.get("source_stopped") is not True)
+                ):
+                    continue
+                return self.load_preview(path.stem)
+            except (ValueError, OSError, KeyError, TypeError, AttributeError):
+                continue
+        return self.prepare(raw, stopped=stopped)
+
     def _source_preview(
         self, source: bytes | str, *, stopped: bool
     ) -> tuple[bytes, dict[str, Any]]:
@@ -586,7 +611,7 @@ class ReportController:
         """Validate and estimate current bytes without saving evidence or a version.
 
         The capture attestation has the same meaning as ``prepare``. This read-only
-        preflight lets a caller show Generate before optional factual inspection;
+        preflight lets a caller show Generate's estimate on render without saving;
         the explicit action must still freeze the exact source before inference.
         """
         _, preview = self._source_preview(source, stopped=stopped)

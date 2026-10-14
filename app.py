@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -30,13 +31,8 @@ from sovereign_agents.config import (
 from sovereign_agents.dashboard import (
     chronological_turn_rows,
     country_name,
-    met_fraction,
-    outcome_label,
     render_config_preview,
-    render_exchange,
-    render_m1_country_state,
-    render_m1_performance,
-    render_progress,
+    render_country_table,
     render_round_end,
     render_turn_details,
     round_turns,
@@ -48,17 +44,27 @@ from sovereign_agents.providers import (
     country_request_timeout_needs_extension,
     extend_country_request_timeout,
 )
+from sovereign_agents.recordings import (
+    attempt_row,
+    conditions_label,
+    recording_label,
+    started_label,
+    status_label,
+    summarize_recording,
+)
 from sovereign_agents.recovery_guidance import recovery_guidance
-from sovereign_agents.report_dashboard import render_report_preview
+from sovereign_agents.report_dashboard import render_report_writer
+from sovereign_agents.results_view import render_results
 from sovereign_agents.situation_room import (
     available_rounds,
+    condition_events,
     provider_model_ids,
     render_live_situation,
     render_round_stage,
     render_situation_overview,
     render_welcome,
 )
-from sovereign_agents.theme import APP_CSS
+from sovereign_agents.theme import APP_CSS, facts, section
 from sovereign_agents.trace import (
     MAX_TRACE_BYTES,
     RunInUseError,
@@ -66,21 +72,12 @@ from sovereign_agents.trace import (
     encode_trace,
     ensure_not_ahead_of_disk,
     read_trace_bytes,
-    read_trace_text,
     resolve_runs_dir,
     run_lock,
 )
 
 st.set_page_config(page_title="Sovereign Agents", page_icon="⚡", layout="wide")
 st.markdown(APP_CSS, unsafe_allow_html=True)
-
-
-def number(value: float | None, digits: int = 3) -> str:
-    return "Unavailable" if value is None else f"{value:.{digits}f}"
-
-
-def percentage(value: float | None) -> str:
-    return "Unavailable" if value is None else f"{value:.2%}"
 
 
 # Chosen before any ledger, trace or report is opened. A directory named only in
@@ -121,50 +118,39 @@ def load_live_replay(text: str) -> EpisodeController:
     return recorded
 
 
-def saved_live_paths() -> list[Path]:
-    paths = []
+@st.cache_data(show_spinner="Reading recordings…", max_entries=1024)
+def _recording_summary(path: str, modified_ns: int, size: int) -> dict[str, Any] | None:
+    # Keyed by size and modification time, so a changed file is validated again.
+    del modified_ns, size
+    return summarize_recording(Path(path))
+
+
+def saved_recordings() -> list[tuple[Path, dict[str, Any]]]:
+    """Valid recordings, most recently started first, with their display summaries."""
+    found = []
     for path in (run_directory() / "traces").glob("*.json"):
         try:
-            load_live_replay(read_trace_text(path))
-        except Exception:  # one malformed recording must not hide the others
+            status = path.stat()
+        except OSError:
             continue
-        paths.append(path)
-    return sorted(paths, key=lambda path: path.stat().st_mtime, reverse=True)
+        summary = _recording_summary(str(path), status.st_mtime_ns, status.st_size)
+        if summary is not None:
+            found.append((summary["created_at"], status.st_mtime, path, summary))
+    found.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return [(path, summary) for _, _, path, summary in found]
+
+
+def saved_live_recordings() -> list[tuple[Path, dict[str, Any]]]:
+    return [item for item in saved_recordings() if item[1]["source_mode"] == "live"]
 
 
 def recorded_attempts() -> list[dict[str, Any]]:
-    attempts = []
-    for path in (run_directory() / "traces").glob("*.json"):
-        try:
-            recorded = EpisodeController.load_replay(read_trace_text(path)).snapshot()
-        except Exception:  # one malformed recording must not hide the others
-            continue
-        if recorded["source_mode"] != "live" or not recorded["requests"]:
-            continue
-        attempts.append(
-            {
-                "Run": recorded["run_id"],
-                "Created": recorded.get("created_at", ""),
-                # One text type per column: Arrow cannot mix numbers with "legacy".
-                "Version": str(recorded.get("metadata", {}).get("config_version", "legacy")),
-                "Output limit": (recorded.get("metadata", {}).get("provider") or {}).get(
-                    "max_output_tokens"
-                ),
-                "Input limit": (recorded.get("metadata", {}).get("provider") or {}).get(
-                    "max_input_bytes"
-                ),
-                "Rounds": len(recorded["rounds"]),
-                "Configured rounds": recorded["config"]["rounds"],
-                "Status": recorded["status"],
-                "Rules": recorded["config"].get("rules_version", "v1"),
-                "Needs-met change": recorded["metrics"].get(
-                    "overall_improvement", recorded["metrics"].get("energy_improvement")
-                ),
-                "Forecast improvement": recorded["metrics"]["forecast_improvement"],
-                "Joint comparison": recorded["metrics"]["joint_status"],
-            }
-        )
-    return sorted(attempts, key=lambda attempt: attempt["Created"])
+    attempts = [
+        summary
+        for _, summary in saved_recordings()
+        if summary["source_mode"] == "live" and summary["request_count"]
+    ]
+    return [attempt_row(summary) for summary in sorted(attempts, key=lambda item: item["created_at"])]
 
 
 def new_episode(config: EpisodeConfig | M1EpisodeConfig) -> EpisodeController:
@@ -185,12 +171,34 @@ def new_episode(config: EpisodeConfig | M1EpisodeConfig) -> EpisodeController:
 
 def report_writer_intro() -> None:
     st.markdown(
-        '<section class="sa-report-intro"><p class="sa-report-title">Report writer</p>'
-        "<p>An AI writer explains a recorded run in plain language, using only its verified "
-        "facts. <b>1.</b> Prepare the recorded facts (free). <b>2.</b> Generate the report "
-        "(a paid request). Saved reports reopen without new requests.</p></section>",
+        '<section class="sa-report-intro"><p>An AI writer explains a recorded run in plain '
+        "language, citing only its verified facts. Generating a report is paid; reopening a "
+        "saved one is free.</p></section>",
         unsafe_allow_html=True,
     )
+
+
+def open_recording(path: Path) -> None:
+    raw = read_trace_bytes(path)
+    text = raw.decode("utf-8")
+    st.session_state["episode"] = load_live_replay(text)
+    st.session_state["loaded_text"] = text
+    st.session_state["loaded_source_bytes"] = raw
+    st.session_state["opened_run"] = st.session_state["episode"].run_id
+    st.query_params["run"] = st.session_state["episode"].run_id
+
+
+def close_run() -> None:
+    episode = st.session_state.get("episode")
+    if episode is not None and episode.snapshot()["mode"] != "replay":
+        try:
+            with exclusive_run(episode):
+                episode.export()
+        except (RunInUseError, StaleRunError):
+            pass  # the saved copy is newer or in use; keep it as it is
+    for key in ("episode", "loaded_text", "loaded_source_bytes"):
+        st.session_state.pop(key, None)
+    clear_recording_link()
 
 
 def perform(action: Callable[[], Any]) -> None:
@@ -211,6 +219,11 @@ def perform(action: Callable[[], Any]) -> None:
         )
     finally:
         st.session_state["busy"] = False
+
+
+def remember_choice(widget_key: str, memory_key: str) -> None:
+    """Keep a lazily rendered view open across reruns that do not report its state."""
+    st.session_state[memory_key] = st.session_state[widget_key]
 
 
 def request_action(name: str) -> None:
@@ -419,9 +432,72 @@ st.markdown(
 requested = st.session_state.pop("requested_action", None)
 busy = st.session_state.get("busy", False) or requested is not None
 selected_config: M4FullNotebookEpisodeConfig | None = None
+recordings = saved_live_recordings()
+if isinstance(requested, str) and requested.startswith("open:"):
+    # An Open button on the start page names its recording.
+    chosen = next(
+        (path for path, summary in recordings if summary["run_id"] == requested[5:]), None
+    )
+    if chosen is not None:
+        perform(partial(open_recording, chosen))
+    st.rerun()
+if requested == "close":
+    perform(close_run)
+    st.rerun()
 # Actions for the open run are filled in once it is known, but shown first.
 run_actions = st.sidebar.container()
 with st.sidebar:
+    st.subheader("Recordings")
+    if recordings:
+        labels = {path: recording_label(summary) for path, summary in recordings}
+        selected_path = st.selectbox(
+            "Recording", list(labels), format_func=lambda path: labels[path]
+        )
+        st.button(
+            "Load saved run",
+            key="load_saved",
+            disabled=busy,
+            on_click=request_action,
+            args=("load_saved",),
+        )
+        if requested == "load_saved" and selected_path is not None:
+            perform(partial(open_recording, selected_path))
+            st.rerun()
+    with st.expander("Open a run file"):
+        uploaded_run = st.file_uploader("Exported run (JSON)", type=["json"])
+        if uploaded_run is not None:
+            st.button(
+                "Load uploaded run",
+                key="load_uploaded",
+                disabled=busy,
+                on_click=request_action,
+                args=("load_uploaded",),
+            )
+        if uploaded_run is not None and requested == "load_uploaded":
+
+            def load_uploaded() -> None:
+                assert uploaded_run is not None
+                if uploaded_run.size > MAX_TRACE_BYTES:
+                    raise ValueError("Run exceeds the 25 MB import limit.")
+                raw = uploaded_run.getvalue()
+                text = raw.decode("utf-8")
+                st.session_state["episode"] = load_live_replay(text)
+                st.session_state["loaded_text"] = text
+                st.session_state["loaded_source_bytes"] = raw
+                # The ?run= link reopens the local trace, so offer it only for that exact copy.
+                run_id = st.session_state["episode"].run_id
+                try:
+                    local_matches = read_trace_bytes(run_directory() / "traces" / f"{run_id}.json") == raw
+                except (ValueError, OSError):
+                    local_matches = False
+                if local_matches:
+                    st.session_state["opened_run"] = run_id
+                    st.query_params["run"] = run_id
+                else:
+                    clear_recording_link()
+
+            perform(load_uploaded)
+            st.rerun()
     st.subheader("New run")
     # Old Streamlit sessions may still carry these keys. They describe a
     # historical UI choice, not the active episode, so discard them before
@@ -436,7 +512,7 @@ with st.sidebar:
             "stable": "Stable conditions",
         }[value],
     )
-    settings = st.expander("Run settings")
+    settings = st.expander("Advanced settings")
     # Shown under the folded settings, so a disabled Initialize always has a visible reason.
     settings_error: str | None = None
     with settings:
@@ -559,6 +635,7 @@ with st.sidebar:
                 settings_error = "Turn-order and condition-event seeds must be integers."
     if settings_error:
         st.error(settings_error)
+    st.caption("Starting a run makes paid model requests.")
     # Clicking a run action is the explicit paid action (owner decision, ADR 0024).
     st.button(
         "Initialize new run",
@@ -577,86 +654,76 @@ with st.sidebar:
             prepared_config = replace(prepared_config, event_seed=None, external_events=())
         perform(lambda: initialize(prepared_config))
         st.rerun()
-    st.subheader("Recordings")
-    paths = saved_live_paths()
-    if paths:
-        selected_path = st.selectbox("Saved trace", paths, format_func=lambda path: path.stem[:12])
-        st.button(
-            "Load saved run",
-            key="load_saved",
-            disabled=busy,
-            on_click=request_action,
-            args=("load_saved",),
-        )
-        if requested == "load_saved":
 
-            def load_saved() -> None:
-                raw = read_trace_bytes(selected_path)
-                text = raw.decode("utf-8")
-                st.session_state["episode"] = load_live_replay(text)
-                st.session_state["loaded_text"] = text
-                st.session_state["loaded_source_bytes"] = raw
-                st.session_state["opened_run"] = st.session_state["episode"].run_id
-                st.query_params["run"] = st.session_state["episode"].run_id
 
-            perform(load_saved)
-            st.rerun()
-    with st.expander("Load from file"):
-        uploaded_run = st.file_uploader("Load exported run", type=["json"])
-        if uploaded_run is not None:
-            st.button(
-                "Load uploaded run",
-                key="load_uploaded",
-                disabled=busy,
-                on_click=request_action,
-                args=("load_uploaded",),
-            )
-        if uploaded_run is not None and requested == "load_uploaded":
-
-            def load_uploaded() -> None:
-                assert uploaded_run is not None
-                if uploaded_run.size > MAX_TRACE_BYTES:
-                    raise ValueError("Run exceeds the 25 MB import limit.")
-                raw = uploaded_run.getvalue()
-                text = raw.decode("utf-8")
-                st.session_state["episode"] = load_live_replay(text)
-                st.session_state["loaded_text"] = text
-                st.session_state["loaded_source_bytes"] = raw
-                # The ?run= link reopens the local trace, so offer it only for that exact copy.
-                run_id = st.session_state["episode"].run_id
-                try:
-                    local_matches = read_trace_bytes(run_directory() / "traces" / f"{run_id}.json") == raw
-                except (ValueError, OSError):
-                    local_matches = False
-                if local_matches:
-                    st.session_state["opened_run"] = run_id
-                    st.query_params["run"] = run_id
+def render_recording_list(items: list[tuple[Path, dict[str, Any]]]) -> None:
+    """Newest recordings as rows a viewer can open with one click."""
+    for _, summary in items:
+        with st.container(border=True):
+            info, numbers, action = st.columns([5, 5, 1.4], vertical_alignment="center")
+            with info:
+                st.markdown(
+                    f"**{started_label(summary['created_at'])}** · {conditions_label(summary)}  \n"
+                    f"{summary['rounds_done']}/{summary['rounds_total']} rounds · "
+                    f"{status_label(summary)}"
+                )
+            with numbers:
+                early, late = summary["needs_early"], summary["needs_late"]
+                if early is not None and late is not None:
+                    error_early, error_late = summary["forecast_early"], summary["forecast_late"]
+                    st.markdown(
+                        f"Needs met {early:.0%} → {late:.0%}"
+                        + (
+                            f"  \nForecast error {error_early:.2f} → {error_late:.2f}"
+                            if error_early is not None and error_late is not None
+                            else ""
+                        )
+                    )
+                elif (summary["rounds_total"] or 0) < 8:
+                    st.caption("Too few rounds to compare.")
                 else:
-                    clear_recording_link()
+                    st.caption("First or last four rounds not finished.")
+            with action:
+                st.button(
+                    "Open",
+                    key=f"open:{summary['run_id']}",
+                    disabled=busy,
+                    on_click=request_action,
+                    args=(f"open:{summary['run_id']}",),
+                )
 
-            perform(load_uploaded)
-            st.rerun()
 
 if "episode" not in st.session_state:
     render_welcome()
     if st.session_state.get("ui_error"):
         st.error(st.session_state["ui_error"])
-if selected_config is not None:
-    # The settings Initialize new run will use, checkable before that paid action.
-    # With a run open they describe the next run, not the one shown below.
-    with st.expander(
-        "Selected configuration preview"
-        if "episode" not in st.session_state
-        else "Configuration preview for the next new run"
-    ):
-        render_config_preview(selected_config)
-if "episode" not in st.session_state:
-    report_writer_intro()
-    render_report_preview(
-        run_directory() / "reports",
-        busy=busy,
-        load_live_environment=load_live_environment,
+    section("Recordings")
+    if recordings:
+        render_recording_list(recordings[:6])
+        if len(recordings) > 6:
+            with st.expander(f"{len(recordings) - 6} older recordings"):
+                render_recording_list(recordings[6:])
+    else:
+        st.info("No recordings yet. Start a new run from the sidebar.")
+    if selected_config is not None:
+        # The settings Initialize new run will use, checkable before that paid action.
+        with st.expander("What a new run starts with"):
+            render_config_preview(selected_config)
+    saved_reports = st.expander(
+        "Saved reports",
+        expanded=bool(st.session_state.get("last_start_reports", False)),
+        key="start_reports",
+        on_change=remember_choice,
+        args=("start_reports", "last_start_reports"),
     )
+    if saved_reports.open:
+        with saved_reports:
+            report_writer_intro()
+            render_report_writer(
+                run_directory() / "reports",
+                busy=busy,
+                load_live_environment=load_live_environment,
+            )
     st.stop()
 
 episode: EpisodeController = st.session_state["episode"]
@@ -671,8 +738,6 @@ def show_progress(current: dict[str, Any]) -> None:
     # Called by the controller as each request finishes; it only redraws.
     with activity_area.container():
         render_live_situation(current)
-        with st.expander("Current exchange detail", expanded=False):
-            render_progress(current)
 
 
 with run_actions:
@@ -731,15 +796,20 @@ with run_actions:
             args=("reset",),
         )
         if not reset_allowed:
-            st.caption(
-                "Historical runs keep their recorded rules. Use Initialize new run for current M4."
-            )
+            st.caption("This recording uses older rules. Use Initialize new run instead.")
         st.download_button(
             "Download run JSON",
             data=encode_trace(snapshot),
             file_name=f"{snapshot['run_id']}.json",
             mime="application/json",
             on_click="ignore",
+        )
+        st.button(
+            "Close run",
+            key="close_run",
+            disabled=busy,
+            on_click=request_action,
+            args=("close",),
         )
     st.divider()
 
@@ -792,24 +862,7 @@ with run_actions:
         perform(resume_saved)
         st.rerun()
 
-if snapshot["mode"] == "replay":
-    label = "Recorded real-model run" if snapshot["requests"] else "Recorded live setup"
-else:
-    label = f"Live inference: {len(snapshot['countries'])} LLM-controlled countries"
-completed = len(snapshot["rounds"])
-run_details = (
-    f"{label} · {completed}/{snapshot['config']['rounds']} rounds completed · "
-    f"rules {snapshot['config'].get('rules_version', 'v1')} · "
-    f"turn-order seed {snapshot['config']['seed']} · "
-    f"model {snapshot.get('model_id', 'recorded')} · status {snapshot['status']}"
-)
-if snapshot["source_mode"] == "live":
-    # The provider's own model IDs are the visible evidence of genuine inference.
-    returned_models = provider_model_ids(snapshot)
-    if returned_models:
-        run_details += " · provider-returned model IDs: " + ", ".join(returned_models)
 rounds_shown = available_rounds(snapshot)
-selected_round: int | None = None
 with activity_area.container():
     if st.session_state.get("ui_error"):
         st.error(st.session_state["ui_error"])
@@ -824,32 +877,6 @@ with activity_area.container():
         with st.expander("How to recover"):
             st.caption(recovery_guidance(snapshot))
     render_situation_overview(snapshot)
-    picker, details = st.columns([1, 4], vertical_alignment="center")
-    with details:
-        st.caption(run_details)
-    if not rounds_shown:
-        st.info(
-            "No turns are recorded yet."
-            + (
-                " Resume the run from the sidebar to continue it."
-                if read_only and snapshot["status"] != "complete"
-                else " Press Run remaining rounds in the sidebar to start."
-                if not read_only and snapshot["status"] == "ready"
-                else ""
-            )
-        )
-        render_round_stage(snapshot, int(snapshot.get("round") or 1))
-    else:
-        with picker:
-            selected_round = st.selectbox(
-                "Round",
-                rounds_shown,
-                index=len(rounds_shown) - 1,
-                format_func=lambda value: f"Round {value}",
-                key=f"activity_round:{snapshot['run_id']}:{len(snapshot['turns'])}",
-                label_visibility="collapsed",
-            )
-        render_round_stage(snapshot, selected_round)
 if (
     snapshot["mode"] != "replay"
     and isinstance(episode.adapter, OpenAIAdapter)
@@ -857,189 +884,160 @@ if (
 ):
     st.warning("Live credentials will be checked when you explicitly start or resume inference.")
 
-report_area = st.container()
-inspector, countries, performance, history, notebooks = st.tabs(
-    [
-        "Turn inspector",
-        "Country state",
-        "Performance",
-        "History and observations",
-        "Strategy notebooks",
-    ]
+# Each view renders only while it is open, so reading one never pays for the others.
+watch, results, report, audit = st.tabs(
+    ["Watch", "Results", "Report", "Audit"],
+    key="view",
+    default=st.session_state.get("last_view", "Watch"),
+    on_change=remember_choice,
+    args=("view", "last_view"),
 )
-with inspector:
-    if selected_round is None:
-        st.caption("Turn details appear here after the first country turn.")
-    else:
-        turns = round_turns(snapshot, selected_round)
-        selected_actor = st.radio(
-            "Country turn",
-            [turn["actor"] for turn in turns],
-            index=len(turns) - 1,
-            format_func=lambda code: country_name(snapshot, code),
-            horizontal=True,
-            key=f"activity_turn:{snapshot['run_id']}:{selected_round}:{len(turns)}",
-        )
-        selected_turn = next(turn for turn in turns if turn["actor"] == selected_actor)
-        position = next(
-            index + 1 for index, turn in enumerate(turns) if turn["actor"] == selected_actor
-        )
-        current_turn = (snapshot.get("pending") or {}).get("current_turn")
-        render_exchange(snapshot, selected_turn, position, active=selected_turn is current_turn)
-        render_turn_details(snapshot, selected_turn)
-        render_round_end(snapshot, selected_round)
-        with st.expander("All turns in this round"):
-            for index, turn in enumerate(turns, 1):
-                st.write(
-                    f"**Turn {index} · {country_name(snapshot, turn['actor'])}:** {outcome_label(turn)}"
+if watch.open:
+    with watch:
+        if not rounds_shown:
+            st.info(
+                "No turns are recorded yet."
+                + (
+                    " Resume the run from the sidebar to continue it."
+                    if read_only and snapshot["status"] != "complete"
+                    else " Press Run remaining rounds in the sidebar to start."
+                    if not read_only and snapshot["status"] == "ready"
+                    else ""
                 )
-with countries:
-    if snapshot.get("schema_version") in (2, 3, 4, 5, 6, 7, 8):
-        render_m1_country_state(snapshot)
+            )
+            render_round_stage(snapshot, int(snapshot.get("round") or 1))
+        else:
+            event_rounds = {event["round"] for event in condition_events(snapshot)}
+            round_key = f"activity_round:{snapshot['run_id']}:{len(snapshot['turns'])}"
+            if len(rounds_shown) <= 24:
+                # One click per round; ◆ marks a round in which conditions changed.
+                selected_round = st.segmented_control(
+                    "Round",
+                    rounds_shown,
+                    default=rounds_shown[-1],
+                    required=True,
+                    format_func=lambda value: f"{value} ◆" if value in event_rounds else str(value),
+                    key=round_key,
+                )
+            else:
+                selected_round = st.selectbox(
+                    "Round",
+                    rounds_shown,
+                    index=len(rounds_shown) - 1,
+                    format_func=lambda value: f"Round {value}",
+                    key=round_key,
+                )
+            if event_rounds:
+                st.caption("◆ Conditions changed in that round.")
+            render_round_stage(snapshot, selected_round)
+            section("Look inside a turn")
+            turns = round_turns(snapshot, selected_round)
+            selected_actor = st.radio(
+                "Country turn",
+                [turn["actor"] for turn in turns],
+                index=len(turns) - 1,
+                format_func=lambda code: country_name(snapshot, code),
+                horizontal=True,
+                key=f"activity_turn:{snapshot['run_id']}:{selected_round}:{len(turns)}",
+            )
+            selected_turn = next(turn for turn in turns if turn["actor"] == selected_actor)
+            render_turn_details(snapshot, selected_turn)
+            render_round_end(snapshot, selected_round)
+
+if results.open:
+    with results:
+        render_results(snapshot)
+
+if report.open:
+    with report:
+        report_source: bytes | None = None
+        if snapshot["source_mode"] == "live":
+            if snapshot["mode"] == "replay":
+                report_source = st.session_state.get("loaded_source_bytes")
+            else:
+                try:
+                    report_source = read_trace_bytes(
+                        run_directory() / "traces" / f"{snapshot['run_id']}.json"
+                    )
+                except (ValueError, OSError, UnicodeError):
+                    pass
+        report_writer_intro()
+        with st.spinner("Checking saved reports…"):
+            render_report_writer(
+                run_directory() / "reports",
+                source=report_source,
+                snapshot=snapshot,
+                busy=busy,
+                load_live_environment=load_live_environment,
+            )
+
+if audit.open:
+    with audit:
+        from sovereign_agents.notebook_dashboard import render_notebooks
+
+        section("This run")
+        returned_models = provider_model_ids(snapshot) if snapshot["source_mode"] == "live" else []
+        facts(
+            [
+                (label, value)
+                for label, value in (
+                    (
+                        "Source",
+                        (
+                            "Recorded real-model run"
+                            if snapshot["requests"]
+                            else "Recorded live setup"
+                        )
+                        if snapshot["mode"] == "replay"
+                        else f"Live inference: {len(snapshot['countries'])} LLM-controlled countries",
+                    ),
+                    ("Started", started_label(snapshot.get("created_at", ""))),
+                    ("Rounds", f"{len(snapshot['rounds'])}/{snapshot['config']['rounds']}"),
+                    ("Status", snapshot["status"]),
+                    ("Conditions", (snapshot["config"].get("scenario") or "not applicable")),
+                    ("Configuration version", snapshot["config"].get("version", 1)),
+                    ("Turn-order seed", snapshot["config"]["seed"]),
+                    ("Configured model", snapshot.get("model_id", "recorded")),
+                    (
+                        "Model IDs returned by the provider",
+                        ", ".join(returned_models) or "none recorded",
+                    ),
+                    ("Model requests", len(snapshot["requests"])),
+                    ("Run ID", snapshot["run_id"]),
+                )
+            ]
+        )
+        section("Countries now")
+        render_country_table(snapshot)
         if snapshot.get("schema_version") in (3, 4, 5, 6, 7, 8):
             render_development_state(snapshot)
-    else:
-        st.caption(
-            "Current world balances at the saved checkpoint. The interaction above shows state at that turn."
+        section("Every turn")
+        st.dataframe(chronological_turn_rows(snapshot), hide_index=True, width="stretch")
+        section("What each country saw")
+        country = st.selectbox(
+            "Country",
+            list(snapshot["countries"]),
+            format_func=lambda code: country_name(snapshot, code),
+            key="audit_country",
         )
-        latest_round = snapshot["rounds"][-1]["countries"] if snapshot["rounds"] else {}
-        for column, (code, state) in zip(st.columns(4), snapshot["countries"].items(), strict=True):
-            with column.container(border=True):
-                st.markdown(f"#### {state['name']}")
-                profile = "Importer" if state["production"] < state["need"] else "Exporter"
-                st.caption(f"{profile}. LLM controller.")
-                st.metric("Energy in reserve", state["energy"])
-                st.write(f"{state['credits']} credits")
-                st.caption(f"Produces {state['production']}; needs {state['need']} each round.")
-                if code in latest_round:
-                    outcome = latest_round[code]
-                    st.progress(
-                        met_fraction(outcome["consumed"], outcome["need"]),
-                        text=f"Last round: {outcome['consumed']}/{outcome['need']} needs met",
-                    )
-                    st.caption(f"Last-round shortage: {outcome['shortfall']} energy units.")
-
-with performance:
-    if snapshot.get("schema_version") in (2, 3, 4, 5, 6, 7, 8):
-        render_m1_performance(snapshot)
-    else:
-        metrics = snapshot.get("metrics", {})
-        early, late = metrics.get("early", {}), metrics.get("late", {})
-        left, right = st.columns(2)
-        with left:
-            st.subheader("First four rounds")
-            st.metric("Energy needs met", percentage(early.get("energy_fulfillment")))
-            st.metric("Execution forecast error", number(early.get("forecast_error")))
-            st.caption(
-                f"{early.get('energy_count', 0)} country-rounds; {early.get('forecast_count', 0)} observed offers."
-            )
-        with right:
-            st.subheader("Last four rounds")
-            st.metric("Energy needs met", percentage(late.get("energy_fulfillment")))
-            st.metric("Execution forecast error", number(late.get("forecast_error")))
-            st.caption(
-                f"{late.get('energy_count', 0)} country-rounds; {late.get('forecast_count', 0)} observed offers."
-            )
-        st.write(f"Two-metric comparison: **{metrics.get('joint_status', 'unavailable')}**")
-        st.caption(
-            "Energy improvement: "
-            + number(metrics.get("energy_improvement"))
-            + ". Forecast-error improvement: "
-            + number(metrics.get("forecast_improvement"))
-            + "."
-        )
-        series = metrics.get("per_round", [])
-        if series:
-            st.line_chart(
-                [
-                    {"Round": row["round"], "Energy fulfillment": row["energy_fulfillment"]}
-                    for row in series
-                ],
-                x="Round",
-                y="Energy fulfillment",
-                color="#237665",
-            )
-            st.line_chart(
-                [
-                    {"Round": row["round"], "Forecast error": row["forecast_error"]}
-                    for row in series
-                ],
-                x="Round",
-                y="Forecast error",
-                color="#235E82",
-            )
-            st.dataframe(
-                [
-                    {
-                        "Country": state["name"],
-                        "Early fulfillment": early.get("per_country", {}).get(code),
-                        "Late fulfillment": late.get("per_country", {}).get(code),
-                    }
-                    for code, state in snapshot["countries"].items()
-                ],
-                hide_index=True,
-                width="stretch",
-            )
-        st.caption(
-            "This is a descriptive within-run comparison. Inventories, offer mix and partner behavior "
-            "change together; accumulated energy can improve fulfillment. It does not isolate a memory effect."
-        )
-    with st.expander("All genuine attempts and development versions"):
+        with st.expander("Recent interactions it remembers"):
+            st.json(snapshot["histories"][country])
+        with st.expander("Latest observation sent to its model"):
+            requests = [
+                request
+                for request in snapshot["requests"]
+                if request["country"] == country and request.get("observation")
+            ]
+            if requests:
+                st.json(requests[-1]["observation"])
+            else:
+                st.caption("No model request has occurred yet.")
+        render_notebooks(snapshot)
+        section("Every recorded attempt")
         attempts = recorded_attempts()
         st.caption(
-            f"{len(attempts)} genuine attempts retained, including smoke tests and interrupted runs. "
-            "A presentation example is selected from completed episodes meeting both measures. "
-            "Compare results within one fixed configuration; development versions are disclosed."
+            f"{len(attempts)} genuine attempts are kept, including tests and interrupted runs. "
+            "A presentation example is selected from completed runs meeting both measures. "
+            "Compare results only within one configuration and recording version."
         )
         st.dataframe(attempts, hide_index=True, width="stretch")
-
-with history:
-    st.subheader("Chronological turns")
-    st.dataframe(
-        chronological_turn_rows(snapshot),
-        hide_index=True,
-        width="stretch",
-    )
-    country = st.selectbox("Inspect country history", list(snapshot["countries"]))
-    st.json(snapshot["histories"][country])
-    with st.expander("Latest actual observation for this country"):
-        requests = [
-            request
-            for request in snapshot["requests"]
-            if request["country"] == country and request.get("observation")
-        ]
-        if requests:
-            st.json(requests[-1]["observation"])
-        else:
-            st.caption("No model request has occurred yet.")
-
-report_source: bytes | None = None
-report_supported = snapshot.get("schema_version") in (1, 2, 3, 4, 5, 6, 7, 8)
-if not report_supported:
-    report_area.info(
-        "Report generation supports v1, M1, M2 and M3 recordings. M4 reports are not available yet."
-    )
-if snapshot["source_mode"] == "live" and report_supported:
-    if snapshot["mode"] == "replay":
-        report_source = st.session_state.get("loaded_source_bytes")
-    else:
-        try:
-            report_source = read_trace_bytes(
-                run_directory() / "traces" / f"{snapshot['run_id']}.json"
-            )
-        except (ValueError, OSError, UnicodeError):
-            pass
-with report_area:
-    report_writer_intro()
-    render_report_preview(
-        run_directory() / "reports",
-        source=report_source,
-        snapshot=snapshot if report_supported else None,
-        busy=busy,
-        load_live_environment=load_live_environment,
-    )
-
-with notebooks:
-    from sovereign_agents.notebook_dashboard import render_notebooks
-
-    render_notebooks(snapshot)

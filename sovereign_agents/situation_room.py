@@ -35,6 +35,13 @@ STAGE_ACTIVITY = {
 # two-decimal display precision are near-ties and are not shown as a worse pick.
 BEST_GAP = 1e-9
 VISIBLE_GAP = 0.005
+
+
+def matches_own_best(gap: float) -> bool:
+    """Counted as picking its best option: the best itself or a near-tie, never a worse pick."""
+    return gap < VISIBLE_GAP
+
+
 STAGE_NAMES = {
     "forecast": "forecasting",
     "select": "choosing a move",
@@ -177,15 +184,9 @@ def country_activity(snapshot: Snapshot, code: str) -> tuple[str, str]:
     latest = next(
         (turn for turn in reversed(snapshot["turns"]) if turn["actor"] == code), None
     )
-    if status == "complete":
-        prefix = "Run complete · last move: "
-    elif latest is None:
-        return "idle", "Waiting for its first turn"
-    else:
-        prefix = "Last move: "
     if latest is None:
-        return "idle", "No moves recorded"
-    return "idle", prefix + move_summary(snapshot, latest)
+        return "idle", "No moves recorded" if status == "complete" else "Waiting for its first turn"
+    return "idle", "Last move: " + move_summary(snapshot, latest)
 
 
 def move_summary(snapshot: Snapshot, turn: Turn) -> str:
@@ -240,20 +241,42 @@ def _checks_html(turn: Turn) -> str:
     forecast = forecast_check(turn)
     if forecast:
         happened, probability = forecast
-        outcome = "the original offer went through" if happened else "the original offer did not go through"
-        items.append(f'<span class="sr-check">Predicted {probability:.0%}; {outcome}</span>')
+        outcome = "went through" if happened else "didn’t go through"
+        items.append(
+            f'<span class="sr-check" title="Forecast committed before the partner replied; '
+            f'it covers the offer as first proposed">Forecast {probability:.0%} · {outcome}</span>'
+        )
     gap = choice_check(turn)
     if gap is not None:
         # A small or zero selection gap is valid; only a visible gap is flagged.
+        hint = "Judged by the country’s own forecasts, not by what happened"
         if gap <= BEST_GAP:
-            text, tone = "Picked its best option by its own forecasts", "good"
+            text, tone = "Picked its best option", "good"
         elif gap < VISIBLE_GAP:
-            text, tone = f"Within {VISIBLE_GAP} of its best option by its own forecasts", ""
+            text, tone = "Near its best option", ""
         else:
-            text = f"Skipped a better option by its own forecasts (+{gap:.2f} expected)"
-            tone = "bad"
-        items.append(f'<span class="{f"sr-check {tone}".strip()}">{text}</span>')
+            text, tone = f"Skipped a better option (+{gap:.2f})", "bad"
+        items.append(
+            f'<span class="{f"sr-check {tone}".strip()}" title="{hint}">{text}</span>'
+        )
     return f'<p class="sr-checks">{"".join(items)}</p>' if items else ""
+
+
+def condition_events(snapshot: Snapshot) -> list[dict[str, Any]]:
+    """Condition changes the engine applied, in round order."""
+    return sorted(
+        (event for event in snapshot.get("events", []) if event.get("type") == "scenario_event"),
+        key=lambda event: event.get("round", 0),
+    )
+
+
+def event_text(snapshot: Snapshot, event: dict[str, Any]) -> str:
+    """Plain wording of one condition change, e.g. "Iran’s energy need: 3 → 1"."""
+    return (
+        f"{_name(snapshot, str(event.get('country')))}’s {event.get('resource')} "
+        f"{str(event.get('change_type', 'condition')).replace('_', ' ')}: "
+        f"{event.get('before')} → {event.get('after')}"
+    )
 
 
 # ---------------------------------------------------------------- header
@@ -301,9 +324,6 @@ def header_html(snapshot: Snapshot) -> str:
         f'<p class="sr-title">Round <em>{showing}</em><span>/ {total}</span></p>'
         f'<div class="sr-floor">{floor}</div>{pill}</div>'
         f'<div class="sr-ticks" aria-label="{completed} of {total} rounds complete">{ticks}</div>'
-        '<p class="sr-question">The question: when trading partners change behaviour, do these AI '
-        "countries decide poorly because their forecasts are wrong, or because they do not act on "
-        "their own forecasts? Each turn below is checked for both.</p>"
         "</section>"
     )
 
@@ -423,7 +443,7 @@ def round_stats_html(snapshot: Snapshot, round_number: int) -> str:
         if turn.get("executed")
     )
     gaps = [gap for turn in turns if (gap := choice_check(turn)) is not None]
-    best = sum(1 for gap in gaps if gap <= BEST_GAP)
+    best = sum(1 for gap in gaps if matches_own_best(gap))
     parts = [
         (len(trades), "offers"),
         (settled, "settled"),
@@ -688,10 +708,8 @@ def feed_html(snapshot: Snapshot, round_number: int) -> str:
             continue
         if event.get("type") == "scenario_event":
             items.append(
-                f'<p class="sr-event">Condition change, visible only to '
-                f"{escape(_name(snapshot, event['country']))}: "
-                f"{escape(str(event.get('resource')))} {escape(str(event.get('change_type')))} "
-                f"{event.get('before')} → {event.get('after')}</p>"
+                f'<p class="sr-event"><b>Condition change</b> {escape(event_text(snapshot, event))}'
+                f'<small>Only {escape(_name(snapshot, event["country"]))} was told</small></p>'
             )
         elif event.get("type") == "investment_matured":
             project = event.get("project") or {}
@@ -718,16 +736,31 @@ def feed_html(snapshot: Snapshot, round_number: int) -> str:
     return f'<section class="sr-feed">{"".join(items)}</section>'
 
 
+TURN_STEPS = (
+    ("Forecast", "Each country rates how likely each possible offer is to go through."),
+    ("Choose", "It picks one offer, or invests at home, or holds."),
+    ("Reply", "The partner accepts, rejects or counters once."),
+    ("Settle", "The engine moves goods and credits. Unmet needs become shortages."),
+)
+
+
 def welcome_html() -> str:
     avatars = "".join(
         f'<span class="sr-avatar" style="--c:{colour}">{code}</span>'
         for code, colour in COUNTRY_COLOURS.items()
     )
+    steps = "".join(
+        f'<li><b><i>{index}</i>{escape(title)}</b><span>{escape(text)}</span></li>'
+        for index, (title, text) in enumerate(TURN_STEPS, 1)
+    )
     return (
-        '<section class="sr-hero sr-welcome"><div class="sr-hero-row">'
-        '<p class="sr-title">No run open</p>'
-        '<p class="sr-welcome-lead">Initialize a new run or load a recording from the sidebar.</p>'
-        f'<div class="sr-welcome-avatars">{avatars}</div></div></section>'
+        '<section class="sr-hero sr-welcome">'
+        f'<div class="sr-welcome-avatars">{avatars}</div>'
+        '<p class="sr-welcome-title">Four AI-run countries trade food and energy</p>'
+        '<p class="sr-welcome-lead">China, the United States, Russia and Iran are each controlled '
+        "by a language model. When conditions shift, do they make poor trades because their "
+        "forecasts are wrong, or because they don’t act on their own forecasts?</p>"
+        f'<ol class="sr-steps" aria-label="Every turn">{steps}</ol></section>'
     )
 
 
@@ -771,7 +804,7 @@ def render_round_stage(snapshot: Snapshot, round_number: int) -> None:
         )
     with right:
         st.markdown(feed_html(snapshot, round_number), unsafe_allow_html=True)
-        st.caption("Stated reasons are recorded explanations, not private internal reasoning.")
+        st.caption("Reasons are what each country stated, not its private internal reasoning.")
 
 
 def render_live_situation(snapshot: Snapshot) -> None:

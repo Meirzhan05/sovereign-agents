@@ -223,5 +223,5 @@ def ensure_not_ahead_of_disk(trace_dir: Path, run_id: str, requests: Sequence[An
             f"The saved copy of this run differs from this one: {len(saved_requests)} "
             f"requests are saved, and this copy holds {len(requests)}. Writing would replace "
             "recorded requests, so nothing was changed. Continue from the newer saved copy "
-            "(in the dashboard, choose it under Saved trace)."
+            "(in the dashboard, open it from Recordings)."
         )

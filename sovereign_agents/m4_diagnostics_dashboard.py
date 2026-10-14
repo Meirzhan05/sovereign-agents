@@ -1,4 +1,4 @@
-"""API-free display and export of M4 adaptation and matched-pair evidence."""
+"""API-free display and export of before/after-event and matched-pair evidence."""
 
 from __future__ import annotations
 
@@ -12,7 +12,11 @@ from .evaluation import compare_m4_recordings, measure
 
 
 def _number(value: float | None) -> str:
-    return "Unavailable" if value is None else f"{value:.3f}"
+    return "unavailable" if value is None else f"{value:.3f}"
+
+
+def _country(snapshot: dict[str, Any], code: str) -> str:
+    return str(snapshot.get("countries", {}).get(code, {}).get("name", code))
 
 
 def render_adaptation_evidence(snapshot: dict[str, Any]) -> None:
@@ -20,59 +24,36 @@ def render_adaptation_evidence(snapshot: dict[str, Any]) -> None:
     evidence = metrics.get("adaptation")
     if evidence is None:
         return
-    st.subheader("Evidence around scenario events")
-    st.caption(evidence["interpretation"])
-    st.caption(evidence["objective_scope"])
-    st.caption("Needs met uses consumed units divided by actual required units for each resource.")
+    st.caption(
+        "The four rounds before each change against the four rounds after it. Other things "
+        "change at the same time, so this describes what happened rather than proving a cause."
+    )
     events = evidence["event_comparisons"]
     if not events:
-        st.write("This stable recording has no external events.")
-    else:
-        applied = {
-            event["event_id"]
-            for event in snapshot.get("events", [])
-            if event["type"] == "scenario_event"
-        }
-        st.dataframe(
-            [
-                {
-                    "Event": item["event"]["id"],
-                    "Round": item["event"]["round"],
-                    "Country": item["event"]["country"],
-                    "Resource": item["event"]["resource"],
-                    "Change": item["event"]["type"],
-                    "Before": item["event"]["before"],
-                    "After": item["event"]["after"],
-                    "Applied": item["event"]["id"] in applied,
-                }
-                for item in events
-            ],
-            hide_index=True,
-            width="stretch",
-        )
+        st.write("This run had no condition changes.")
+    applied = {
+        event["event_id"]
+        for event in snapshot.get("events", [])
+        if event["type"] == "scenario_event"
+    }
     for item in events:
         event = item["event"]
         with st.expander(
-            f"{event['id']} · round {event['round']} · {event['country']} {event['resource']}"
+            f"Round {event['round']} · {_country(snapshot, event['country'])}’s "
+            f"{event['resource']} {event['type']}: {event['before']} → {event['after']}"
+            + ("" if event["id"] in applied else " (not reached)")
         ):
             for label in ("before", "after"):
                 window = item[label]
-                st.write(f"**{label.title()} rounds:** {window['requested_rounds']}")
-                st.caption(
-                    f"Included economic rounds: {window['included_rounds']}; "
-                    f"missing: {window['missing_rounds']}. "
-                    f"{window['forecast_count']} original-offer forecasts; "
-                    f"{window['selection_gap_count']} original-menu selection gaps."
-                )
+                rounds = ", ".join(str(number) for number in window["requested_rounds"])
+                st.write(f"**{label.title()}** (rounds {rounds})")
                 if not window["available"]:
-                    st.info("Comparison unavailable: all four economic rounds are required.")
-                st.write("**Original-term forecast error:** " + _number(window["forecast_error"]))
+                    st.info("Not comparable: all four rounds are needed.")
                 st.write(
-                    "**Original-menu selection gap:** " + _number(window["mean_selection_gap"])
-                )
-                st.write(
-                    f"**Final settled trades:** {window['final_settlement_count']} "
-                    f"of {window['trade_attempt_count']} trade attempts"
+                    f"Forecast error {_number(window['forecast_error'])} · "
+                    f"average choice gap {_number(window['mean_selection_gap'])} · "
+                    f"{window['final_settlement_count']} of {window['trade_attempt_count']} "
+                    "trades settled"
                 )
                 st.dataframe(
                     [
@@ -101,19 +82,19 @@ def render_adaptation_evidence(snapshot: dict[str, Any]) -> None:
                         f"(round {other['event']['round']})"
                         for other in item["other_events"]
                     )
-                    + ". The measured change cannot be assigned exclusively to this event."
+                    + ". The change cannot be put down to this event alone."
                 )
             comparison = item["comparison"]
             st.table(
                 [
                     {"Measure": label, "Change": _number(value)}
                     for label, value in (
-                        ("Overall needs met (after − before)", comparison["overall_improvement"]),
+                        ("Needs met (after − before)", comparison["overall_improvement"]),
                         (
-                            "Forecast MSE reduction (before − after)",
+                            "Forecast error drop (before − after)",
                             comparison["forecast_improvement"],
                         ),
-                        ("Selection gap (after − before)", comparison["selection_gap_change"]),
+                        ("Choice gap (after − before)", comparison["selection_gap_change"]),
                         *(
                             (f"{resource.title()} needs met (after − before)", value)
                             for resource, value in comparison["resource_improvement"].items()
@@ -122,7 +103,7 @@ def render_adaptation_evidence(snapshot: dict[str, Any]) -> None:
                 ]
             )
     st.download_button(
-        "Export adaptation evidence",
+        "Download before/after evidence",
         data=json.dumps({"run_id": snapshot.get("run_id"), "metrics": metrics}, indent=2),
         file_name=f"{snapshot.get('run_id', 'm4')}-adaptation.json",
         mime="application/json",
@@ -133,12 +114,12 @@ def render_adaptation_evidence(snapshot: dict[str, Any]) -> None:
 
 def render_recording_pair() -> None:
     with st.expander("Compare stable and changing recordings"):
-        st.caption(
-            "Load two genuine recordings. Viewing and recalculating their evidence uses no model calls."
+        st.caption("Choose two recordings with the same setup. This makes no model requests.")
+        stable_file = st.file_uploader(
+            "Stable-conditions recording", type=["json"], key="m4_pair_stable"
         )
-        stable_file = st.file_uploader("Stable M4 recording", type=["json"], key="m4_pair_stable")
         changing_file = st.file_uploader(
-            "Changing M4 recording", type=["json"], key="m4_pair_changing"
+            "Changing-conditions recording", type=["json"], key="m4_pair_changing"
         )
         if stable_file is None or changing_file is None:
             return

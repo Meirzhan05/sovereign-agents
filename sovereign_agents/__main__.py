@@ -95,10 +95,10 @@ def main() -> int:
     parser.add_argument("--rounds", type=int, default=None)
     parser.add_argument("--seed", type=int, default=None)
     scenario = parser.add_mutually_exclusive_group()
-    scenario.add_argument("--config", type=Path, help="Load a validated current M4 JSON scenario")
+    scenario.add_argument("--config", type=Path, help="Load a validated current-version JSON scenario")
     scenario.add_argument(
         "--conditions", choices=("stable", "changing"), default=None,
-        help="External conditions for a new full M4 run (default: changing)",
+        help="External conditions for a new run (default: changing)",
     )
     parser.add_argument("--event-seed", type=int, default=None)
     recorded = parser.add_mutually_exclusive_group()
@@ -159,14 +159,14 @@ def main() -> int:
             }
             if args.event_seed is not None:
                 if getattr(config, "scenario", None) != "changing":
-                    parser.error("--event-seed is only valid for changing M4 conditions")
+                    parser.error("--event-seed is only valid for changing conditions")
                 overrides.update(event_seed=args.event_seed, external_events=())
                 if isinstance(config, M4FullNotebookEpisodeConfig):
                     overrides["event_seed_reuse"] = True
             config = replace(config, **overrides)
         except (ValueError, TypeError, OSError) as error:
             parser.error(
-                f"Invalid configuration: {error}. New runs require a full current M4 "
+                f"Invalid configuration: {error}. New runs require a current "
                 "configuration (version 8); check the scenario JSON and economic rules."
             )
     if not args.allow_paid:

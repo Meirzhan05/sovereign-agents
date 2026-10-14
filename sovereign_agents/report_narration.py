@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Collection
 from copy import deepcopy
 from typing import Any
@@ -713,6 +714,18 @@ def alias_packet(packet: dict[str, Any]) -> dict[str, Any]:
     return dict(walk(packet))
 
 
+def _is_chronology_context_alias(value: str, planned: list[str], registered: Any) -> bool:
+    """A registered round-record or official-fact alias, never a planned chronology item."""
+    return (
+        value not in planned
+        and value in registered
+        and (
+            re.fullmatch(r"#/rounds/(0|[1-9][0-9]*)", value) is not None
+            or re.fullmatch(r"#fact/[a-z_]+", value) is not None
+        )
+    )
+
+
 def _mismatch(
     actual: list[Any], expected: list[Any], noun: str, show: Any = reference_alias
 ) -> str:
@@ -905,6 +918,23 @@ def canonical_narration(
     ) -> None:
         actual = [alias(item[key]) for item in items]
         wanted = [reference_alias(item[key]) for item in planned]
+        # Error labels keep the writer's own item positions after a drop below.
+        offset = 0
+        if normalized and key == "reference" and actual != wanted:
+            # Schema 5: genuine writers repeatedly prepended an item for the round
+            # record or official facts (#/rounds/N, #fact/...) to a chronology
+            # section, then listed every planned item in order (ADR 0026). Only
+            # such leading items are dropped, and only when exactly the plan
+            # remains; the paid wire output, extra items included, stays retained.
+            while offset < len(actual) and _is_chronology_context_alias(
+                actual[offset], wanted, canonical_of
+            ):
+                offset += 1
+            if offset and actual[offset:] == wanted:
+                del items[:offset]
+                actual = wanted
+            else:
+                offset = 0
         if actual != wanted:
             noun = f"{label}turn" if key == "turn_reference" else f"{label}item"
             error = _COVERAGE_ERROR if key == "turn_reference" else _CHRONOLOGY_ERROR
@@ -924,7 +954,7 @@ def canonical_narration(
                     imply_own_turn(item[part], wanted[position - 1])
                 elif normalized:
                     imply_own_stage(item[part], identity)
-                block(item[part], f"{label}{noun} {position} {part}")
+                block(item[part], f"{label}{noun} {position + offset} {part}")
 
     coverage = packet["coverage"]["rounds"]
     if kind == "turn_details":

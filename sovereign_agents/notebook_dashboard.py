@@ -9,6 +9,7 @@ from typing import Any
 import streamlit as st
 
 from .notebooks import NOTEBOOK_LABEL
+from .theme import section
 
 
 def render_choice_notebook(snapshot: dict[str, Any], turn: dict[str, Any]) -> None:
@@ -24,69 +25,81 @@ def render_choice_notebook(snapshot: dict[str, Any], turn: dict[str, Any]) -> No
         return
     index, request = selections[-1]
     notebook = request["observation"]["strategy_notebook"]
-    with st.expander("Strategy notebook supplied to this choice"):
-        st.caption(NOTEBOOK_LABEL + "; current state and legal rules take precedence.")
+    with st.expander("Its private notebook at this point"):
         if notebook is None:
-            st.write("No notebook had been accepted before this choice.")
+            st.write("It had not written a notebook yet.")
         else:
             previous = [item for item in snapshot["notebook_revisions"]
                         if item["country"] == turn["actor"] and item["request_index"] < index]
-            st.caption(f"Accepted version {previous[-1]['version']}")
+            st.caption(f"Version {previous[-1]['version']}")
             for field in ("beliefs", "plan", "uncertainties"):
                 # Model-written text is shown literally: Markdown would turn $...$ into
                 # LaTeX and fetch remote images from an agent-chosen URL.
                 st.markdown(f"**{field.title()}**")
                 st.text(notebook[field])
-            st.caption("Observed evidence: " + (", ".join(notebook["evidence_refs"]) or "none cited"))
+            st.caption("Evidence cited: " + (", ".join(notebook["evidence_refs"]) or "none"))
+
+
+def _version_label(snapshot: dict[str, Any], version: dict[str, Any]) -> str:
+    trigger = version["trigger"]
+    if trigger.get("kind") not in {"exchange", "investment"}:
+        why = "after round results"
+    elif trigger.get("actor") == version["country"]:
+        why = "after its own move"
+    else:
+        actor = snapshot["countries"].get(trigger.get("actor"), {}).get("name", trigger.get("actor"))
+        why = f"after {actor}’s move"
+    return f"Version {version['version']} · round {trigger['round']} · {why}"
 
 
 def render_notebooks(snapshot: dict[str, Any]) -> None:
-    st.subheader("Private strategy notebooks")
-    st.caption(
-        f"{NOTEBOOK_LABEL}. Evidence references certify what the country observed, "
-        "not whether its interpretation is correct. Current state and legal rules take precedence."
-    )
+    section("Private notebooks")
     if "notebooks" not in snapshot:
-        st.info("This recording predates strategy notebooks; no revisions have been added.")
+        st.caption("This recording predates private notebooks.")
         return
-    if "economic_rounds_completed" in snapshot:
-        st.caption(f"Completed economic rounds: {snapshot['economic_rounds_completed']} · Rounds with all notebook feedback complete: {snapshot['notebook_rounds_completed']}")
+    st.caption(
+        f"{NOTEBOOK_LABEL}: notes each country keeps for itself. Cited evidence shows what it "
+        "saw, not whether its reading is right."
+    )
     queue = snapshot["notebook_queue"]
     if queue:
         pending = queue[0]
         state = "Failed" if snapshot["status"] == "error" else "Pending"
+        name = snapshot["countries"].get(pending["country"], {}).get("name", pending["country"])
         st.warning(
-            f"{state} revision for {pending['country']} after {pending['trigger']['evidence_id']}. "
-            "Completed economic effects and accepted revisions are retained. "
-            "Use Retry failed stage after a revision error."
+            f"{state} notebook update for {name}. Everything before it is kept"
+            + ("; use Retry failed stage." if state == "Failed" else ".")
         )
-    country = st.selectbox(
-        "Notebook country", list(snapshot["notebooks"]),
-        format_func=lambda code: snapshot["countries"][code]["name"],
-    )
+    left, right = st.columns([1, 2])
+    with left:
+        country = st.selectbox(
+            "Notebook country", list(snapshot["notebooks"]),
+            format_func=lambda code: snapshot["countries"][code]["name"],
+        )
     versions = [item for item in snapshot["notebook_revisions"] if item["country"] == country]
     if not versions:
-        st.info("This country has no accepted revision yet. Its next completed interaction can create one.")
-    previous: dict[str, Any] | None = None
-    for index, version in enumerate(versions):
-        notebook = version["notebook"]
-        trigger = version["trigger"]
-        with st.expander(
-            f"Version {version['version']} · round {trigger['round']} · "
-            f"{trigger['kind']} · {trigger['evidence_id']}",
-            expanded=index == len(versions) - 1,
-        ):
-            for field in ("beliefs", "plan", "uncertainties"):
-                st.markdown(f"**{field.title()}**")
-                st.text(notebook[field] or "No text recorded.")
-            st.caption("Observed evidence: " + (", ".join(notebook["evidence_refs"]) or "none cited"))
-            st.markdown("**Changes from previous version**")
+        st.info("This country has not written a notebook yet.")
+    else:
+        with right:
+            index = st.selectbox(
+                "Version",
+                range(len(versions)),
+                index=len(versions) - 1,
+                format_func=lambda position: _version_label(snapshot, versions[position]),
+                key=f"notebook_version:{country}:{len(versions)}",
+            )
+        notebook = versions[index]["notebook"]
+        previous = versions[index - 1]["notebook"] if index else None
+        for field in ("beliefs", "plan", "uncertainties"):
+            st.markdown(f"**{field.title()}**")
+            st.text(notebook[field] or "No text recorded.")
+        st.caption("Evidence cited: " + (", ".join(notebook["evidence_refs"]) or "none"))
+        with st.expander("Changes from previous version"):
             before = json.dumps(previous, ensure_ascii=False, indent=2) if previous else ""
             after = json.dumps(notebook, ensure_ascii=False, indent=2)
             diff = "\n".join(unified_diff(before.splitlines(), after.splitlines(),
                                            fromfile="previous", tofile="accepted", lineterm=""))
             st.code(diff or "No content changes.", language="diff")
-        previous = notebook
     st.download_button(
         "Download notebook history JSON",
         data=json.dumps({"run_id": snapshot["run_id"], "label": NOTEBOOK_LABEL,

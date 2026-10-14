@@ -47,7 +47,7 @@ uv run streamlit run app.py
 Open http://127.0.0.1:8501. New runs use genuine LLM inference for each configured country.
 The dashboard opens with no active episode, provider or spending ledger until
 explicit initialization, and rendering makes no paid requests. Rounds, seeds and
-condition-event bounds sit under **Run settings** in the sidebar.
+condition-event bounds sit under **Advanced settings** in the sidebar.
 You can also load a saved real-model recording. A recording link uses
 `?run=<run_id>` and opens read-only replay. The application has no scripted mode;
 deterministic fakes are confined to automated tests.
@@ -57,8 +57,8 @@ OpenAI API key locally. Keep it out of chat and Git. Use model `gpt-6-luna`.
 Choose **Initialize new run**, then **Run remaining rounds**; each click is the
 explicit paid action (there is no separate opt-in checkbox, see
 [ADR 0024](docs/adr/0024-dashboard-action-is-the-paid-opt-in.md)). The sidebar
-shows only the controls that apply to the open run; Reset and Download are under
-**More actions**.
+shows only the controls that apply to the open run; Reset, Download run JSON and
+Close run are under **More actions**.
 Changing new-run settings does not relabel an existing run. The application
 uses its own API credentials, separate from Codex login.
 
@@ -253,51 +253,60 @@ Versions 5–7 never acquire round-end feedback during replay or resume.
 
 ## Following the agents
 
-A compact header shows the round, run status, which country currently holds the
-floor (forecasting, choosing, replying or revising its notebook) and the research
-question. A status strip lists each country's credits, stock against need,
-last-round shortages and current activity.
+The dashboard has a start page and four views of an open run. Each view renders
+only while it is open, so reading one never pays for the others, and none of
+them makes a model request.
 
-Pick a round beside the run details. The **trade map** draws every offer:
-animated arrows are engine-settled transfers in the direction goods moved, dotted
-lines are rejections or failed deals. Beside it, the **conversation feed** lists
-each turn as a short transcript: the offer with its own execution forecast, the
-partner's accept/reject/counter with message and stated reason, the settlement
-recorded by the engine, condition events, round-end shortages and a collapsed
-list of private notebook updates. Each trade turn ends with two plain checks
-taken from the recording: the committed forecast against whether the original
-offer executed, and whether the choice matched the best option by the country's
-own forecasts (the recorded selection gap). Gaps below 0.005 are near-ties and
-are not shown as a worse pick. During live execution the room redraws as each
-request finishes, with a typing indicator for the country being waited on;
-replays and runs paused on an error show none. It shows only text the countries
-returned and makes no model requests. The run details beside the round picker
-list the rules version, seed, model and the model IDs the provider returned on
-successful requests. **Configuration preview** (collapsed) shows the settings
-**Initialize new run** will use.
+**Start page** (no run open). A short explanation of the experiment and of the
+four steps of every turn (forecast, choose, reply, settle), then the saved
+recordings, newest first. Each shows when it started, its conditions, rounds,
+status (complete, unfinished, or stopped on an error) and its first-four →
+last-four needs met and forecast error once both windows are finished; **Open**
+loads it read-only. **What a new run starts with** previews the settings
+**Initialize new run** will use; **Saved reports** reopens generated reports.
 
-The **Report writer** section follows the feed: step 1 prepares the recorded
-facts (free); step 2 asks the AI writer for a plain-language report (a paid
-request on click). Saved reports reopen offline.
+With a run open, a header shows the round, run status and which country holds
+the floor (forecasting, choosing, replying or revising its notebook). A strip
+lists each country's credits, stock against need, last-round shortages and
+last move. Below it are the views:
 
-The **Turn inspector** tab keeps the detailed single-exchange view. Choose a
-country in the actual turn order. Each exchange shows the resource, quantity, unit price and payment, the
-initiator's recorded explanation, its execution forecast, the partner's recorded
-accept/reject explanation, and the actual settlement. HOLD and failed requests
-have explicit states. Live execution updates this panel during forecasting,
-selection, response and settlement; no extra model requests are made for display.
+- **Watch** — one button per round; ◆ marks a round in which a country's
+  conditions changed. The **trade map** draws every offer (animated arrows are
+  engine-settled transfers in the direction goods moved; dotted lines are
+  rejections or failed deals). The **conversation feed** lists each turn: the
+  offer with its forecast, the partner's accept/reject/counter with message and
+  stated reason, the engine's settlement, condition changes, round-end shortages
+  and private notebook updates. Each trade turn ends with two checks from the
+  recording: the committed forecast against whether the original offer went
+  through, and whether the choice was the best option by the country's own
+  forecasts (gaps below 0.005 are near-ties, not worse picks). **Look inside a
+  turn** opens one country's notebook at that point, its options and forecasts
+  with the numerical reference and gap, and the exact observation and model
+  outputs. Stated reasons are recorded explanations, not private internal
+  reasoning. During live execution the header and feed redraw as each request
+  finishes, with a typing indicator for the country being waited on.
+- **Results** — the agreed comparison first: whether both needs met and
+  forecast error improved from the first four rounds to the last four, with
+  each measure and the count of choices that matched the country's own best
+  option (near-ties count, as in Watch). A window shows values only once its
+  four rounds are complete. Then the research question in two halves: forecast
+  error per round ("were the forecasts right?") and the per-round choice gap
+  over completed rounds ("did they act on their own forecasts?"), needs met per
+  round, a by-country table, all measures
+  side by side, and the before/after comparison around each condition change.
+  Charts shade the two comparison windows and mark condition changes.
+- **Report** — the AI report writer. **Generate report** writes a
+  plain-language report (a paid request on click). Saved reports reopen
+  offline.
+- **Audit** — run details (source, seed, configured model and the model IDs the
+  provider returned on successful requests), current country state and
+  investments, every turn, what each country remembered and its latest exact
+  observation, notebook versions with diffs, and every recorded attempt with
+  its recording version and how a presentation example is selected.
 
-Open **Forecasts and decision comparison** for every offer's forecast, payoff,
-numerical reference and selection gap. **What informed this decision** shows
-the recent interactions supplied to that country, plus exact observations and
-model outputs. These are the model's short stated rationales, not access to its
-private internal reasoning. M3 also presents bounded bilateral messages, which
-are recorded participant statements rather than engine instructions.
-
-Round navigation inspects the saved evidence without advancing the world or
-calling the model. Country state, performance, history and notebooks remain in
-the tabs beside the Turn inspector; country-state balances refer to the latest checkpoint, while each exchange
-shows the initiator's state at that turn.
+The sidebar holds **This run** (only the controls that apply; Reset, Download
+run JSON and Close run under **More actions**), **Recordings** and **New run**
+(rounds, seeds and condition-event bounds under **Advanced settings**).
 
 After a code update, **Rerun** recovers an existing browser session from its saved
 trace without model calls, preserving run data and spending. If recovery fails,
@@ -308,13 +317,27 @@ model settings; an interrupted run remains paused until **Retry failed stage**.
 ## Reporting
 
 For a completed or stopped recorded real-model v1, M1, M2, M3 or M4 episode,
-choose **Generate report**; the click is the explicit paid action. **Prepare factual preview** is optional if you want to
-inspect the evidence first. Generation validates and freezes the current source
-before inference, reusing a verified preview of the same bytes when available.
+choose **Generate report**; the click is the explicit paid action and the only
+report step ([ADR 0029](docs/adr/0029-report-writer-has-one-generate-action.md)).
+Generation validates and freezes the current source and builds its facts
+before inference, reusing a verified preparation of the same bytes when
+available; clicking without credentials saves nothing. The report shows the
+first-four versus final-four within-run comparison and the metric definitions
+beside the writer's prose. **Inspect frozen evidence** shows the source
+SHA-256 and resolves a cited evidence reference against the frozen recording.
 The writer uses separate stateless OpenAI `gpt-6-luna` requests; reporting leaves
 country observations, choices, history and world state unchanged.
 
-Estimates, factual inspection, ordinary rendering, saved reopening and exports
+Generate report and Retry report run in the background of the dashboard server
+([ADR 0027](docs/adr/0027-background-report-writer.md)). Clicking elsewhere,
+reloading or closing the tab no longer stops the writer; the Report view (or
+Saved reports on the start page) shows its progress, refreshing every few
+seconds (an idle tab opened earlier shows it after its next click or reload). Only one report action runs at a time.
+Keep the dashboard server (and the computer) running until it finishes; if the
+server stops, the version reopens as interrupted and **Retry report** continues
+from the next unfinished section.
+
+Estimates, ordinary rendering, saved reopening and exports
 make no model calls and require no credentials. Estimates do not save a source
 or report version. Paid generation and retry check local application credentials
 only after the explicit action. Completing or loading an episode never generates
@@ -379,7 +402,7 @@ appear before paid generation; repairs and manual retries use the same ledger.
 Known usage is reconciled, while unknown usage remains reserved across recovery,
 reset and restart. Every new dispatch needs a new reservation.
 
-M4 factual and report views show evidence and round indexes; select a single
+M4 report views show evidence and round indexes; select a single
 detail to inspect its full payload. **Download authoritative facts (JSON)**
 retains the complete facts. This keeps long reports responsive without hiding
 their evidence.
@@ -403,7 +426,9 @@ New report generations use the r6 writer prompt (`low` reasoning effort;
 number-only claims per [ADR 0022](docs/adr/0022-number-only-report-claims.md);
 alias normalization and citation canonicalization per ADR 0023; r6 adds that a
 number written inside recorded text is never a numeric claim, ADR 0025). Saved
-versions are retried with their recorded prompt. Numeric claims cite paths in
+versions are retried with their recorded prompt. Under schema 5, round-record or
+official-fact items placed in front of a chronology section's planned items are
+dropped when exactly the plan remains ([ADR 0026](docs/adr/0026-drop-prepended-chronology-context-items.md)). Numeric claims cite paths in
 the evidence packet the writer actually received, with a small documented float
 tolerance ([ADR 0012](docs/adr/0012-packet-relative-report-numeric-claims.md)).
 The packet shows short per-packet reference aliases (such as `#/turns/0`)
