@@ -42,8 +42,11 @@ which M1 and M2 had already added.
 The trade-off is that country differences now come partly from the researcher's
 choice of training documents. The stereotype confound becomes a deliberate
 design feature, so it must be documented rather than avoided. The research
-question stays the same. Forecasts are still committed before responses, and
-the selection gap still uses the stored forecast vector. Fine-tuning changes
+question is open to change: the owner may replace it if a better one emerges
+during implementation, and a replacement is recorded in its own decision and
+labeled exploratory. The existing diagnostics stay in place: forecasts are
+still committed before responses, and the selection gap still uses the stored
+forecast vector. Fine-tuning changes
 which model produced the forecast, not how it is scored.
 
 Fine-tuned models share one base model, so they may still make the same
@@ -70,5 +73,3 @@ Open questions:
   get a stronger model from more data alone.
 - The evaluation comparing the base model with fine-tuned models before
   genuine runs.
-
-This record is a draft for owner review.
