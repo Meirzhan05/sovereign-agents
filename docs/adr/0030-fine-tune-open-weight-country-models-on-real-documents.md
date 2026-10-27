@@ -51,7 +51,9 @@ which model produced the forecast, not how it is scored.
 
 Fine-tuned models share one base model, so they may still make the same
 mistakes in the same rounds. Correlated forecast errors must be measured
-against a run of the untuned base model, not assumed away. Fine-tuning can
+against a run of the untuned base model, not assumed away. ADR 0031 adds a
+second comparison condition, a neutral adapter trained with the same recipe;
+the two are separate conditions, not alternatives. Fine-tuning can
 also weaken JSON compliance and probability calibration. Each trained model
 must pass the existing validation, repair and retry rules before a genuine run.
 

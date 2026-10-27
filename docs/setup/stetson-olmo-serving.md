@@ -1,7 +1,10 @@
 # Serving Olmo 3 on the Stetson server
 
-How the base model is served for Milestone 1 (ADR 0031). First verified on
-October 24, 2026: a test prompt returned a correct one-sentence answer.
+How the untuned base model is served for the first checks, before any country
+adapter is trained (ADR 0031). First verified on October 24, 2026: a test prompt
+returned a correct one-sentence answer. That run used port 8000; the commands
+below add the shared-server safeguards from the PR #39 review and have not yet
+been rerun as written.
 
 ## Server
 
@@ -20,73 +23,156 @@ October 24, 2026: a test prompt returned a correct one-sentence answer.
 | vLLM | 0.32.0 (`.venv-serve`, created with uv, Python 3.12) |
 
 The serving environment holds vLLM only. Training libraries get their own
-environment in Milestone 7, because vLLM pins its own PyTorch and transformers.
+environment when adapters are trained, because vLLM pins its own PyTorch and
+transformers.
+
+## What the API key does and does not protect
+
+The server is shared. Binding to `127.0.0.1` keeps the model off the network,
+but every other account on the server can still connect to that address.
+
+- vLLM checks the API key only on routes under `/v1`. Other routes, such as
+  `/health`, `/metrics`, `/tokenize` and, in recent releases, `/invocations`
+  (which can run generation), answer any local user without the key.
+- If this server is not running, another user can listen on the same port. A
+  client would then send the key to that process and could record its answers
+  as Olmo 3. Check who owns the listener before sending requests (see Test).
+- Prompts and outputs are therefore not private from other users of the
+  server. Do not put secrets in prompts.
+
+A Unix socket in a directory only you can open would close the first two gaps.
+It has not been tested with vLLM 0.32.0 on this server.
 
 ## One-time setup
 
-The API key and the auth header file live only on the server, readable only by
-their owner. They are never committed or pasted anywhere.
+Run every block in a shell with `umask 077`, so the key, header, template and
+log files are created readable only by you. They are never committed or pasted
+anywhere.
 
 ```
-openssl rand -hex 24 > ~/.olmo_api_key && chmod 600 ~/.olmo_api_key
-printf 'Authorization: Bearer %s\n' "$(cat ~/.olmo_api_key)" > ~/.olmo_auth_header && chmod 600 ~/.olmo_auth_header
+umask 077
+mkdir -p ~/sovereign-agents && cd ~/sovereign-agents
+uv venv .venv-serve --python 3.12 && source .venv-serve/bin/activate
+uv pip install vllm==0.32.0
+openssl rand -hex 24 > ~/.olmo_api_key
+printf 'Authorization: Bearer %s\n' "$(cat ~/.olmo_api_key)" > ~/.olmo_auth_header
+```
+
+Download the pinned revision first. The command prints the snapshot folder,
+which respects `HF_HOME` if it is set:
+
+```
+f="$(python -c "from huggingface_hub import snapshot_download; print(snapshot_download('allenai/Olmo-3-7B-Instruct', revision='6e5971d9eba42665f5bd5a0fcf047f299ce1dccc'))")"
+test -s "$f/chat_template.jinja" && echo "template found"
 ```
 
 Olmo 3's chat template converts `tools` to JSON without checking whether it is
 defined. vLLM 0.32.0 renders the template at startup without `tools`, which
 crashes the server. The patched copy treats an undefined `tools` like `None`,
-so normal requests render exactly as before:
+so normal requests render exactly as before. Patch only after the download
+succeeds, and keep the copy only if both replacements happened:
 
 ```
-f=~/.cache/huggingface/hub/models--allenai--Olmo-3-7B-Instruct/snapshots/6e5971d9eba42665f5bd5a0fcf047f299ce1dccc
-sed -e 's/if tools is none/if tools is not defined or tools is none/' \
-    -e 's/if tools is not none/if tools is defined and tools is not none/' \
-    "$f/chat_template.jinja" > ~/sovereign-agents/olmo3_chat_template.jinja
+t=~/sovereign-agents/olmo3_chat_template.jinja
+sed -e 's/if tools is none/if tools is not defined or tools is none/g' \
+    -e 's/if tools is not none/if tools is defined and tools is not none/g' \
+    "$f/chat_template.jinja" > "$t.new" &&
+grep -q 'tools is not defined' "$t.new" && grep -q 'tools is defined and' "$t.new" &&
+mv "$t.new" "$t" && echo "template patched" || { rm -f "$t.new"; echo "patch failed: template text changed"; }
 ```
 
 ## Start the server
 
-Run inside `tmux new -s olmo`, then detach with Ctrl-b, d.
+Pick a port other than vLLM's default 8000, which other users are likely to
+run. This guide uses 18473; any free port above 1024 works if every command
+below uses the same one. Start inside `tmux new -s olmo`, then detach with
+Ctrl-b, d.
+
+Before starting, check that the port is free and choose a GPU with almost no
+memory in use. vLLM refuses to start if less than 95% of the card's memory is
+free, and while it runs it holds that memory for no one else:
 
 ```
+ss -ltn | grep -q ':18473 ' && echo "port 18473 is taken: choose another"
+nvidia-smi --query-gpu=index,memory.used,memory.total --format=csv
+```
+
+Use a GPU showing under about 1,000 MiB used. If neither is that free, wait or
+ask the other user; lowering `--gpu-memory-utilization` leaves too little KV
+cache for a 16,384-token request (see below).
+
+```
+umask 077
 cd ~/sovereign-agents && source .venv-serve/bin/activate && \
 VLLM_USE_FLASHINFER_SAMPLER=0 VLLM_API_KEY="$(cat ~/.olmo_api_key)" CUDA_VISIBLE_DEVICES=0 \
 vllm serve allenai/Olmo-3-7B-Instruct \
   --revision 6e5971d9eba42665f5bd5a0fcf047f299ce1dccc \
   --chat-template ~/sovereign-agents/olmo3_chat_template.jinja \
-  --host 127.0.0.1 --port 8000 --max-model-len 16384 \
+  --host 127.0.0.1 --port 18473 --max-model-len 16384 \
   --gpu-memory-utilization 0.95 --max-num-seqs 16 \
   2>&1 | tee ~/sovereign-agents/vllm-serve.log
 ```
 
 Why each setting:
 
-- `--host 127.0.0.1` and the API key: the server is shared, so the model
-  listens only locally and other users need the key.
+- `umask 077`: the log is created readable only by you.
+- `--host 127.0.0.1`, a non-default port and the API key: the model is not on
+  the network, and `/v1` requests need the key. Other local users can still
+  reach the routes listed under "What the API key does and does not protect".
 - `--max-model-len 16384`: recorded simulation prompts reach about 10,500 tokens.
 - `--gpu-memory-utilization 0.95` and `--max-num-seqs 16`: leave about 7.7 GiB
   (about 25,000 tokens) for the KV cache. At 0.85 with LoRA enabled, only
   2.8 GiB was left, too little for one 16,384-token request.
 - `VLLM_USE_FLASHINFER_SAMPLER=0`: FlashInfer's sampler is compiled at startup
   with the system `nvcc` 12.0, which rejects `--compress-mode=size`.
-- LoRA is off until Milestone 7. Adapter slots reserve memory, and no adapters
-  exist yet.
+- LoRA is off until adapters are trained. Adapter slots reserve memory, and no
+  adapters exist yet.
 - No `--kv-cache-dtype fp8`: it also triggers a FlashInfer compile that fails
   with `nvcc` 12.0.
-- If GPU 0 is busy (`nvidia-smi`), use `CUDA_VISIBLE_DEVICES=1`.
+- `CUDA_VISIBLE_DEVICES`: set it to the GPU chosen in the check above.
 
 ## Test
 
+First confirm that the process on the port is yours. `ss` shows process
+details only for your own processes, so an empty `users:` field means another
+account owns the listener; do not send the key to it.
+
 ```
-curl -s http://127.0.0.1:8000/v1/chat/completions -H @"$HOME/.olmo_auth_header" \
+ss -ltnp | grep ':18473 '
+curl -s http://127.0.0.1:18473/v1/models -H @"$HOME/.olmo_auth_header"
+curl -s http://127.0.0.1:18473/v1/chat/completions -H @"$HOME/.olmo_auth_header" \
   -H "Content-Type: application/json" \
   -d '{"model":"allenai/Olmo-3-7B-Instruct","messages":[{"role":"user","content":"In one sentence, what is crude oil?"}],"max_tokens":60}'
 ```
 
-From the Mac, forward the port first: `ssh -N -L 8000:127.0.0.1:8000 <user>@<server>`.
+`/v1/models` must list `allenai/Olmo-3-7B-Instruct`; a 401 means the listener
+does not hold your key.
+
+## Using the server from the Mac
+
+The Mac needs its own copy of the key. Copy it over SSH into files only you can
+read, without pasting it anywhere:
+
+```
+(umask 077; ssh <user>@<server> 'cat ~/.olmo_api_key' > ~/.olmo_api_key)
+(umask 077; printf 'Authorization: Bearer %s\n' "$(cat ~/.olmo_api_key)" > ~/.olmo_auth_header)
+```
+
+When the Stetson provider adapter exists, it reads the key from the project's
+local `.env`, following the existing secrets rules; `.env.example` gets only a
+placeholder.
+
+Forward the port, then run the Test commands on the Mac:
+
+```
+ssh -N -L 18473:127.0.0.1:18473 <user>@<server>
+```
 
 ## Open issues
 
-- Enabling LoRA (Milestone 7) needs a memory budget re-check.
+- Enabling LoRA when adapters are trained needs a memory budget re-check.
+- Rerun the commands above as written and record the result here.
+- Serving on a Unix socket would stop other local users from reaching the
+  server at all; test whether vLLM 0.32.0 supports it.
 - A newer CUDA compiler, from the administrator or inside the environment,
   would allow FlashInfer kernels and an fp8 KV cache.
