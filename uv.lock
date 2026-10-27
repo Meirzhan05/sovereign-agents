@@ -1166,6 +1166,7 @@ name = "sovereign-agents"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "numpy" },
     { name = "openai" },
     { name = "python-dotenv" },
     { name = "streamlit" },
@@ -1180,6 +1181,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "numpy", specifier = ">=2,<3" },
     { name = "openai", specifier = ">=2,<3" },
     { name = "python-dotenv", specifier = ">=1.1,<2" },
     { name = "streamlit", specifier = ">=1.50,<2" },
