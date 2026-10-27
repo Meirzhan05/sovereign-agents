@@ -35,6 +35,7 @@ from .report_sections import (
 )
 from .report_validation import reject_secret_fields, validate_legacy_facts
 from .trace import TraceStore, encode_trace, read_trace_bytes
+from .versions import SUPPORTED_SCHEMA_VERSIONS
 
 # Stored versions written by this release reference the frozen facts, references
 # and section packets by digest; all are re-derived from the frozen source on
@@ -338,7 +339,7 @@ class ReportController:
         try:
             original = json.loads(raw)
             reject_secret_fields(original)
-            if isinstance(original, dict) and original.get("schema_version") not in range(1, 9):
+            if isinstance(original, dict) and original.get("schema_version") not in SUPPORTED_SCHEMA_VERSIONS:
                 raise UnsupportedReportRules("Reporting supports v1 and M1–M4 recordings only.")
             replay = EpisodeController.load_replay(raw.decode("utf-8"))
             if isinstance(replay.config, EpisodeConfig):
@@ -369,6 +370,7 @@ class ReportController:
                 6: "M4",
                 7: "M4",
                 8: "M4",
+                9: "M4",
             }[original["schema_version"]],
             "status": original["status"],
             "complete": original["status"] == "complete",

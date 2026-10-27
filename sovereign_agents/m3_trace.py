@@ -294,7 +294,14 @@ def _turn(
     return expected_world
 
 
-def validate_m3_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
+def validate_m3_snapshot(
+    snapshot: dict[str, Any], *, storage_multiplier: int | None = None
+) -> dict[str, Any]:
+    """Validate an M3 or M4 economic trace.
+
+    ``storage_multiplier`` is set only by the schema 9 projection, whose round
+    end discards stock above that multiple of current need (ADR 0033).
+    """
     try:
         raw_config = snapshot.get("config")
         if not isinstance(raw_config, dict):
@@ -317,6 +324,7 @@ def validate_m3_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             turn_validator=_turn,
             history_builder=histories_from_turns,
             request_validator=_validate_requests,
+            storage_multiplier=storage_multiplier,
         )
     except (KeyError, TypeError, IndexError, AttributeError, ArithmeticError) as exc:
         raise ValueError("M3 trace structure is invalid") from exc

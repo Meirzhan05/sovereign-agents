@@ -3,6 +3,8 @@
 **Date:** October 24, 2026; revised October 25 for the fine-tuned country models
 and the ADR 0031 commodities. **Status:** Accepted by the owner on October 26, 2026, with the recommended
 parameters. Proposal A2 in the [world rulebook](../reports/Sovereign_Agents_World_Rules.html).
+Implemented on October 26, 2026 as configuration version 9 (selectable, not
+the new-run default); see `STATUS.md`.
 
 Stock carries from round to round with no cost, no loss and no limit. In genuine
 run `355e5116`, Russia ended with 24 unsold energy, the United States with 21

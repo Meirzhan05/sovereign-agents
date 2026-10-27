@@ -387,8 +387,13 @@ def validate_economic_snapshot(
         [list[dict[str, Any]], list[str], int], dict[str, list[dict[str, Any]]]
     ],
     request_validator: Callable[[dict[str, Any], M2EpisodeConfig, list[dict[str, Any]]], None],
+    storage_multiplier: int | None = None,
 ) -> dict[str, Any]:
-    """Shared world, timing and durable-progress checks for development protocols."""
+    """Shared world, timing and durable-progress checks for development protocols.
+
+    With ``storage_multiplier``, round end discards stock above that multiple of
+    current need after consumption and records it as ``discarded``.
+    """
     rules = config.as_dict()["rules_version"]
     m4_config = config if isinstance(config, M4EpisodeConfig) else None
     if rules == "M4" and m4_config is None:
@@ -552,12 +557,21 @@ def validate_economic_snapshot(
             consumed = {r: min(state["reserves"][r], state["needs"][r]) for r in ("food", "energy")}
             for resource, amount in consumed.items():
                 state["reserves"][resource] -= amount
+            discarded = None
+            if storage_multiplier is not None:
+                discarded = {
+                    r: max(0, state["reserves"][r] - storage_multiplier * state["needs"][r])
+                    for r in ("food", "energy")
+                }
+                for resource, amount in discarded.items():
+                    state["reserves"][resource] -= amount
             outcomes[code] = {
                 "opening_reserves": opening[code],
                 "produced": deepcopy(state["production"]),
                 "consumed": consumed,
                 "needs": deepcopy(state["needs"]),
                 "shortfall": {r: state["needs"][r] - consumed[r] for r in consumed},
+                **({"discarded": discarded} if discarded is not None else {}),
                 "closing_reserves": deepcopy(state["reserves"]),
                 "credits": state["credits"],
             }

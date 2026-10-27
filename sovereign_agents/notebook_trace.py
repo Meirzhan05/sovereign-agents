@@ -7,9 +7,11 @@ from copy import deepcopy
 from typing import Any, NoReturn
 
 from .config import (
+    STORAGE_CAPACITY_MULTIPLIER,
     M4EpisodeConfig,
     M4FullNotebookEpisodeConfig,
     M4NotebookEpisodeConfig,
+    M4WorldEpisodeConfig,
     config_from_dict,
 )
 from .m1_inputs import _exact, _validate_attempt_lifecycle
@@ -27,7 +29,8 @@ from .notebooks import (
     revision_participants,
     validate_notebook,
 )
-from .versions import PROMPT_VERSIONS
+from .versions import M4_PROMPT_KEYS, PROMPT_VERSIONS, ROUND_FEEDBACK_SCHEMA_VERSIONS
+from .world_rules import strip_world_observation
 
 _ECONOMIC_STAGES = {"forecast", "select", "respond"}
 _ECONOMIC_EVENTS = {
@@ -80,6 +83,8 @@ def _base_m4_config(config: M4NotebookEpisodeConfig) -> dict[str, Any]:
     legacy = config.as_dict()
     legacy.pop("notebook_policy", None)
     legacy.pop("event_seed_reuse", None)
+    legacy.pop("world_rules", None)
+    legacy.pop("storage_capacity_multiplier", None)
     legacy["version"] = 6 if config.scenario == "changing" else 5
     return M4EpisodeConfig.from_dict(legacy).as_dict()
 
@@ -785,17 +790,17 @@ def _validate_notebook_snapshot_v7(snapshot: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("M4 notebook trace structure is invalid") from exc
 
 
-def _validate_metadata_v8(snapshot: dict[str, Any]) -> None:
+def _validate_metadata_v8(snapshot: dict[str, Any], schema_version: int = 8) -> None:
     metadata = snapshot.get("metadata")
     if not isinstance(metadata, dict):
         _fail("M4 full notebook trace metadata is invalid")
     expected = {
-        "config_version": 8,
+        "config_version": schema_version,
         "rules_version": "M4",
-        "observation_version": 9,
-        "schemas_version": 8,
-        "action_version": 8,
-        "prompt_version": PROMPT_VERSIONS["M4-full-notebooks"],
+        "observation_version": schema_version + 1,
+        "schemas_version": schema_version,
+        "action_version": schema_version,
+        "prompt_version": PROMPT_VERSIONS[M4_PROMPT_KEYS[schema_version]],
     }
     for key, value in expected.items():
         if not _exact(metadata.get(key), value):
@@ -847,6 +852,7 @@ def _canonical_operations_v8(
     if not isinstance(turns, list) or not isinstance(rounds, list):
         _fail("M4 full notebook economic records are invalid")
     countries = [country.code for country in config.countries]
+    storage = isinstance(config, M4WorldEpisodeConfig)
     turn_indices: dict[tuple[int, str], int] = {}
     last_by_round: dict[int, int] = {}
     for index, turn in enumerate(turns):
@@ -921,7 +927,7 @@ def _canonical_operations_v8(
                     trigger=trigger,
                     state=state,
                     turn_prefix=turns[: index + 1],
-                    own_evidence=observed_own_facts(state, prior_rounds, country),
+                    own_evidence=observed_own_facts(state, prior_rounds, country, storage=storage),
                 )
         round_number = turn.get("round")
         if (
@@ -948,7 +954,8 @@ def _canonical_operations_v8(
                     state=state,
                     turn_prefix=turns[: index + 1],
                     own_evidence=observed_own_facts(
-                        state, [deepcopy(completed_by_round[round_number])], country
+                        state, [deepcopy(completed_by_round[round_number])], country,
+                        storage=storage,
                     ),
                 )
     return operations, turn_indices
@@ -980,6 +987,7 @@ def _validate_notebook_records_v8(
                 operation["turn_prefix"],
                 operation["trigger"],
                 own_evidence=operation["own_evidence"],
+                storage=snapshot.get("schema_version") == 9,
             ))
         except (KeyError, TypeError, IndexError) as exc:
             raise ValueError("M4 full notebook revision observation cannot be reconstructed") from exc
@@ -1317,6 +1325,10 @@ def _project_economic_snapshot_v8(
         if isinstance(value.get("observation"), dict):
             value["observation"] = _copy_without_notebook(value["observation"])
             value["observation"].pop("reserve_objective", None)
+            if isinstance(config, M4WorldEpisodeConfig):
+                # Version 9 fields are checked here; the economic projection
+                # reconstructs the remaining observation exactly.
+                value["observation"] = strip_world_observation(value["observation"])
             if config.scenario == "stable":
                 value["observation"]["rules"]["conditions_baseline"] = (
                     "The stable M4 episode keeps the initial condition profiles unchanged."
@@ -1386,13 +1398,23 @@ def _project_economic_snapshot_v8(
 
 
 def _validate_full_notebook_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
-    """Validate schema 8, including the post-consumption notebook phase."""
-    if not isinstance(snapshot, dict) or snapshot.get("schema_version") != 8:
+    """Validate schema 8 or 9, including the post-consumption notebook phase.
+
+    Schema 9 is schema 8 in the ADR 0032 world with ADR 0033 storage capacity.
+    """
+    if not isinstance(snapshot, dict) or snapshot.get("schema_version") not in ROUND_FEEDBACK_SCHEMA_VERSIONS:
         _fail("M4 full notebook trace schema version is invalid")
-    _validate_metadata_v8(snapshot)
+    schema_version = snapshot["schema_version"]
+    if type(schema_version) is not int:
+        _fail("M4 full notebook trace schema version is invalid")
+    _validate_metadata_v8(snapshot, schema_version)
     raw_config = snapshot.get("config")
     config = config_from_dict(raw_config) if isinstance(raw_config, dict) else None
-    if not isinstance(config, M4FullNotebookEpisodeConfig) or not _exact(config.as_dict(), raw_config):
+    if (
+        not isinstance(config, M4FullNotebookEpisodeConfig)
+        or isinstance(config, M4WorldEpisodeConfig) != (schema_version == 9)
+        or not _exact(config.as_dict(), raw_config)
+    ):
         _fail("M4 full notebook trace configuration is invalid")
     countries = [country.code for country in config.countries]
     for key in ("notebooks", "notebook_revisions", "notebook_queue"):
@@ -1512,13 +1534,18 @@ def _validate_full_notebook_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]
             if not isinstance(queue, list) or not queue or operation_id != queue[0].get("operation_id"):
                 _fail("M4 full notebook retained error operation is not the queue head")
     projected = _project_economic_snapshot_v8(snapshot, config)
-    validate_m3_snapshot(projected)
+    validate_m3_snapshot(
+        projected,
+        storage_multiplier=(
+            STORAGE_CAPACITY_MULTIPLIER if isinstance(config, M4WorldEpisodeConfig) else None
+        ),
+    )
     return snapshot
 
 
 def validate_notebook_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
-    """Validate schema 7 or schema 8 notebook traces."""
-    if isinstance(snapshot, dict) and snapshot.get("schema_version") == 8:
+    """Validate schema 7, 8 or 9 notebook traces."""
+    if isinstance(snapshot, dict) and snapshot.get("schema_version") in ROUND_FEEDBACK_SCHEMA_VERSIONS:
         try:
             return _validate_full_notebook_snapshot(snapshot)
         except ValueError:

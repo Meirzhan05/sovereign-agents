@@ -15,6 +15,8 @@ from dotenv import load_dotenv
 
 from .budget import ZERO_COST_LEDGER_NAME, open_application_ledger, open_zero_cost_ledger
 from .config import (
+    DEFAULT_NEW_RUN_CONFIG_VERSION,
+    NEW_RUN_CONFIG_VERSIONS,
     M4FullNotebookEpisodeConfig,
     current_m4_config,
     load_config,
@@ -39,10 +41,11 @@ from .trace import (
     resolve_runs_dir,
     run_lock,
 )
+from .versions import NEGOTIATION_SCHEMA_VERSIONS, ROUND_FEEDBACK_SCHEMA_VERSIONS
 
 
 def _feedback_progress(snapshot: dict[str, Any]) -> dict[str, Any]:
-    if snapshot.get("schema_version") != 8:
+    if snapshot.get("schema_version") not in ROUND_FEEDBACK_SCHEMA_VERSIONS:
         return {}
     return {"economic_rounds_completed": snapshot["economic_rounds_completed"],
             "notebook_rounds_completed": snapshot["notebook_rounds_completed"],
@@ -52,7 +55,7 @@ def _feedback_progress(snapshot: dict[str, Any]) -> dict[str, Any]:
 
 def _negotiation_details(snapshot: dict[str, Any]) -> dict[str, Any]:
     """Present recorded M3 exchanges without stepping or adding an outcome."""
-    if snapshot.get("schema_version") not in {4, 5, 6, 7, 8}:
+    if snapshot.get("schema_version") not in NEGOTIATION_SCHEMA_VERSIONS:
         return {}
     from .m3_inputs import public_terms
 
@@ -115,6 +118,13 @@ def main() -> int:
         help="External conditions for a new run (default: changing)",
     )
     parser.add_argument("--event-seed", type=int, default=None)
+    parser.add_argument(
+        "--config-version", type=int, choices=NEW_RUN_CONFIG_VERSIONS, default=None,
+        help=(
+            "Configuration version for a new run (default: "
+            f"{DEFAULT_NEW_RUN_CONFIG_VERSION}); 9 is the real-shaped world with storage capacity"
+        ),
+    )
     recorded = parser.add_mutually_exclusive_group()
     recorded.add_argument("--replay", type=Path, help="Read a saved trace without any API calls")
     recorded.add_argument(
@@ -127,6 +137,7 @@ def main() -> int:
         or args.rounds is not None
         or args.seed is not None
         or args.event_seed is not None
+        or args.config_version is not None
     ):
         parser.error("Replay and resume use the recorded configuration; overrides are not allowed.")
     if args.replay and (args.provider is not None or args.allow_local_model):
@@ -163,10 +174,16 @@ def main() -> int:
     config: M4FullNotebookEpisodeConfig | None = None
     if not args.resume:
         try:
+            if args.config and args.config_version is not None:
+                parser.error("--config-version applies to new runs without --config; "
+                             "a scenario file records its own version.")
             config = (
                 require_current_m4_config(load_config(args.config))
                 if args.config
-                else current_m4_config(scenario=args.conditions or "changing")
+                else current_m4_config(
+                    scenario=args.conditions or "changing",
+                    version=args.config_version or DEFAULT_NEW_RUN_CONFIG_VERSION,
+                )
             )
             overrides = {
                 name: value
@@ -183,7 +200,8 @@ def main() -> int:
         except (ValueError, TypeError, OSError) as error:
             parser.error(
                 f"Invalid configuration: {error}. New runs require a current "
-                "configuration (version 8); check the scenario JSON and economic rules."
+                "configuration (version 8), or the selectable version 9; check the scenario JSON "
+                "and economic rules."
             )
     if retained is not None:
         provider = recorded_provider(retained.snapshot()) or "openai"

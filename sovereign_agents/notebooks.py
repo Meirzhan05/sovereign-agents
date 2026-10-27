@@ -8,6 +8,7 @@ from typing import Any
 from .contracts import ModelFailure
 from .m2_inputs import own_state
 from .m3_inputs import histories_from_turns
+from .world_rules import STORAGE_RULE, storage_capacity
 
 NOTEBOOK_LABEL = "Country beliefs and plans"
 NOTEBOOK_POLICY = (
@@ -110,7 +111,14 @@ def revision_observation(
     turns: list[dict[str, Any]],
     trigger: dict[str, Any],
     own_evidence: list[dict[str, Any]] | None = None,
+    *,
+    storage: bool = False,
 ) -> dict[str, Any]:
+    """Build one notebook revision request.
+
+    ``storage`` (version 9 only) adds the country's own storage capacity and
+    the public storage rule, matching its economic observations (ADR 0033).
+    """
     recent = recent_evidence(turns, country)
     if own_evidence is None:
         own_evidence = deepcopy(state.get("condition_changes", []))
@@ -121,17 +129,17 @@ def revision_observation(
     for fact in own_evidence or []:
         if fact["evidence_id"] not in available:
             available.append(fact["evidence_id"])
-    return {
+    current_own_facts = {"evidence_id": current_id, **own_state(state)}
+    if storage:
+        current_own_facts["storage_capacity"] = storage_capacity(state["needs"])
+    value = {
         "stage": "revise_notebook",
         "country": country,
         "round": trigger["round"],
         "trigger": deepcopy(trigger),
         "previous_notebook": deepcopy(previous),
         "recent_interactions": recent,
-        "current_own_facts": {
-            "evidence_id": current_id,
-            **own_state(state),
-        },
+        "current_own_facts": current_own_facts,
         "own_observed_facts": deepcopy(own_evidence or []),
         "observable_evidence_ids": available,
         "notebook_policy": NOTEBOOK_POLICY,
@@ -139,6 +147,9 @@ def revision_observation(
         "word_limit": 200,
         "reference_limit": 12,
     }
+    if storage:
+        value["storage_rule"] = STORAGE_RULE
+    return value
 
 
 def with_notebook(observation: dict[str, Any], notebook: dict[str, Any] | None) -> dict[str, Any]:
@@ -155,17 +166,23 @@ def round_feedback_trigger(number: int, country: str) -> dict[str, Any]:
             "round": number, "actor": country, "action_id": "ROUND_END"}
 
 
-def own_round_evidence(round_record: dict[str, Any], country: str) -> dict[str, Any]:
+def own_round_evidence(
+    round_record: dict[str, Any], country: str, *, storage: bool = False
+) -> dict[str, Any]:
+    """Own round-end outcome; ``storage`` (version 9 only) requires ``discarded``."""
     outcome = round_record["countries"][country]
+    keys = ("opening_reserves", "produced", "consumed", "needs", "shortfall") + (
+        ("discarded",) if storage else ()
+    ) + ("closing_reserves", "credits")
     return {"evidence_id": f"round-end:{round_record['round']}:{country}",
             "round": round_record["round"],
-            **{key: deepcopy(outcome[key]) for key in (
-                "opening_reserves", "produced", "consumed", "needs", "shortfall", "closing_reserves", "credits"
-            )}}
+            **{key: deepcopy(outcome[key]) for key in keys}}
 
 
-def observed_own_facts(state: dict[str, Any], rounds: list[dict[str, Any]], country: str) -> list[dict[str, Any]]:
+def observed_own_facts(
+    state: dict[str, Any], rounds: list[dict[str, Any]], country: str, *, storage: bool = False
+) -> list[dict[str, Any]]:
     result = deepcopy(state.get("condition_changes", []))
     if rounds:
-        result.append(own_round_evidence(rounds[-1], country))
+        result.append(own_round_evidence(rounds[-1], country, storage=storage))
     return result

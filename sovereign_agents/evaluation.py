@@ -121,6 +121,32 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
     current_m4 = (
         snapshot["config"].get("rules_version") == "M4" and snapshot.get("schema_version", 0) >= 6
     )
+    world_rules = snapshot.get("schema_version") == 9
+
+    def needs_met_upper_bound(records: list[dict[str, Any]]) -> dict[str, float | None]:
+        """ADR 0032 upper bound: world supply over world need, capped at 1, pooled like needs met.
+
+        Per round, at most ``min(need, production + opening stock)`` can be
+        consumed worldwide; a window pools those units over its total need. The
+        bound ignores the trading rules (one offer per country per round, 1- or
+        3-unit trades, sellers keep their own need), so it may not be reachable.
+        """
+        result: dict[str, float | None] = {}
+        for resource in resources:
+            need = supply = 0
+            for record in records:
+                states = record["countries"].values()
+                round_need = sum(state["needs"][resource] for state in states)
+                need += round_need
+                supply += min(
+                    round_need,
+                    sum(
+                        state["produced"][resource] + state["opening_reserves"][resource]
+                        for state in states
+                    ),
+                )
+            result[resource] = supply / need if need else None
+        return result
 
     def outcome_summary(states: list[dict[str, Any]]) -> dict[str, Any]:
         fulfillment = {
@@ -244,8 +270,31 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
                     for resource in resources
                 },
             )
+            if world_rules:
+                bound = needs_met_upper_bound(records)
+                result["needs_met_upper_bound"] = bound
+                result["overall_needs_met_upper_bound"] = (
+                    fmean(value for value in bound.values() if value is not None)
+                    if records
+                    else None
+                )
+                result["upper_bound_gap"] = {
+                    resource: bound[resource] - result["fulfillment"][resource]
+                    if bound[resource] is not None and result["fulfillment"][resource] is not None
+                    else None
+                    for resource in resources
+                }
+                result["discarded"] = {
+                    resource: sum(state["discarded"][resource] for state in states)
+                    for resource in resources
+                }
             if require_full and not result["available"]:
                 result["fulfillment"] = {resource: None for resource in resources}
+                if world_rules:
+                    result["needs_met_upper_bound"] = {resource: None for resource in resources}
+                    result["overall_needs_met_upper_bound"] = None
+                    result["upper_bound_gap"] = {resource: None for resource in resources}
+                    result["discarded"] = {resource: None for resource in resources}
                 result["overall_fulfillment"] = None
                 result["forecast_error"] = None
                 result["mean_selection_gap"] = None
@@ -299,6 +348,13 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
     }
     if current_m4:
         result["adaptation"] = _adaptation_evidence(snapshot, window)
+    if world_rules:
+        result["upper_bound_basis"] = (
+            "Upper bound on needs met: min(1, (world production + world opening stock) / "
+            "world need) per round and resource; windows pool bounded units over total need. "
+            "It ignores the one-offer-per-round, 1-or-3-unit and seller-keeps-need trading rules, "
+            "so it may not be reachable. Compare needs met with this bound, not with 100%."
+        )
     return result
 
 

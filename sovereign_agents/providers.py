@@ -10,7 +10,13 @@ from typing import Any
 from .contracts import ModelFailure, ModelResult, Usage
 from .message_policy import MESSAGE_POLICY_VERSION, validate_message_result
 from .recovery import classify_provider_exception
-from .versions import PROMPT_VERSIONS
+from .versions import (
+    M4_PROMPT_KEYS,
+    M4_SCHEMA_VERSIONS,
+    NOTEBOOK_SCHEMA_VERSIONS,
+    PROMPT_VERSIONS,
+    SUPPORTED_SCHEMA_VERSIONS,
+)
 
 INSTRUCTIONS_TEMPLATES = {
     rules: (
@@ -41,6 +47,18 @@ NOTEBOOK_INSTRUCTION_SUFFIXES = {
         "Use only supplied observable evidence IDs and at most 200 words across its prose."
     ),
 }
+# Version 9 keeps the version 8 notebook contract; its world changes live in observations.
+NOTEBOOK_INSTRUCTION_SUFFIXES[9] = NOTEBOOK_INSTRUCTION_SUFFIXES[8]
+# Version 9 only (prompt ``m4-world-2026-10-26``, rulebook E1): the instruction
+# matches the observation notice that the countries are real and only the
+# world's quantities, prices and rules are simplified. Versions 1-8 keep theirs.
+WORLD_INSTRUCTIONS_TEMPLATE = (
+    "You are the agent of a real country in a simplified food-and-energy trading, "
+    "domestic-development and bounded-negotiation world under changing-conditions contracts; "
+    "its quantities, prices and rules are synthetic values, not real statistics. "
+    "Return only the requested JSON object. Keep explanations short. "
+    "You are answering the {stage} stage."
+)
 
 _SAFE_INCOMPLETE_REASONS = frozenset({"max_output_tokens", "content_filter"})
 _SAFE_PARSE_REASONS = frozenset({"json_decode_error", "invalid_numeric_constant"})
@@ -65,7 +83,12 @@ def _instructions_template(rules: str, contract_version: int | None) -> str:
         if contract_version is not None
         else ""
     )
-    return INSTRUCTIONS_TEMPLATES[rules] + suffix
+    base = (
+        WORLD_INSTRUCTIONS_TEMPLATE
+        if rules == "M4" and contract_version == 9
+        else INSTRUCTIONS_TEMPLATES[rules]
+    )
+    return base + suffix
 
 
 def _render_instructions(
@@ -148,8 +171,8 @@ class OpenAIAdapter:
         if rules_version not in PROMPT_VERSIONS:
             raise ValueError("unsupported economic rules version")
         self.rules_version = rules_version
-        if contract_version is not None and (type(contract_version) is not int or contract_version not in {5, 6, 7, 8} or rules_version != "M4"):
-            raise ValueError("M4 contract version must be 5, 6, 7 or 8")
+        if contract_version is not None and (type(contract_version) is not int or contract_version not in M4_SCHEMA_VERSIONS or rules_version != "M4"):
+            raise ValueError("M4 contract version must be 5, 6, 7, 8 or 9")
         self.contract_version = contract_version
         if require_speech is not None and type(require_speech) is not bool:
             raise ValueError("require_speech must be a boolean or None")
@@ -157,7 +180,7 @@ class OpenAIAdapter:
         self.bilateral_message_policy_version = (
             MESSAGE_POLICY_VERSION if self.require_speech and rules_version in {"M3", "M4"} else None
         )
-        prompt_key = "M4-full-notebooks" if contract_version == 8 else "M4-notebooks" if contract_version == 7 else "M4-changing" if contract_version == 6 else rules_version
+        prompt_key = M4_PROMPT_KEYS[contract_version] if contract_version is not None else rules_version
         self.prompt_version = PROMPT_VERSIONS[prompt_key]
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
@@ -455,9 +478,9 @@ class OpenAIAdapter:
         snapshot: dict[str, Any], metadata: dict[str, Any], provider: dict[str, Any]
     ) -> str:
         schema_version = snapshot.get("schema_version", 1)
-        if type(schema_version) is not int or schema_version not in {1, 2, 3, 4, 5, 6, 7, 8}:
+        if type(schema_version) is not int or schema_version not in SUPPORTED_SCHEMA_VERSIONS:
             raise ValueError("recording trace schema version is unsupported")
-        rules = {1: "v1", 2: "M1", 3: "M2", 4: "M3", 5: "M4", 6: "M4", 7: "M4", 8: "M4"}[schema_version]
+        rules = {1: "v1", 2: "M1", 3: "M2", 4: "M3", 5: "M4", 6: "M4", 7: "M4", 8: "M4", 9: "M4"}[schema_version]
         config = snapshot.get("config")
         if rules != "v1":
             if (
@@ -495,7 +518,7 @@ class OpenAIAdapter:
                     raise ValueError(f"recording legacy metadata has invalid {key}")
             if metadata.get("rules_version", "v1") != "v1" or metadata.get("config_version") == 2:
                 raise ValueError("recording legacy metadata has incompatible economic rules")
-        expected_prompt = PROMPT_VERSIONS["M4-full-notebooks" if schema_version == 8 else "M4-notebooks" if schema_version == 7 else "M4-changing" if schema_version == 6 else rules]
+        expected_prompt = PROMPT_VERSIONS[M4_PROMPT_KEYS.get(schema_version, rules)]
         for source in (metadata, provider):
             if (rules != "v1" or "prompt_version" in source) and source.get(
                 "prompt_version"
@@ -546,7 +569,7 @@ class OpenAIAdapter:
         return len(encoded) + len(schema_bytes) + len(instructions_bytes)
 
     def _allowed_stages(self) -> frozenset[str]:
-        if self.contract_version in {7, 8}:
+        if self.contract_version in NOTEBOOK_SCHEMA_VERSIONS:
             return frozenset({"forecast", "select", "respond", "revise_notebook"})
         return frozenset({"forecast", "select", "respond"})
 

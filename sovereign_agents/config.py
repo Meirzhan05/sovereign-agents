@@ -874,11 +874,117 @@ class M4FullNotebookEpisodeConfig(M4NotebookEpisodeConfig):
                    event_seed_reuse=value["event_seed_reuse"])
 
 
+# Version 9 world (ADRs 0032 and 0033): real-shaped, unbalanced roles and a
+# storage capacity of three times current need. Version 8 keeps its fixture.
+WORLD_RULES_V9 = "real-shaped-storage-2026-10-26"
+STORAGE_CAPACITY_MULTIPLIER = 3
+# Owner decision of October 26: China can pay for its whole fixed shortfall
+# (4 food + 5 energy a round) at the top grid price of 4 for 12 rounds, which
+# is 9 x 4 x 12 = 432 credits; 450 adds 18 (half a round) of headroom. Changing
+# events that raise China's needs can still exceed it.
+CHINA_V9_INITIAL_CREDITS = 450
+
+DEFAULT_V9_COUNTRIES = (
+    M1CountryConfig(
+        "CN",
+        "China",
+        {"food": 0, "energy": 0},
+        {"food": 4, "energy": 3},
+        {"food": 8, "energy": 8},
+        CHINA_V9_INITIAL_CREDITS,
+    ),
+    M1CountryConfig(
+        "US",
+        "United States",
+        {"food": 0, "energy": 0},
+        {"food": 8, "energy": 5},
+        {"food": 4, "energy": 5},
+        150,
+    ),
+    M1CountryConfig(
+        "RU",
+        "Russia",
+        {"food": 0, "energy": 0},
+        {"food": 6, "energy": 9},
+        {"food": 4, "energy": 4},
+        100,
+    ),
+    M1CountryConfig(
+        "IR",
+        "Iran",
+        {"food": 0, "energy": 0},
+        {"food": 1, "energy": 5},
+        {"food": 5, "energy": 3},
+        100,
+    ),
+)
+
+
+@dataclass(frozen=True)
+class M4WorldEpisodeConfig(M4FullNotebookEpisodeConfig):
+    """Version 9: the version 8 contract in the ADR 0032 world with storage capacity."""
+
+    countries: tuple[M1CountryConfig, ...] = field(default_factory=lambda: DEFAULT_V9_COUNTRIES)
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self._validate_world_roles()
+
+    def _validate_world_roles(self) -> None:
+        """Keep a version 9 file inside the ADR 0032 world its rules identifier names.
+
+        Quantities and starting stock may vary, but the four countries and each
+        one's exporter, importer or self-sufficient role per resource stay fixed.
+        ``M1CountryConfig`` already requires every need to be at least 1, so the
+        capacity always covers the reserve buffer (ADR 0033).
+        """
+        expected = {country.code: country for country in DEFAULT_V9_COUNTRIES}
+        if [(country.code, country.name) for country in self.countries] != [
+            (country.code, country.name) for country in DEFAULT_V9_COUNTRIES
+        ]:
+            raise ValueError("version 9 requires China, United States, Russia and Iran in that order")
+
+        def role(production: int, need: int) -> int:
+            return (production > need) - (production < need)
+
+        for country in self.countries:
+            default = expected[country.code]
+            for resource in RESOURCES:
+                if role(country.production[resource], country.needs[resource]) != role(
+                    default.production[resource], default.needs[resource]
+                ):
+                    raise ValueError(
+                        f"version 9 fixture contradicts the ADR 0032 role of {country.code} {resource}"
+                    )
+
+    def as_dict(self) -> dict[str, Any]:
+        return {**super().as_dict(), "version": 9, "world_rules": WORLD_RULES_V9,
+                "storage_capacity_multiplier": STORAGE_CAPACITY_MULTIPLIER}
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> "M4WorldEpisodeConfig":
+        if (type(value.get("version")) is not int or value.get("version") != 9
+            or value.get("world_rules") != WORLD_RULES_V9
+            or type(value.get("storage_capacity_multiplier")) is not int
+            or value.get("storage_capacity_multiplier") != STORAGE_CAPACITY_MULTIPLIER):
+            raise ValueError(
+                f"M4 world configuration requires version 9, world_rules {WORLD_RULES_V9} "
+                f"and storage_capacity_multiplier {STORAGE_CAPACITY_MULTIPLIER}"
+            )
+        base_value = {key: item for key, item in value.items()
+                      if key not in {"world_rules", "storage_capacity_multiplier"}}
+        base_value["version"] = 8
+        base = M4FullNotebookEpisodeConfig.from_dict(base_value)
+        return cls(**{item.name: getattr(base, item.name) for item in fields(base)})
+
+
 def config_from_dict(value: dict[str, Any]) -> EpisodeConfig | M1EpisodeConfig:
     if not isinstance(value, dict):
         raise ValueError("configuration must be an object")
     _episode_limits(value.get("rounds", 12), value.get("seed", 42), value.get("max_history", 6))
     if "version" in value or "rules_version" in value:
+        if value.get("version") == 9:
+            return M4WorldEpisodeConfig.from_dict(value)
         if value.get("version") == 8:
             return M4FullNotebookEpisodeConfig.from_dict(value)
         if value.get("version") == 7:
@@ -913,6 +1019,11 @@ def config_from_dict(value: dict[str, Any]) -> EpisodeConfig | M1EpisodeConfig:
             for field_name in fields - {"code", "name"}:
                 _integer(country[field_name], field_name, 1 if field_name == "need" else 0)
     return EpisodeConfig.from_dict(value)
+
+
+# Configuration versions a new run may use; version 8 stays the default.
+NEW_RUN_CONFIG_VERSIONS = (8, 9)
+DEFAULT_NEW_RUN_CONFIG_VERSION = 8
 
 
 def preset_config(
@@ -953,28 +1064,36 @@ def current_m4_config(
     rounds: int = 12,
     seed: int = 42,
     event_seed: int | None = None,
+    version: int = 8,
 ) -> M4FullNotebookEpisodeConfig:
     """Build the current new-episode contract.
 
     The historical ``preset_config`` factory remains available for retained
     recordings and migration tests. New entry points use this single current
-    M4 contract instead of exposing milestone choices.
+    M4 contract instead of exposing milestone choices. Version 8 is the
+    default; version 9 (the ADR 0032/0033 world) is an explicit selection, and
+    making it the default is an owner decision.
     """
     if scenario not in {"stable", "changing"}:
         raise ValueError("M4 scenario must be stable or changing")
+    if type(version) is not int or version not in NEW_RUN_CONFIG_VERSIONS:
+        raise ValueError("new runs use configuration version 8 or 9")
     kwargs: dict[str, Any] = {
         "scenario": scenario,
         "rounds": rounds,
         "seed": seed,
         "event_seed": event_seed,
     }
-    return M4FullNotebookEpisodeConfig(**kwargs)
+    return (M4WorldEpisodeConfig if version == 9 else M4FullNotebookEpisodeConfig)(**kwargs)
 
 
 def require_current_m4_config(value: EpisodeConfig | M1EpisodeConfig) -> M4FullNotebookEpisodeConfig:
     """Reject historical milestone configurations at new-run boundaries."""
-    if not isinstance(value, M4FullNotebookEpisodeConfig) or value.as_dict().get("version") != 8:
-        raise ValueError("new runs require a full current M4 configuration (version 8)")
+    if (not isinstance(value, M4FullNotebookEpisodeConfig)
+            or value.as_dict().get("version") not in NEW_RUN_CONFIG_VERSIONS):
+        raise ValueError(
+            "new runs require a full current M4 configuration (version 8, or the selectable version 9)"
+        )
     return value
 
 

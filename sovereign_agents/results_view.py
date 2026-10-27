@@ -410,6 +410,25 @@ def measure_rows(snapshot: Snapshot) -> list[dict[str, Any]]:
             )
             for resource in resources
         ]
+    if "needs_met_upper_bound" in early or "needs_met_upper_bound" in late:
+        # Version 9 has a world deficit: compare needs met with this upper bound
+        # (ADR 0032). It ignores the trading rules, so it may not be reachable.
+        rows += [
+            row(
+                f"{resource.title()} needs met, upper bound",
+                _percent((early.get("needs_met_upper_bound") or {}).get(resource)),
+                _percent((late.get("needs_met_upper_bound") or {}).get(resource)),
+            )
+            for resource in resources
+        ]
+        rows += [
+            row(
+                f"{resource.title()} units discarded",
+                str((early.get("discarded") or {}).get(resource, "—")),
+                str((late.get("discarded") or {}).get(resource, "—")),
+            )
+            for resource in resources
+        ]
     rows += [
         row(
             f"{resource.title()} units short",

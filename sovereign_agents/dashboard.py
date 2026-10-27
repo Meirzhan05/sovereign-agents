@@ -10,6 +10,13 @@ from .config import RESOURCES, EpisodeConfig, M1EpisodeConfig
 from .development_dashboard import (
     render_investment_options,
 )
+from .versions import (
+    DEVELOPMENT_SCHEMA_VERSIONS,
+    NEGOTIATION_SCHEMA_VERSIONS,
+    RESOURCE_SCHEMA_VERSIONS,
+    ROUND_FEEDBACK_SCHEMA_VERSIONS,
+    SUPPORTED_SCHEMA_VERSIONS,
+)
 
 Snapshot = dict[str, Any]
 Turn = dict[str, Any]
@@ -23,7 +30,11 @@ def render_config_preview(config: EpisodeConfig | M1EpisodeConfig) -> None:
     st.caption(
         f"{config.rounds} rounds · turn-order seed {config.seed}"
         + (f" · {scenario} conditions" if scenario else "")
-        + ". Synthetic numbers; country names are labels, not real statistics."
+        + (
+            ". Simplified synthetic quantities; the countries are real."
+            if configuration.get("version") == 9
+            else ". Synthetic numbers; country names are labels, not real statistics."
+        )
     )
     rules = []
     if configuration.get("rules_version") in {"M3", "M4"}:
@@ -36,10 +47,15 @@ def render_config_preview(config: EpisodeConfig | M1EpisodeConfig) -> None:
             "**Changing conditions.** A country’s production, needs or preferences may change "
             "mid-run. Only that country is told."
         )
-    if configuration.get("notebook_policy") or configuration.get("version") == 8:
+    if configuration.get("notebook_policy") or configuration.get("version") in ROUND_FEEDBACK_SCHEMA_VERSIONS:
         rules.append(
             "**Private notebooks.** Each country keeps notes on its beliefs and plans, "
             "updated after trades, investments and each round’s results."
+        )
+    if configuration.get("version") == 9:
+        rules.append(
+            "**Storage.** At round end, after consumption, stock above "
+            f"{configuration['storage_capacity_multiplier']} × current need is discarded."
         )
     if investment_rules := configuration.get("investment_rules"):
         rules.append(
@@ -164,7 +180,7 @@ def chronological_turn_rows(snapshot: Snapshot) -> list[dict[str, Any]]:
                 "Actual trade payment": final.get("payment", 0) if turn.get("executed") else 0,
                 **(
                     {"Investment cost": (turn.get("investment") or {}).get("cost")}
-                    if snapshot.get("schema_version") in (3, 4, 5, 6, 7, 8)
+                    if snapshot.get("schema_version") in DEVELOPMENT_SCHEMA_VERSIONS
                     else {}
                 ),
                 **(
@@ -173,7 +189,7 @@ def chronological_turn_rows(snapshot: Snapshot) -> list[dict[str, Any]]:
                         "Original terms executed": turn.get("original_executed"),
                         "Original resource units": original.get("quantity", 0),
                     }
-                    if snapshot.get("schema_version") in (4, 5, 6, 7, 8)
+                    if snapshot.get("schema_version") in NEGOTIATION_SCHEMA_VERSIONS
                     else {}
                 ),
             }
@@ -287,14 +303,14 @@ def render_turn_details(snapshot: Snapshot, turn: Turn) -> None:
 
 
 def render_round_end(snapshot: Snapshot, round_number: int) -> None:
-    if snapshot.get("schema_version") not in (1, 2, 3, 4, 5, 6, 7, 8):
+    if snapshot.get("schema_version") not in SUPPORTED_SCHEMA_VERSIONS:
         st.error("Resource flows are unavailable for this unsupported recording version.")
         return
     result = next((row for row in snapshot["rounds"] if row["round"] == round_number), None)
     if not result:
         return
     with st.expander(f"Resources at the end of round {round_number}"):
-        if snapshot.get("schema_version") in (2, 3, 4, 5, 6, 7, 8):
+        if snapshot.get("schema_version") in RESOURCE_SCHEMA_VERSIONS:
             st.dataframe(
                 [
                     {
@@ -305,6 +321,11 @@ def render_round_end(snapshot: Snapshot, round_number: int) -> None:
                         "Consumed": state["consumed"][resource],
                         "Need": state["needs"][resource],
                         "Shortfall": state["shortfall"][resource],
+                        **(
+                            {"Discarded": state["discarded"][resource]}
+                            if "discarded" in state
+                            else {}
+                        ),
                         "Closing reserve": state["closing_reserves"][resource],
                     }
                     for code, state in result["countries"].items()

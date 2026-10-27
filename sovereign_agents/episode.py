@@ -23,6 +23,7 @@ from .config import (
     M4EpisodeConfig,
     M4FullNotebookEpisodeConfig,
     M4NotebookEpisodeConfig,
+    M4WorldEpisodeConfig,
     config_from_dict,
     validate_reproducible_external_events,
 )
@@ -48,7 +49,7 @@ from .providers import (
 )
 from .recovery import automatic_retry_delay, validate_provider_diagnostics
 from .trace import MAX_TRACE_BYTES, TraceStore, encode_trace, read_trace_text
-from .versions import PROMPT_VERSIONS
+from .versions import M4_PROMPT_KEYS, NOTEBOOK_SCHEMA_VERSIONS, PROMPT_VERSIONS
 
 # Room kept in the trace for a dispatched request's response before the request
 # is sent, so that its paid result can still be checkpointed under the limit.
@@ -115,8 +116,10 @@ class EpisodeController:
         self.is_m4 = isinstance(self.config, M4EpisodeConfig)
         self.has_notebooks = isinstance(self.config, M4NotebookEpisodeConfig)
         self.has_round_feedback = isinstance(self.config, M4FullNotebookEpisodeConfig)
+        self.has_world_rules = isinstance(self.config, M4WorldEpisodeConfig)
         self.schema_version = (
-            8 if self.has_round_feedback else 7 if self.has_notebooks
+            9 if self.has_world_rules
+            else 8 if self.has_round_feedback else 7 if self.has_notebooks
             else 6 if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing"
             else 5 if self.is_m4
             else 4 if self.is_m3
@@ -132,20 +135,13 @@ class EpisodeController:
             if configured_rules is not None:
                 if configured_rules != rules:
                     raise ValueError("configured model adapter rules do not match the episode")
-                expected_prompt = PROMPT_VERSIONS[
-                    "M4-full-notebooks" if self.has_round_feedback else "M4-notebooks" if self.has_notebooks
-                    else "M4-changing"
-                    if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing"
-                    else rules
-                ]
+                expected_prompt = PROMPT_VERSIONS[self._m4_prompt_key() if self.is_m4 else rules]
                 if getattr(adapter, "prompt_version", None) != expected_prompt:
                     raise ValueError("configured model adapter prompt does not match the episode")
         self.adapter: ModelAdapter = adapter
         if self.is_m3:
             declared_prompt = getattr(adapter, "prompt_version", None)
-            expected_prompt = PROMPT_VERSIONS[
-                "M4-full-notebooks" if self.has_round_feedback else "M4-notebooks" if self.has_notebooks else "M4-changing" if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing" else "M4" if self.is_m4 else "M3"
-            ]
+            expected_prompt = PROMPT_VERSIONS[self._m4_prompt_key() if self.is_m4 else "M3"]
             if declared_prompt is not None and declared_prompt != expected_prompt:
                 raise ValueError(
                     f"{'M4' if self.is_m4 else 'M3'} adapter prompt version does not match the episode contract"
@@ -224,12 +220,14 @@ class EpisodeController:
         self.notebook_revisions: list[dict[str, Any]] = []
         self.notebook_queue: list[dict[str, Any]] = []
 
+    def _m4_prompt_key(self) -> str:
+        """Prompt identifier of this M4 contract version."""
+        return M4_PROMPT_KEYS[self.schema_version]
+
     def _build_trace_metadata(self) -> dict[str, Any]:
         provider_metadata = getattr(self.adapter, "metadata", None)
         m4 = self.is_m4
-        m4_prompt = (
-            "M4-full-notebooks" if self.has_round_feedback else "M4-notebooks" if self.has_notebooks else "M4-changing" if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing" else "M4"
-        ) if m4 else "M3"
+        m4_prompt = self._m4_prompt_key() if m4 else "M3"
         policy_version = getattr(self.adapter, "bilateral_message_policy_version", None)
         metadata = {
             "config_version": self.schema_version if self.is_m1 else "v1-autonomous-2",
@@ -1227,7 +1225,7 @@ class EpisodeController:
                 encode_trace(snapshot).encode("utf-8")
             except (TypeError, ValueError) as exc:
                 raise ValueError("trace contains text that cannot be saved") from exc
-        if isinstance(snapshot, dict) and snapshot.get("schema_version") in {7, 8}:
+        if isinstance(snapshot, dict) and snapshot.get("schema_version") in NOTEBOOK_SCHEMA_VERSIONS:
             validate_snapshot_policy(snapshot)
             from .notebook_trace import validate_notebook_snapshot
 
@@ -1672,8 +1670,11 @@ class EpisodeController:
             observation = self._apply_observation_policy(revision_observation(
                 country, self.countries[country], self.notebooks[country], self.turns,
                 item["trigger"],
-                own_evidence=observed_own_facts(self.countries[country], self.rounds, country)
+                own_evidence=observed_own_facts(
+                    self.countries[country], self.rounds, country, storage=self.has_world_rules
+                )
                 if self.has_round_feedback else None,
+                storage=self.has_world_rules,
             ))
             self._notify_progress()
             _result, notebook = self._validated_stage(
@@ -2905,12 +2906,25 @@ class EpisodeController:
                 }
                 for resource, amount in consumed_map.items():
                     state["reserves"][resource] -= amount
+                discarded: dict[str, int] | None = None
+                if self.has_world_rules:
+                    # ADR 0033: after consumption, stock above capacity is an explicit sink.
+                    from .world_rules import storage_capacity
+
+                    capacity = storage_capacity(state["needs"])
+                    discarded = {
+                        resource: max(0, state["reserves"][resource] - capacity[resource])
+                        for resource in ("food", "energy")
+                    }
+                    for resource, amount in discarded.items():
+                        state["reserves"][resource] -= amount
                 outcomes[code] = {
                     "opening_reserves": deepcopy(self._round_opening[code]),
                     "produced": deepcopy(state["production"]),
                     "consumed": consumed_map,
                     "needs": deepcopy(state["needs"]),
                     "shortfall": {r: state["needs"][r] - consumed_map[r] for r in consumed_map},
+                    **({"discarded": discarded} if discarded is not None else {}),
                     "closing_reserves": deepcopy(state["reserves"]),
                     "credits": state["credits"],
                 }

@@ -149,9 +149,10 @@ on OpenAI only.
 
 ## Economic configuration
 
-New runs always use full M4 configuration version 8. Choose **Changing** or
+New runs use full M4 configuration version 8 by default. Choose **Changing** or
 **Stable** under **Conditions**, or upload a complete current M4 JSON
-configuration. There is no milestone preset selector. The [M1](examples/m1-default.json),
+configuration. Version 9 (below) is selectable under **Advanced settings →
+World** or with `--config-version 9`; making it the default is an owner decision. There is no milestone preset selector. The [M1](examples/m1-default.json),
 [M2](examples/m2-default.json) and [M3](examples/m3-default.json) examples are
 historical reference configurations. Earlier recordings are replayed or resumed
 under their original rules.
@@ -164,11 +165,13 @@ The default economy uses quantities 1/3 and unit prices 2/4. Each country
 initiates one single-resource BUY/SELL/HOLD per round; immediate responses preserve the
 recipient's primary turn. Sellers retain the traded resource's current domestic
 need. Trades conserve each resource and credits; only production and consumption
-create/remove resources. There is no outside market, borrowing or credit income.
+create/remove resources (version 9 adds round-end storage discard as a third,
+explicitly recorded sink). There is no outside market, borrowing or credit income.
 These are synthetic rules and profiles, not calibrated country statistics.
 
-The CLI uses `--conditions stable|changing`, defaulting to `changing`, or
-`--config` with a full current M4 configuration. Explicit `--rounds` and `--seed`
+The CLI uses `--conditions stable|changing`, defaulting to `changing`, and
+`--config-version 8|9`, defaulting to 8, or `--config` with a full current M4
+configuration (version 8 or 9). Explicit `--rounds` and `--seed`
 override a new configuration; omitted flags preserve imported values. Replay and
 resume use their recorded configuration and reject new-run overrides. Configuration
 errors fail before provider setup. The offer menu permits at most 64 offers before
@@ -284,9 +287,38 @@ original contracts:
 | Seeded conditions | 6 | 7 | `m4-changing-2026-10-11` |
 | Interaction notebooks | 7 | 8 | `m4-notebooks-2026-10-11` |
 | Interaction and domestic feedback notebooks | 8 | 9 | `m4-full-notebooks-2026-10-11` |
+| Real-shaped world with storage capacity (selectable) | 9 | 10 | `m4-world-2026-10-26` |
 
-All new-run entry points require full version 8. Recorded viewing, replay and
-resume preserve their declared version, including v1–M3 and M4 versions 5–7.
+New-run entry points default to version 8 and accept the selectable version 9.
+
+### Version 9: real-shaped world with storage capacity
+
+Version 9 is version 8 in a different world (ADRs
+[0032](docs/adr/0032-unbalance-the-synthetic-world.md) and
+[0033](docs/adr/0033-limit-storage-with-capacity.md), rules identifier
+`real-shaped-storage-2026-10-26`). The fixture uses real-shaped roles: Russia
+exports grain, China and Iran import food, China imports energy, and the United
+States is energy self-sufficient. World food is 2 units short (19 made, 21
+needed) and world energy 2 in surplus (22 / 20); China's energy gap of 5 exceeds
+the largest trade. Starting stock is 0. China starts with 450 credits, enough
+to buy its whole shortfall at the top price for 12 rounds (432); the United
+States, Russia and Iran keep 150/100/100. At round end, after consumption, stock
+above 3 × current need is discarded and recorded as `discarded` in the round
+outcome, an explicit sink next to consumption. Each country sees its own
+capacity, one sentence of storage rule text and, in round-end feedback, its own
+discarded units. The observation notice says the quantities are simplified
+synthetic values while the countries are real (rulebook proposal E1). Metrics
+add an **upper bound on needs met**, `min(1, (world production + world opening
+stock) / world need)` per round and resource, so needs met is compared with that
+bound rather than 100%. The bound ignores the trading rules (one offer per
+country per round, 1- or 3-unit trades, sellers keep their own need), so it may
+not be reachable.
+
+```bash
+uv run python -m sovereign_agents --config-version 9 --conditions stable --rounds 12 --allow-paid
+```
+
+Recorded viewing, replay and resume preserve their declared version, including v1–M3 and M4 versions 5–7.
 Versions 5–7 never acquire round-end feedback during replay or resume.
 
 ## Following the agents

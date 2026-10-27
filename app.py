@@ -24,6 +24,8 @@ from sovereign_agents.budget import (
     open_zero_cost_ledger,
 )
 from sovereign_agents.config import (
+    DEFAULT_NEW_RUN_CONFIG_VERSION,
+    NEW_RUN_CONFIG_VERSIONS,
     EpisodeConfig,
     M1EpisodeConfig,
     M4EpisodeConfig,
@@ -85,6 +87,7 @@ from sovereign_agents.trace import (
     resolve_runs_dir,
     run_lock,
 )
+from sovereign_agents.versions import DEVELOPMENT_SCHEMA_VERSIONS, SUPPORTED_SCHEMA_VERSIONS
 
 st.set_page_config(page_title="Sovereign Agents", page_icon="⚡", layout="wide")
 st.markdown(APP_CSS, unsafe_allow_html=True)
@@ -528,6 +531,18 @@ with st.sidebar:
     # Shown under the folded settings, so a disabled Initialize always has a visible reason.
     settings_error: str | None = None
     with settings:
+        # Version 8 stays the new-run default; version 9 is an explicit choice
+        # (ADRs 0032 and 0033). Making 9 the default is an owner decision.
+        world_version = st.selectbox(
+            "World",
+            list(NEW_RUN_CONFIG_VERSIONS),
+            index=NEW_RUN_CONFIG_VERSIONS.index(DEFAULT_NEW_RUN_CONFIG_VERSION),
+            key="new_run_world",
+            format_func=lambda value: {
+                8: "Current world (version 8)",
+                9: "Real-shaped world with storage limits (version 9)",
+            }[value],
+        )
         configuration_upload = st.file_uploader("Economic configuration JSON", type=["json"])
         event_seed_input = ""
         try:
@@ -545,17 +560,26 @@ with st.sidebar:
                 selected_config = require_current_m4_config(
                     st.session_state["config_preview_config"]
                 )
+                uploaded_version = selected_config.as_dict()["version"]
+                if uploaded_version != world_version:
+                    # The file records its own world; say so instead of ignoring the choice.
+                    st.info(
+                        f"The uploaded configuration uses version {uploaded_version}; "
+                        "it overrides the World choice above."
+                    )
             else:
-                source_identity = f"current-m4:{conditions}"
+                source_identity = f"current-m4:{conditions}" + (
+                    "" if world_version == DEFAULT_NEW_RUN_CONFIG_VERSION else f":v{world_version}"
+                )
                 preview = st.session_state.get("config_preview_config")
                 if (
                     st.session_state.get("config_preview_identity") != source_identity
                     or not isinstance(preview, M4FullNotebookEpisodeConfig)
-                    or preview.as_dict().get("version") != 8
+                    or preview.as_dict().get("version") != world_version
                 ):
                     st.session_state["config_preview_identity"] = source_identity
                     st.session_state["config_preview_config"] = current_m4_config(
-                        scenario=conditions
+                        scenario=conditions, version=world_version
                     )
                 selected_config = st.session_state["config_preview_config"]
         except (ValueError, TypeError, UnicodeError, KeyError):
@@ -740,7 +764,7 @@ if "episode" not in st.session_state:
 
 episode: EpisodeController = st.session_state["episode"]
 snapshot = episode.snapshot()
-if snapshot.get("schema_version") not in (1, 2, 3, 4, 5, 6, 7, 8):
+if snapshot.get("schema_version") not in SUPPORTED_SCHEMA_VERSIONS:
     st.error("This recording version is unsupported. Load a supported recorded run.")
     st.stop()
 activity_area = st.empty()
@@ -1027,7 +1051,7 @@ if audit.open:
         )
         section("Countries now")
         render_country_table(snapshot)
-        if snapshot.get("schema_version") in (3, 4, 5, 6, 7, 8):
+        if snapshot.get("schema_version") in DEVELOPMENT_SCHEMA_VERSIONS:
             render_development_state(snapshot)
         section("Every turn")
         st.dataframe(chronological_turn_rows(snapshot), hide_index=True, width="stretch")

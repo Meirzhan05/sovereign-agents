@@ -13,6 +13,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 from zlib import error as ZlibError
 
 from .trace import encode_trace
+from .versions import M4_SCHEMA_VERSIONS
 
 # Only these codecs are decoded; a corrupt member of any other codec is never opened.
 _ACCEPTED_COMPRESSION = frozenset({ZIP_STORED, ZIP_DEFLATED})
@@ -42,7 +43,7 @@ def _is_m4(facts: dict[str, Any], source: dict[str, Any]) -> bool:
     """Identify the additive M4 fact contract without changing legacy rendering."""
     return facts.get("fact_contract_version") == "m4-report-facts-1" or source.get(
         "schema_version"
-    ) in {5, 6, 7, 8}
+    ) in M4_SCHEMA_VERSIONS
 
 
 def _write_reference(
@@ -357,7 +358,10 @@ def _render(
         f"Rules: {source['rules_version']}; run: {source['run_id']}."
     )
     writer.paragraph(
-        "Synthetic resource-trading world. Country names are case-study labels, not "
+        "Simplified synthetic quantities; the countries are real. Generated interpretations "
+        "require human review."
+        if source.get("schema_version") == 9
+        else "Synthetic resource-trading world. Country names are case-study labels, not "
         "calibrated government models. Generated interpretations require human review."
     )
     writer.heading("Overview", 2, "overview")
@@ -543,14 +547,18 @@ def _render(
     writer.heading("Final outcomes" if source["complete"] else "Partial outcomes", 2, "outcomes")
     if not source["complete"]:
         writer.data("Recorded stopping point; final results unavailable", facts["stopping_point"])
+    discards = source.get("schema_version") == 9
     writer.table(
-        ["Country", "Needs met", "Consumed", "Shortfall", "Reserves", "Credits"],
+        ["Country", "Needs met", "Consumed", "Shortfall"]
+        + (["Discarded"] if discards else [])
+        + ["Reserves", "Credits"],
         [
             [
                 code,
                 row["overall_fulfillment"],
                 _json(row["consumed"]),
                 _json(row["shortfall"]),
+                *([_json(row["discarded"])] if discards else []),
                 _json(row["reserves"]),
                 row["credits"],
             ]

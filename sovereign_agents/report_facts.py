@@ -7,6 +7,7 @@ from statistics import fmean
 from typing import Any
 
 from .evaluation import measure
+from .versions import M4_SCHEMA_VERSIONS, ROUND_FEEDBACK_SCHEMA_VERSIONS
 
 OBSERVATION_FIELDS = {
     "country",
@@ -46,7 +47,7 @@ def build_facts(
         return _build_facts(snapshot, original, digest, development=True)
     if snapshot["schema_version"] == 4:
         return _build_facts(snapshot, original, digest, development=True, negotiating=True)
-    if snapshot["schema_version"] in (5, 6, 7, 8):
+    if snapshot["schema_version"] in M4_SCHEMA_VERSIONS:
         from .report_m4 import add_notebook_evidence
 
         facts, references = _build_facts(
@@ -469,9 +470,15 @@ def _build_facts(
                     if m1
                     else {"energy": outcome["shortfall"]},
                 }
+                # Version 9 storage capacity discards stock after consumption (ADR 0033).
+                discarded = outcome["discarded"] if snapshot["schema_version"] == 9 else None
+                if discarded is not None:
+                    consumption[code]["discarded"] = deepcopy(discarded)
                 if m1:
                     for resource in resources:
-                        after[code]["reserves"][resource] -= consumed[resource]
+                        after[code]["reserves"][resource] -= consumed[resource] + (
+                            discarded[resource] if discarded is not None else 0
+                        )
                 else:
                     after[code]["energy"] -= consumed["energy"]
             closing = after
@@ -583,6 +590,16 @@ def _build_facts(
             if country_consumption
             else None,
             "country_round_count": len(country_consumption),
+            **(
+                {
+                    "discarded": {
+                        resource: sum(row["discarded"][resource] for row in country_consumption)
+                        for resource in resources
+                    }
+                }
+                if snapshot.get("schema_version") == 9
+                else {}
+            ),
             "reserves": deepcopy(state["reserves"]) if m1 else {"energy": state["energy"]},
             "credits": state["credits"],
         }
@@ -619,6 +636,11 @@ def _build_facts(
         "payments": sum(turn["transfer"]["payment"] for turn in turns if turn["transfer"]),
         "per_country": per_country,
     }
+    if snapshot.get("schema_version") == 9:
+        totals["discarded"] = {
+            resource: sum(row["discarded"][resource] for row in per_country.values())
+            for resource in resources
+        }
     if development:
         totals["investment_cost"] = sum(
             turn["investment"]["cost"] for turn in turns if turn["investment"]
@@ -725,7 +747,7 @@ def _build_facts(
         facts["completion"] = {
             "economic_rounds_completed": len(snapshot["rounds"]),
             "notebook_rounds_completed": snapshot.get("notebook_rounds_completed"),
-            "notebook_feedback_required": snapshot["schema_version"] == 8,
+            "notebook_feedback_required": snapshot["schema_version"] in ROUND_FEEDBACK_SCHEMA_VERSIONS,
             "episode_complete": snapshot["status"] == "complete",
         }
         facts["definitions"].update(
@@ -737,5 +759,11 @@ def _build_facts(
         if current_m4:
             facts["definitions"]["fulfillment"] = (
                 "Consumed units / actual required units, separately by resource, with equal food/energy weights. Changed needs alter the physical denominator; preference utility is separate."
+            )
+        if snapshot["schema_version"] == 9:
+            facts["definitions"].update(
+                storage="Version 9 storage capacity is 3 x a country's current need per resource. At round end, after consumption, stock above capacity is discarded; trades may exceed capacity during the round.",
+                discarded="Units removed at round end by the storage rule, an explicit sink recorded per country, round and resource. Closing stock = opening stock + production +/- trades - consumption - discarded.",
+                needs_met_upper_bound="Version 9 upper bound on needs met: min(1, (world production + world opening stock) / world need) per round and resource, pooled over a window's total need. It ignores the one-offer-per-round, 1-or-3-unit and seller-keeps-need trading rules, so it may not be reachable. Compare needs met with this bound, not with 100%.",
             )
     return facts, references

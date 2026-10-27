@@ -15,7 +15,8 @@ from typing import Any
 from .episode import EpisodeController
 from .trace import read_trace_text
 
-CURRENT_RULES = ("M4", 8)
+# Rules a new run may use: version 8 (default) and the selectable version 9.
+CURRENT_RULES = frozenset({("M4", 8), ("M4", 9)})
 
 
 def summarize_recording(path: Path) -> dict[str, Any] | None:
@@ -52,7 +53,7 @@ def summarize_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         "rules_version": config.get("rules_version", "v1"),
         "schema_version": snapshot.get("schema_version"),
         "config_version": metadata.get("config_version", config.get("version")),
-        "current_rules": (config.get("rules_version"), config.get("version")) == CURRENT_RULES,
+        "current_rules": (config.get("rules_version"), config.get("version")) in CURRENT_RULES,
         "rounds_done": len(snapshot.get("rounds", [])),
         "rounds_total": config.get("rounds"),
         "needs_early": needs(early),

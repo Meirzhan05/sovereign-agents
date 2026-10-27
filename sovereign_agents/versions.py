@@ -9,4 +9,25 @@ PROMPT_VERSIONS = {
     "M4-changing": "m4-changing-2026-10-11",
     "M4-notebooks": "m4-notebooks-2026-10-11",
     "M4-full-notebooks": "m4-full-notebooks-2026-10-11",
+    "M4-world": "m4-world-2026-10-26",
 }
+
+# Prompt key of each M4 contract (configuration and trace schema) version. The
+# engine, provider adapters and trace validators all read this one table.
+M4_PROMPT_KEYS = {
+    5: "M4",
+    6: "M4-changing",
+    7: "M4-notebooks",
+    8: "M4-full-notebooks",
+    9: "M4-world",
+}
+
+# Trace schema versions grouped by the capabilities their recordings carry.
+# Tuples, not sets: membership tests on untrusted trace values must not hash.
+SUPPORTED_SCHEMA_VERSIONS = tuple(range(1, 10))
+RESOURCE_SCHEMA_VERSIONS = tuple(range(2, 10))  # food and energy (M1 onward)
+DEVELOPMENT_SCHEMA_VERSIONS = tuple(range(3, 10))  # domestic investment (M2 onward)
+NEGOTIATION_SCHEMA_VERSIONS = tuple(range(4, 10))  # bounded negotiation (M3 onward)
+M4_SCHEMA_VERSIONS = tuple(M4_PROMPT_KEYS)
+NOTEBOOK_SCHEMA_VERSIONS = (7, 8, 9)
+ROUND_FEEDBACK_SCHEMA_VERSIONS = (8, 9)

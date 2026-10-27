@@ -5,7 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-from .config import M2EpisodeConfig
+from .config import M2EpisodeConfig, M4WorldEpisodeConfig
 from .contracts import Stage
 from .m1_inputs import base_observation as economic_observation
 from .m1_inputs import forecast_fields, selection_fields
@@ -201,6 +201,10 @@ def base_observation(
                 "The stable M4 episode keeps the initial condition profiles unchanged."
             )
         value["condition_changes"] = deepcopy(state.get("condition_changes", []))
+        if isinstance(config, M4WorldEpisodeConfig):
+            from .world_rules import apply_world_observation
+
+            apply_world_observation(value)
     if stage == "select":
         value["legal_actions"] = list(original_extra["offers"])
         value["offers"] = original_extra["offers"]

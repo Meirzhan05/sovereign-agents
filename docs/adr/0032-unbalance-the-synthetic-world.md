@@ -4,6 +4,8 @@
 **Status:** Accepted by the owner on October 26, 2026: Option 1 with the
 recommended parameters. Proposal A1 in the
 [world rulebook](../reports/Sovereign_Agents_World_Rules.html).
+Implemented on October 26, 2026 as configuration version 9 (selectable, not
+the new-run default); see `STATUS.md`.
 
 In the current fixture (`DEFAULT_M1_COUNTRIES`), world production equals world
 need for both resources: 17 food and 17 energy. The gaps are mirror images, and
