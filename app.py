@@ -18,7 +18,11 @@ from typing import Any
 import streamlit as st
 from dotenv import load_dotenv
 
-from sovereign_agents.budget import open_application_ledger
+from sovereign_agents.budget import (
+    ZERO_COST_LEDGER_NAME,
+    open_application_ledger,
+    open_zero_cost_ledger,
+)
 from sovereign_agents.config import (
     EpisodeConfig,
     M1EpisodeConfig,
@@ -39,6 +43,12 @@ from sovereign_agents.dashboard import (
 )
 from sovereign_agents.development_dashboard import render_development_state
 from sovereign_agents.episode import EpisodeController, progress_marker
+from sovereign_agents.local_provider import (
+    LOCAL_PROVIDER,
+    adapter_from_recording,
+    adapter_from_retained_session,
+    recorded_provider,
+)
 from sovereign_agents.providers import (
     OpenAIAdapter,
     country_request_timeout_needs_extension,
@@ -102,12 +112,13 @@ class LiveConfigurationError(ValueError):
     """The user explicitly requested live work without local credentials."""
 
 
-def load_live_environment() -> None:
+def load_live_environment(provider: str | None = None) -> None:
     """Load credentials only after an explicit live action has been selected."""
     load_dotenv(Path(__file__).with_name(".env"), override=False)
-    if not os.environ.get("OPENAI_API_KEY"):
+    key = "LOCAL_MODEL_API_KEY" if provider == LOCAL_PROVIDER else "OPENAI_API_KEY"
+    if not os.environ.get(key):
         raise LiveConfigurationError(
-            "Set OPENAI_API_KEY in local environment configuration; do not paste it into chat."
+            f"Set {key} in local environment configuration; do not paste it into chat."
         )
 
 
@@ -294,9 +305,9 @@ def prepare_live_action(episode: EpisodeController) -> None:
     if not isinstance(episode.adapter, OpenAIAdapter):
         raise RuntimeError("Live inference is unavailable for this run.")
     snapshot = episode.snapshot()
-    recorded_provider = (snapshot.get("metadata", {}).get("provider") or {})
-    recorded_limit = recorded_provider.get("max_output_tokens")
-    recorded_input_limit = recorded_provider.get("max_input_bytes")
+    recorded_provider_metadata = (snapshot.get("metadata", {}).get("provider") or {})
+    recorded_limit = recorded_provider_metadata.get("max_output_tokens")
+    recorded_input_limit = recorded_provider_metadata.get("max_input_bytes")
     if recorded_input_limit is None:
         recorded_input_limit = (snapshot.get("metadata", {}).get("model_parameters") or {}).get(
             "max_input_bytes"
@@ -314,9 +325,10 @@ def prepare_live_action(episode: EpisodeController) -> None:
     ):
         return
     if client is None:
-        load_live_environment()
-    rebuilt = OpenAIAdapter.from_recording(
+        load_live_environment(recorded_provider(snapshot))
+    rebuilt = adapter_from_recording(
         snapshot,
+        openai_adapter=OpenAIAdapter,
         client=client,
         build_client=client is None,
         remove_output_limit=True,
@@ -367,8 +379,8 @@ if "episode" in st.session_state:
                 adapter = previous.adapter
                 replaying = previous.snapshot()["mode"] == "replay"
                 if not replaying and not isinstance(adapter, OpenAIAdapter):
-                    adapter = OpenAIAdapter.from_retained_session(
-                        json.loads(text), adapter, remove_output_limit=True,
+                    adapter = adapter_from_retained_session(
+                        json.loads(text), adapter, openai_adapter=OpenAIAdapter, remove_output_limit=True,
                         remove_input_limit=True, upgrade_bilateral_message_policy=True,
                     )
                     extend_country_request_timeout(adapter)
@@ -840,21 +852,27 @@ with run_actions:
     if requested == "resume" and resume_allowed:
 
         def resume_saved() -> None:
-            load_live_environment()
             loaded_text = st.session_state["loaded_text"]
+            loaded = json.loads(loaded_text)
+            provider = recorded_provider(loaded)
+            load_live_environment(provider)
             traces = run_directory() / "traces"
             # Resuming writes to traces/<run_id>.json. An older exported copy, or a
             # run another session is driving, must not replace the saved evidence.
             with run_lock(traces, snapshot["run_id"]):
-                ensure_not_ahead_of_disk(
-                    traces, snapshot["run_id"], json.loads(loaded_text)["requests"]
-                )
-                adapter = OpenAIAdapter.from_recording(
-                    snapshot, remove_output_limit=True, remove_input_limit=True,
+                ensure_not_ahead_of_disk(traces, snapshot["run_id"], loaded["requests"])
+                adapter = adapter_from_recording(
+                    snapshot, openai_adapter=OpenAIAdapter,
+                    remove_output_limit=True, remove_input_limit=True,
                     upgrade_bilateral_message_policy=True,
                 )
                 extend_country_request_timeout(adapter)
-                ledger = open_application_ledger(run_directory() / "budget.json")
+                # The self-hosted model's zero-cost entries never enter the paid ledger.
+                ledger = (
+                    open_zero_cost_ledger(run_directory() / ZERO_COST_LEDGER_NAME)
+                    if provider == LOCAL_PROVIDER
+                    else open_application_ledger(run_directory() / "budget.json")
+                )
                 st.session_state["episode"] = EpisodeController.resume(
                     loaded_text, adapter, ledger, traces
                 )

@@ -291,6 +291,18 @@ class EpisodeController:
             "max_input_bytes": getattr(self.adapter, "max_input_bytes", None),
         }
 
+    def _provider_response_fields(self) -> dict[str, Any]:
+        """Server identity a live adapter reported for this dispatch, if it reports one.
+
+        Only adapters with ``response_provenance`` (the self-hosted model) add
+        the field, so other recordings keep their request shape.
+        """
+        provenance = getattr(self.adapter, "response_provenance", None)
+        if not callable(provenance):
+            return {}
+        value = provenance()
+        return {"provider_response": deepcopy(value)} if isinstance(value, dict) and value else {}
+
     def _message_policy_request_fields(self) -> dict[str, int]:
         if self._bilateral_messages_active():
             return {REQUEST_POLICY_KEY: MESSAGE_POLICY_VERSION}
@@ -1033,9 +1045,28 @@ class EpisodeController:
                     if type(number) is not int or number < minimum or number > maximum:
                         raise ValueError("trace parse diagnostic position is invalid")
 
+        def validate_provider_response(request: dict[str, Any]) -> None:
+            # Recorded only for the self-hosted model: the model name and server
+            # fingerprint it returned for that dispatch, bounded strings.
+            value = request["provider_response"]
+            if (
+                not isinstance(provider_metadata, dict)
+                or provider_metadata.get("provider") != "vllm"
+                or not isinstance(value, dict)
+                or set(value) != {"model", "server"}
+                or not isinstance(value["model"], str)
+                or not 0 < len(value["model"]) <= 256
+                or value["model"] != request.get("model")
+                or not (
+                    value["server"] is None
+                    or isinstance(value["server"], str) and 0 < len(value["server"]) <= 256
+                )
+            ):
+                raise ValueError("trace request provider response is invalid")
+
         strict_transport = snapshot.get("source_mode") == "live" and (
             isinstance(provider_metadata, dict)
-            and provider_metadata.get("provider") == "openai"
+            and provider_metadata.get("provider") in {"openai", "vllm"}
         )
         transport_keys = {"max_output_tokens", "timeout_seconds", "max_input_bytes"}
         timeout_baseline: Any = None
@@ -1077,6 +1108,8 @@ class EpisodeController:
                 validate_parse_diagnostics(request["parse_diagnostics"])
             if "provider_diagnostics" in request:
                 validate_provider_diagnostics(request["provider_diagnostics"])
+            if "provider_response" in request:
+                validate_provider_response(request)
             if "provider_parameters" not in request:
                 if (
                     (
@@ -2539,6 +2572,7 @@ class EpisodeController:
                         else {}
                     ),
                     "provider_parameters": self._provider_request_parameters(),
+                    **self._provider_response_fields(),
                 }
             )
             self._failed_request_recorded = True
@@ -2597,6 +2631,7 @@ class EpisodeController:
                 "repair": repair_hint is not None,
                 "automatic_retry": automatic_retry,
                 "provider_parameters": self._provider_request_parameters(),
+                **self._provider_response_fields(),
             }
         )
         return result

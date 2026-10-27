@@ -66,8 +66,14 @@ def recovery_guidance(snapshot: dict[str, Any]) -> str | None:
     category = error.get("category")
     if category in (None, "unknown", "engine"):
         category = error.get("kind")
+    provider = (snapshot.get("metadata") or {}).get("provider")
+    key_name = (
+        "LOCAL_MODEL_API_KEY"
+        if isinstance(provider, dict) and provider.get("provider") == "vllm"
+        else "OPENAI_API_KEY"
+    )
     action = {
-        "authentication": "Check OPENAI_API_KEY in local environment configuration, then retry.",
+        "authentication": f"Check {key_name} in local environment configuration, then retry.",
         "permission": "Check the application's model access, then retry.",
         "quota": "Check the provider's billing or quota before retrying.",
         "billing": "Check the provider's billing or quota before retrying.",

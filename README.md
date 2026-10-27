@@ -109,6 +109,44 @@ or **Resume interrupted run** continues it without repeating completed requests.
 See ADRs [0015](docs/adr/0015-record-interruptions-and-bound-checkpoints.md) and
 [0018](docs/adr/0018-serialize-run-writers-and-refuse-stale-copies.md).
 
+### Self-hosted Olmo 3 (vLLM)
+
+Runs can also use Olmo 3 7B Instruct served by vLLM on the Stetson server
+([ADR 0031](docs/adr/0031-olmo-3-base-commodities-and-world-market.md);
+server setup in [docs/setup/stetson-olmo-serving.md](docs/setup/stetson-olmo-serving.md)).
+Start the model server, then forward its port from this machine (connect to the
+Stetson VPN first when off campus):
+
+```bash
+ssh -N -L 18473:127.0.0.1:18473 <user>@<server>
+```
+
+In `.env`, set `LOCAL_MODEL_API_KEY` to the key created on the server
+(`~/.olmo_api_key`); the other `LOCAL_MODEL_*` values in `.env.example` are
+the defaults. Then:
+
+```bash
+uv run python -m sovereign_agents --provider vllm --allow-local-model --rounds 12
+uv run python -m sovereign_agents --resume runs/traces/<run_id>.json --allow-local-model
+```
+
+The self-hosted model has no per-token price. It needs its own explicit opt-in,
+`--allow-local-model` (`--allow-paid` is refused for it), and every request
+still gets a zero-cost entry in its own ledger, `runs/self-hosted-ledger.json`;
+the shared paid ledger `runs/budget.json` never receives those entries. Each
+recording names the provider (`vllm`), model, model revision, sampling settings
+and any per-country served models, and each dispatched request records the model
+name and server fingerprint the server returned. vLLM does not report which
+revision it loaded, so the recorded revision is the `LOCAL_MODEL_REVISION`
+setting and is labeled as such; when `LOCAL_MODEL_ID` names another model,
+`LOCAL_MODEL_REVISION` is required. Resume uses the recorded provider, but the
+server address always comes from `LOCAL_MODEL_BASE_URL` (default
+`http://127.0.0.1:18473/v1`): a recording's address is provenance only and never
+receives the key. Requests use Chat Completions with a JSON-schema
+`response_format`, which vLLM enforces during generation. For now, new Olmo runs
+start from the CLI; the dashboard replays and resumes them but starts new runs
+on OpenAI only.
+
 ## Economic configuration
 
 New runs always use full M4 configuration version 8. Choose **Changing** or

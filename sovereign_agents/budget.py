@@ -59,9 +59,28 @@ class BudgetLedger:
     _VERSION = 2
     _LEGACY_VERSION = 1
 
-    def __init__(self, path: Path | str | None = None, ceiling: float | None = None) -> None:
+    def __init__(
+        self,
+        path: Path | str | None = None,
+        ceiling: float | None = None,
+        *,
+        zero_cost: bool = False,
+    ) -> None:
+        """Open or create a ledger.
+
+        ``zero_cost`` selects a separate ledger for a provider without a
+        per-token price (the self-hosted model). Its file records the
+        ``zero_cost`` policy, every entry is exactly zero, and it is never the
+        shared paid ledger: each kind refuses to open the other's file, so the
+        paid ledger keeps the format older checkouts read.
+        """
         self.path = Path(path) if path is not None else None
         self._lock = threading.RLock()
+        if type(zero_cost) is not bool:
+            raise BudgetStateError("zero_cost must be a boolean")
+        if zero_cost and ceiling is not None:
+            raise BudgetStateError("a zero-cost ledger has no ceiling")
+        self._zero_cost = zero_cost
         self._requested_ceiling = (
             None if ceiling is None else self._validate_ceiling(ceiling)
         )
@@ -69,7 +88,14 @@ class BudgetLedger:
             if self.path is not None and self.path.exists():
                 self._state = self._read_state(self._requested_ceiling)
             else:
-                if self._requested_ceiling is None:
+                if zero_cost:
+                    self._state = {
+                        "version": self._VERSION,
+                        "policy": {"kind": "zero_cost", "limit": None},
+                        "ceiling": None,
+                        "entries": [],
+                    }
+                elif self._requested_ceiling is None:
                     self._state = {
                         "version": self._VERSION,
                         "policy": {"kind": "uncapped", "limit": None},
@@ -99,10 +125,12 @@ class BudgetLedger:
 
     def _read_state(self, requested_ceiling: float | None) -> dict[str, Any]:
         assert self.path is not None
-        return self._read_existing_state(self.path, requested_ceiling)
+        return self._read_existing_state(self.path, requested_ceiling, zero_cost=self._zero_cost)
 
     @classmethod
-    def _read_existing_state(cls, path: Path, requested_ceiling: float | None) -> dict[str, Any]:
+    def _read_existing_state(
+        cls, path: Path, requested_ceiling: float | None, *, zero_cost: bool = False
+    ) -> dict[str, Any]:
         try:
             raw = path.read_text(encoding="utf-8")
             decoded = json.loads(raw)
@@ -122,6 +150,10 @@ class BudgetLedger:
                 persisted_ceiling = cls._validate_ceiling(persisted_ceiling)
         else:
             raise BudgetStateError("unsupported budget ledger version")
+        if (policy["kind"] == "zero_cost") != zero_cost:
+            raise BudgetStateError(
+                "zero-cost ledger kind does not match the requested ledger"
+            )
         # A finite constructor argument remains an explicit fixture/legacy
         # compatibility mode.  The uncapped default accepts either a new
         # ledger or a legacy ledger for read-only inspection and migration.
@@ -136,7 +168,7 @@ class BudgetLedger:
         normalized: list[dict[str, Any]] = []
         ids: set[str] = set()
         for entry in entries:
-            normalized.append(cls._validate_entry(entry, ids))
+            normalized.append(cls._validate_entry(entry, ids, zero_cost=zero_cost))
         state = {
             "version": version,
             "ceiling": persisted_ceiling,
@@ -161,16 +193,18 @@ class BudgetLedger:
             raise BudgetStateError("budget policy must be an object")
         kind = value.get("kind")
         limit = value.get("limit")
-        if kind == "uncapped":
+        if kind in {"uncapped", "zero_cost"}:
             if limit is not None:
-                raise BudgetStateError("uncapped budget policy limit must be null")
-            return {"kind": "uncapped", "limit": None}
+                raise BudgetStateError(f"{kind} budget policy limit must be null")
+            return {"kind": kind, "limit": None}
         if kind == "legacy_ceiling":
             return {"kind": kind, "limit": BudgetLedger._validate_ceiling(limit)}
         raise BudgetStateError("budget policy kind is invalid")
 
     @classmethod
-    def peek(cls, path: Path | str, ceiling: float | None = None) -> dict[str, Any] | None:
+    def peek(
+        cls, path: Path | str, ceiling: float | None = None, *, zero_cost: bool = False
+    ) -> dict[str, Any] | None:
         """Read one coherent atomic-file snapshot without creating a ledger/lock.
 
         This is display-only capacity. Reservation still uses the locked writer
@@ -180,7 +214,7 @@ class BudgetLedger:
         if not target.exists():
             return None
         requested = None if ceiling is None else cls._validate_ceiling(ceiling)
-        state = cls._read_existing_state(target, requested)
+        state = cls._read_existing_state(target, requested, zero_cost=zero_cost)
         spent, reserved, total, remaining = _budget_totals(state)
         return {
             "ceiling": state["ceiling"],
@@ -194,7 +228,7 @@ class BudgetLedger:
         }
 
     @staticmethod
-    def _validate_entry(entry: Any, ids: set[str]) -> dict[str, Any]:
+    def _validate_entry(entry: Any, ids: set[str], *, zero_cost: bool = False) -> dict[str, Any]:
         if not isinstance(entry, dict):
             raise BudgetStateError("budget entry must be an object")
         reservation_id = entry.get("reservation_id")
@@ -202,8 +236,10 @@ class BudgetLedger:
             raise BudgetStateError("budget entry has an invalid or duplicate id")
         ids.add(reservation_id)
         estimate = _finite_number(
-            entry.get("estimate"), name="reservation estimate", allow_zero=False
+            entry.get("estimate"), name="reservation estimate", allow_zero=zero_cost
         )
+        if zero_cost and estimate != 0:
+            raise BudgetStateError("zero-cost ledger estimate must be zero")
         status = entry.get("status")
         if status not in {"pending", "reconciled"}:
             raise BudgetStateError("budget entry has an invalid status")
@@ -218,6 +254,8 @@ class BudgetLedger:
         }
         if status == "reconciled":
             cost = _finite_number(entry.get("cost"), name="reconciled cost")
+            if zero_cost and cost != 0:
+                raise BudgetStateError("zero-cost ledger cost must be zero")
             normalized["cost"] = cost
         return normalized
 
@@ -293,7 +331,12 @@ class BudgetLedger:
         if isinstance(amount, bool) or not isinstance(amount, (int, float)):
             raise BudgetExceededError("reservation must be a number")
         amount_float = float(amount)
-        if not math.isfinite(amount_float) or amount_float <= 0:
+        # A self-hosted model costs nothing, but each of its dispatches still
+        # gets its own entry, in its own zero-cost ledger.
+        if self._zero_cost:
+            if amount_float != 0:
+                raise BudgetExceededError("a zero-cost ledger reservation must be zero")
+        elif not math.isfinite(amount_float) or amount_float <= 0:
             raise BudgetExceededError("reservation must be finite and positive")
         metadata = {} if metadata is None else dict(metadata)
         try:
@@ -330,6 +373,8 @@ class BudgetLedger:
             cost = float(cost)
             if not math.isfinite(cost) or cost < 0:
                 raise BudgetError("reconciled cost must be finite and non-negative")
+            if self._zero_cost and cost != 0:
+                raise BudgetError("a zero-cost ledger cost must be zero")
         with self._file_lock():
             entry = next(
                 (
@@ -408,7 +453,7 @@ class BudgetLedger:
         """
         with self._file_lock():
             current = self._state["policy"]
-            if current["kind"] == "uncapped":
+            if current["kind"] in {"uncapped", "zero_cost"}:
                 return self._snapshot_unlocked()
             return self._migrate_to_uncapped_unlocked(current)
 
@@ -426,3 +471,12 @@ def open_application_ledger(path: Path | str) -> BudgetLedger:
     ledger = BudgetLedger(path)
     ledger.ensure_uncapped_policy()
     return ledger
+
+
+# The self-hosted model's zero-cost entries live beside the paid ledger, never in it.
+ZERO_COST_LEDGER_NAME = "self-hosted-ledger.json"
+
+
+def open_zero_cost_ledger(path: Path | str) -> BudgetLedger:
+    """Open the separate per-dispatch ledger for a provider without a price."""
+    return BudgetLedger(path, zero_cost=True)

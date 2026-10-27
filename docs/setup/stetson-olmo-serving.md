@@ -158,9 +158,9 @@ read, without pasting it anywhere:
 (umask 077; printf 'Authorization: Bearer %s\n' "$(cat ~/.olmo_api_key)" > ~/.olmo_auth_header)
 ```
 
-When the Stetson provider adapter exists, it reads the key from the project's
-local `.env`, following the existing secrets rules; `.env.example` gets only a
-placeholder.
+The simulator reads the key as `LOCAL_MODEL_API_KEY` from the project's local
+`.env` (see the README's self-hosted Olmo section); `.env.example` has only a
+placeholder, and `LOCAL_MODEL_BASE_URL` defaults to this guide's port.
 
 Forward the port, then run the Test commands on the Mac:
 

@@ -257,64 +257,22 @@ class OpenAIAdapter:
             upgrade_bilateral_message_policy=upgrade_bilateral_message_policy,
         )
 
-    @classmethod
-    def from_recording(
-        cls,
+    @staticmethod
+    def _recorded_transport(
         snapshot: dict[str, Any],
+        metadata: dict[str, Any],
+        provider: dict[str, Any],
+        rules_version: str,
         *,
-        client: Any | None = None,
-        build_client: bool = True,
-        remove_output_limit: bool = False,
-        remove_input_limit: bool = False,
-        upgrade_bilateral_message_policy: bool = False,
-    ) -> "OpenAIAdapter":
-        """Rebuild a live adapter from the narrowly allowed trace settings.
+        remove_output_limit: bool,
+        remove_input_limit: bool,
+        upgrade_bilateral_message_policy: bool,
+    ) -> dict[str, Any]:
+        """Validate a recording's transport settings and limit/timeout transitions.
 
-        Restore only known compatible economic rules and instructions, the
-        recorded model ID and transport parameters. Legacy recordings retain
-        their finite limits; new runs may explicitly record an uncapped input
-        policy. Explicit incompatible tags fail closed.
+        Shared by every live adapter rebuilt from a recording. Returns the
+        constructor's timeout, limit and speaking-policy arguments.
         """
-        if not isinstance(snapshot, dict):
-            raise ValueError("recording snapshot must be an object")
-        if snapshot.get("source_mode") != "live":
-            raise ValueError("recording is not a live model run")
-        model_id = snapshot.get("model_id")
-        if not isinstance(model_id, str) or not model_id:
-            raise ValueError("recording model_id is required")
-        metadata = snapshot.get("metadata")
-        if not isinstance(metadata, dict):
-            raise ValueError("recording adapter metadata is required")
-        provider = metadata.get("provider")
-        if not isinstance(provider, dict):
-            raise ValueError("recording provider metadata is required")
-        rules_version = cls._recorded_rules(snapshot, metadata, provider)
-        recorded_provider_model = provider.get("model_id")
-        if recorded_provider_model is not None and recorded_provider_model != model_id:
-            raise ValueError("recording provider model does not match model_id")
-        pricing = provider.get("pricing")
-        if not isinstance(pricing, dict):
-            raise ValueError("recording pricing metadata is required")
-        expected_pricing = {
-            "model": model_id,
-            "service_tier": "standard",
-            "context": "short",
-            "unit": "USD per 1M tokens",
-            "is_estimate": True,
-        }
-        for key, expected in expected_pricing.items():
-            if pricing.get(key) != expected:
-                raise ValueError(f"recording pricing metadata has invalid {key}")
-
-        def recorded_rate(key: str) -> float:
-            value = pricing.get(key)
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError(f"recording pricing rate {key} is invalid")
-            rate = float(value)
-            if not math.isfinite(rate) or rate < 0:
-                raise ValueError(f"recording pricing rate {key} is invalid")
-            return rate
-
         parameters = metadata.get("model_parameters")
         if not isinstance(parameters, dict):
             raise ValueError("recording model parameters are required")
@@ -401,16 +359,87 @@ class OpenAIAdapter:
             and type(recorded_policy.get("version")) is int
             and recorded_policy.get("version") == MESSAGE_POLICY_VERSION
         )
-        require_speech = (
-            rules_version in {"M3", "M4"}
-            and (recorded_policy_active or upgrade_bilateral_message_policy)
+        return {
+            "timeout_seconds": float(timeout_seconds),
+            "max_output_tokens": max_output_tokens,
+            "max_input_bytes": max_input_bytes,
+            "require_speech": rules_version in {"M3", "M4"}
+            and (recorded_policy_active or upgrade_bilateral_message_policy),
+        }
+
+    @classmethod
+    def from_recording(
+        cls,
+        snapshot: dict[str, Any],
+        *,
+        client: Any | None = None,
+        build_client: bool = True,
+        remove_output_limit: bool = False,
+        remove_input_limit: bool = False,
+        upgrade_bilateral_message_policy: bool = False,
+    ) -> "OpenAIAdapter":
+        """Rebuild a live adapter from the narrowly allowed trace settings.
+
+        Restore only known compatible economic rules and instructions, the
+        recorded model ID and transport parameters. Legacy recordings retain
+        their finite limits; new runs may explicitly record an uncapped input
+        policy. Explicit incompatible tags fail closed.
+        """
+        if not isinstance(snapshot, dict):
+            raise ValueError("recording snapshot must be an object")
+        if snapshot.get("source_mode") != "live":
+            raise ValueError("recording is not a live model run")
+        model_id = snapshot.get("model_id")
+        if not isinstance(model_id, str) or not model_id:
+            raise ValueError("recording model_id is required")
+        metadata = snapshot.get("metadata")
+        if not isinstance(metadata, dict):
+            raise ValueError("recording adapter metadata is required")
+        provider = metadata.get("provider")
+        if not isinstance(provider, dict):
+            raise ValueError("recording provider metadata is required")
+        rules_version = cls._recorded_rules(snapshot, metadata, provider)
+        recorded_provider_model = provider.get("model_id")
+        if recorded_provider_model is not None and recorded_provider_model != model_id:
+            raise ValueError("recording provider model does not match model_id")
+        pricing = provider.get("pricing")
+        if not isinstance(pricing, dict):
+            raise ValueError("recording pricing metadata is required")
+        expected_pricing = {
+            "model": model_id,
+            "service_tier": "standard",
+            "context": "short",
+            "unit": "USD per 1M tokens",
+            "is_estimate": True,
+        }
+        for key, expected in expected_pricing.items():
+            if pricing.get(key) != expected:
+                raise ValueError(f"recording pricing metadata has invalid {key}")
+
+        def recorded_rate(key: str) -> float:
+            value = pricing.get(key)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"recording pricing rate {key} is invalid")
+            rate = float(value)
+            if not math.isfinite(rate) or rate < 0:
+                raise ValueError(f"recording pricing rate {key} is invalid")
+            return rate
+
+        transport = cls._recorded_transport(
+            snapshot,
+            metadata,
+            provider,
+            rules_version,
+            remove_output_limit=remove_output_limit,
+            remove_input_limit=remove_input_limit,
+            upgrade_bilateral_message_policy=upgrade_bilateral_message_policy,
         )
         return cls(
             client=client,
             model_id=model_id,
-            timeout_seconds=float(timeout_seconds),
-            max_output_tokens=max_output_tokens,
-            max_input_bytes=max_input_bytes,
+            timeout_seconds=transport["timeout_seconds"],
+            max_output_tokens=transport["max_output_tokens"],
+            max_input_bytes=transport["max_input_bytes"],
             input_rate_per_million=recorded_rate("input"),
             cached_input_rate_per_million=recorded_rate("cached_input"),
             cache_write_rate_per_million=recorded_rate("cache_write"),
@@ -418,7 +447,7 @@ class OpenAIAdapter:
             rules_version=rules_version,
             contract_version=snapshot["schema_version"] if rules_version == "M4" else None,
             build_client=build_client,
-            require_speech=require_speech,
+            require_speech=transport["require_speech"],
         )
 
     @staticmethod
@@ -861,6 +890,71 @@ class OpenAIAdapter:
                     fallback_parts.append(text)
         return "".join(fallback_parts)
 
+    def _structured_result(
+        self,
+        text: str,
+        usage: Usage | None,
+        response_model: str,
+        stage_name: str,
+        observation: dict[str, Any],
+        *,
+        provider_label: str,
+        output_items: int,
+        text_parts: int,
+        non_object_repair_hint: str | None = None,
+    ) -> ModelResult:
+        """Parse one structured response and apply the bilateral message policy.
+
+        Shared by every live adapter once it has the response text.
+        """
+        def reject_constant(value: str) -> None:
+            raise ValueError(f"invalid numeric constant {value}")
+
+        try:
+            data = json.loads(text, parse_constant=reject_constant)
+        except (json.JSONDecodeError, ValueError) as exc:
+            diagnostics = self._parse_diagnostics(
+                text,
+                exc,
+                output_items=output_items,
+                text_parts=text_parts,
+            )
+            raise self._invalid_output_failure(
+                f"{provider_label} returned malformed JSON",
+                usage,
+                response_model,
+                diagnostics=diagnostics,
+                repair_hint=self._parse_repair_hint(diagnostics),
+            ) from exc
+        if not isinstance(data, dict):
+            raise self._invalid_output_failure(
+                f"{provider_label} returned a non-object JSON response",
+                usage,
+                response_model,
+                repair_hint=non_object_repair_hint,
+            )
+        if self.bilateral_message_policy_version == MESSAGE_POLICY_VERSION and stage_name in {
+            "select",
+            "respond",
+        }:
+            try:
+                validate_message_result(
+                    stage=stage_name,
+                    result=data,
+                    observation=observation,
+                )
+            except ValueError as exc:
+                raise self._invalid_output_failure(
+                    str(exc),
+                    usage,
+                    response_model,
+                    repair_hint=(
+                        "For a trade or negotiation response, include a concise non-whitespace "
+                        "message to the partner. Empty message is valid only for HOLD or investment."
+                    ),
+                ) from exc
+        return ModelResult(data=data, usage=usage, model=response_model, raw_text=text)
+
     def request(
         self,
         stage: str,
@@ -1021,51 +1115,17 @@ class OpenAIAdapter:
             raise ModelFailure(
                 "OpenAI returned no structured response", usage=usage, model=response_model
             )
-        def reject_constant(value: str) -> None:
-            raise ValueError(f"invalid numeric constant {value}")
-
         output_items, text_parts = self._response_counts(response)
-        try:
-            data = json.loads(text, parse_constant=reject_constant)
-        except (json.JSONDecodeError, ValueError) as exc:
-            diagnostics = self._parse_diagnostics(
-                text,
-                exc,
-                output_items=output_items,
-                text_parts=text_parts,
-            )
-            raise self._invalid_output_failure(
-                "OpenAI returned malformed JSON",
-                usage,
-                response_model,
-                diagnostics=diagnostics,
-                repair_hint=self._parse_repair_hint(diagnostics),
-            ) from exc
-        if not isinstance(data, dict):
-            raise self._invalid_output_failure(
-                "OpenAI returned a non-object JSON response", usage, response_model
-            )
-        if self.bilateral_message_policy_version == MESSAGE_POLICY_VERSION and stage_name in {
-            "select",
-            "respond",
-        }:
-            try:
-                validate_message_result(
-                    stage=stage_name,
-                    result=data,
-                    observation=observation,
-                )
-            except ValueError as exc:
-                raise self._invalid_output_failure(
-                    str(exc),
-                    usage,
-                    response_model,
-                    repair_hint=(
-                        "For a trade or negotiation response, include a concise non-whitespace "
-                        "message to the partner. Empty message is valid only for HOLD or investment."
-                    ),
-                ) from exc
-        return ModelResult(data=data, usage=usage, model=response_model, raw_text=text)
+        return self._structured_result(
+            text,
+            usage,
+            response_model,
+            stage_name,
+            observation,
+            provider_label="OpenAI",
+            output_items=output_items,
+            text_parts=text_parts,
+        )
 
 
 # Bound once so tests that monkeypatch ``OpenAIAdapter`` with a fake leave fakes

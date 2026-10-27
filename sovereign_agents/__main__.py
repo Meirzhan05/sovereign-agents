@@ -13,7 +13,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from .budget import open_application_ledger
+from .budget import ZERO_COST_LEDGER_NAME, open_application_ledger, open_zero_cost_ledger
 from .config import (
     M4FullNotebookEpisodeConfig,
     current_m4_config,
@@ -22,6 +22,12 @@ from .config import (
 )
 from .contracts import ModelAdapter
 from .episode import EpisodeController, progress_marker
+from .local_provider import (
+    LOCAL_PROVIDER,
+    adapter_from_recording,
+    local_adapter_from_environment,
+    recorded_provider,
+)
 from .providers import OpenAIAdapter, extend_country_request_timeout
 from .recovery_guidance import recovery_guidance
 from .trace import (
@@ -92,6 +98,14 @@ def main() -> int:
     parser.add_argument(
         "--allow-paid", action="store_true", help="Explicit opt-in to paid requests"
     )
+    parser.add_argument(
+        "--provider", choices=("openai", LOCAL_PROVIDER), default=None,
+        help="Model provider for a new run: openai (default) or vllm, the self-hosted model",
+    )
+    parser.add_argument(
+        "--allow-local-model", action="store_true",
+        help="Explicit opt-in to requests to the self-hosted model server",
+    )
     parser.add_argument("--rounds", type=int, default=None)
     parser.add_argument("--seed", type=int, default=None)
     scenario = parser.add_mutually_exclusive_group()
@@ -115,6 +129,8 @@ def main() -> int:
         or args.event_seed is not None
     ):
         parser.error("Replay and resume use the recorded configuration; overrides are not allowed.")
+    if args.replay and (args.provider is not None or args.allow_local_model):
+        parser.error("Replay makes no model requests; --provider and --allow-local-model do not apply.")
     retained: EpisodeController | None = None
     resume_text: str | None = None
     if args.replay or args.resume:
@@ -169,15 +185,36 @@ def main() -> int:
                 f"Invalid configuration: {error}. New runs require a current "
                 "configuration (version 8); check the scenario JSON and economic rules."
             )
-    if not args.allow_paid:
-        parser.error("Live inference requires --allow-paid.")
+    if retained is not None:
+        provider = recorded_provider(retained.snapshot()) or "openai"
+        if args.provider is not None and args.provider != provider:
+            parser.error("Resume uses the recorded provider; --provider does not match it.")
+    else:
+        provider = args.provider or "openai"
     # Replay has returned above, before loading local configuration or looking
-    # at credentials. Resuming and starting a run are explicit paid actions.
-    load_dotenv(REPO_ROOT / ".env", override=False)
-    if not os.environ.get("OPENAI_API_KEY"):
-        parser.error(
-            "Set OPENAI_API_KEY in local environment configuration; do not paste it into chat."
-        )
+    # at credentials. Resuming and starting a run are explicit actions: paid for
+    # OpenAI, and a separate opt-in for the self-hosted model server.
+    if provider == LOCAL_PROVIDER:
+        if not args.allow_local_model:
+            parser.error("Requests to the self-hosted model require --allow-local-model.")
+        if args.allow_paid:
+            parser.error("The self-hosted model is not paid; use --allow-local-model, not --allow-paid.")
+        load_dotenv(REPO_ROOT / ".env", override=False)
+        if not os.environ.get("LOCAL_MODEL_API_KEY"):
+            parser.error(
+                "Set LOCAL_MODEL_API_KEY in local environment configuration; "
+                "do not paste it into chat."
+            )
+    else:
+        if args.allow_local_model:
+            parser.error("--allow-local-model applies only to the self-hosted model (--provider vllm).")
+        if not args.allow_paid:
+            parser.error("Live inference requires --allow-paid.")
+        load_dotenv(REPO_ROOT / ".env", override=False)
+        if not os.environ.get("OPENAI_API_KEY"):
+            parser.error(
+                "Set OPENAI_API_KEY in local environment configuration; do not paste it into chat."
+            )
     runs_dir = resolve_runs_dir(REPO_ROOT)
     traces = runs_dir / "traces"
     with contextlib.ExitStack() as held:
@@ -191,20 +228,38 @@ def main() -> int:
                 )
             except (RunInUseError, StaleRunError) as error:
                 parser.error(str(error))
-        ledger = open_application_ledger(runs_dir / "budget.json")
         adapter: ModelAdapter
-        adapter = (
-            OpenAIAdapter.from_recording(
-                retained.snapshot(), remove_output_limit=True, remove_input_limit=True,
+        rules_version = config.as_dict().get("rules_version", "v1") if config else "v1"
+        contract_version = (
+            config.as_dict()["version"]
+            if config and config.as_dict().get("rules_version") == "M4"
+            else None
+        )
+        if retained is not None:
+            adapter = adapter_from_recording(
+                retained.snapshot(), openai_adapter=OpenAIAdapter,
+                remove_output_limit=True, remove_input_limit=True,
                 upgrade_bilateral_message_policy=True,
             )
-            if retained is not None
-            else OpenAIAdapter(
+        elif provider == LOCAL_PROVIDER:
+            try:
+                adapter = local_adapter_from_environment(
+                    rules_version=rules_version, contract_version=contract_version
+                )
+            except ValueError as error:
+                parser.error(f"Invalid self-hosted model settings: {error}.")
+        else:
+            adapter = OpenAIAdapter(
                 model_id=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
-                rules_version=config.as_dict().get("rules_version", "v1") if config else "v1",
-                **({"contract_version": config.as_dict()["version"]}
-                   if config and config.as_dict().get("rules_version") == "M4" else {}),
+                rules_version=rules_version,
+                **({"contract_version": contract_version} if contract_version is not None else {}),
             )
+        # Opened after the adapter, so invalid model settings create no ledger file.
+        # The self-hosted model's zero-cost entries never enter the shared paid ledger.
+        ledger = (
+            open_zero_cost_ledger(runs_dir / ZERO_COST_LEDGER_NAME)
+            if provider == LOCAL_PROVIDER
+            else open_application_ledger(runs_dir / "budget.json")
         )
         if args.resume:
             assert resume_text is not None
