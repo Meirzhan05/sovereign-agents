@@ -23,6 +23,7 @@ import os
 from typing import Any
 
 from .contracts import ModelFailure, ModelResult, Usage
+from .message_policy import MESSAGE_POLICY_VERSION, requires_trade_message
 from .providers import COUNTRY_REQUEST_TIMEOUT_SECONDS, OpenAIAdapter, _render_instructions
 from .recovery import classify_provider_exception
 
@@ -38,10 +39,52 @@ _RATE_KEYS = ("input", "cached_input", "cache_write", "output")
 # vLLM does not report which revision it loaded; the recording says so.
 REVISION_SOURCE = "LOCAL_MODEL_REVISION setting; not reported by the server"
 _MAX_PROVENANCE_CHARS = 256
+# A 7B model under schema-constrained decoding can loop inside an unbounded
+# string until the context runs out (the first Olmo smoke test spent 12,591
+# tokens in one select stage). vLLM enforces maxLength during generation, so
+# free-text fields get a cap in the schema sent to the server. ``message``
+# matches the 280-character bilateral message policy.
+LOCAL_STRING_LIMITS = {"message": 280}
+LOCAL_DEFAULT_STRING_LIMIT = 400
+# The base of max_tokens when the run has no output limit, so a runaway
+# response fails in seconds instead of filling the context window; see
+# ``_output_budget``.
+LOCAL_MAX_TOKENS_BACKSTOP = 2048
+LOCAL_TOKENS_PER_LEAF = 24
+# The served context length (``--max-model-len`` in docs/setup/start-olmo.sh).
+DEFAULT_LOCAL_MAX_MODEL_LEN = 16384
+LOCAL_CONTEXT_MARGIN_TOKENS = 256
+# Olmo 3 prompts in the first 12-round run averaged 3.1 to 4.2 characters per
+# token (chat template included); 3 keeps the estimate above the real count.
+LOCAL_PROMPT_CHARS_PER_TOKEN = 3
+LOCAL_MIN_OUTPUT_TOKENS = 512
+# Names the rules in ``_local_schema``; recorded with every dispatch so a
+# trace says which constraints the server enforced. Change it with the rules.
+LOCAL_SCHEMA_VERSION = "local-schema-2"
+LOCAL_SCHEMA_RULES = (
+    "free-text strings capped by maxLength",
+    "counter_id only with COUNTER, decision generated first",
+    "message empty for HOLD and investment, non-empty for trades and responses",
+    "notebook evidence_refs only from observable_evidence_ids",
+)
+# The server flags start-olmo.sh passes; without them Olmo 3 can emit endless
+# whitespace between JSON fields. Recorded as expected settings, since the
+# server does not report them.
+EXPECTED_SERVER_SETTINGS = {
+    "structured_outputs_backend": "xgrammar",
+    "disable_any_whitespace": True,
+    "max_model_len": DEFAULT_LOCAL_MAX_MODEL_LEN,
+}
 _FORMAT_REPAIR_HINT = (
     "Return one assistant message containing exactly one complete JSON object matching "
     "the requested schema."
 )
+_TRUNCATION_REPAIR_HINT = (
+    "The previous response was cut off before the JSON object ended. Keep every text "
+    "field short and return one complete JSON object matching the requested schema."
+)
+# Keys that describe the same property as the schema holding them.
+_SAME_PROPERTY_KEYS = frozenset({"items", "anyOf", "oneOf", "allOf"})
 
 
 def _nonempty_string(value: Any, name: str) -> str:
@@ -57,6 +100,215 @@ def _sampling_value(value: Any, name: str, *, low: float, high: float, allow_low
     if not math.isfinite(number) or number > high or number < low or (not allow_low and number == low):
         raise ValueError(f"{name} is out of range")
     return number
+
+
+def _bound_free_text(schema: Any, name: str | None = None) -> Any:
+    """Return a copy of ``schema`` with a maxLength on every unbounded free-text string."""
+    if isinstance(schema, list):
+        # anyOf/oneOf/allOf branches describe the same property as their parent.
+        return [_bound_free_text(item, name) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    bounded = {
+        key: (
+            {prop: _bound_free_text(sub, prop) for prop, sub in value.items()}
+            if key == "properties" and isinstance(value, dict)
+            else _bound_free_text(value, name if key in _SAME_PROPERTY_KEYS else None)
+        )
+        for key, value in schema.items()
+    }
+    kind = bounded.get("type")
+    is_string = kind == "string" or (isinstance(kind, list) and "string" in kind)
+    constrained = any(key in bounded for key in ("enum", "const", "pattern", "format", "maxLength"))
+    if is_string and not constrained:
+        bounded["maxLength"] = LOCAL_STRING_LIMITS.get(name or "", LOCAL_DEFAULT_STRING_LIMIT)
+    return bounded
+
+
+def _split_shapes(
+    schema: dict[str, Any], lead: tuple[str, ...], variants: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """One schema shape per variant of property overrides, as an anyOf when several.
+
+    Constrained decoding writes properties in schema order, so the properties in
+    ``lead`` come first: the field that picks a shape is generated before the
+    fields that depend on it.
+    """
+    properties = schema["properties"]
+    required = schema.get("required")
+    shapes = []
+    for overrides in variants:
+        merged = {**properties, **overrides}
+        ordered = {key: merged[key] for key in lead if key in merged}
+        ordered.update({key: value for key, value in merged.items() if key not in ordered})
+        shape = {**schema, "properties": ordered}
+        if isinstance(required, list):
+            shape["required"] = [key for key in ordered if key in required]
+        shapes.append(shape)
+    if not shapes:
+        return schema
+    return shapes[0] if len(shapes) == 1 else {"anyOf": shapes}
+
+
+def _tie_counter_id_to_decision(schema: dict[str, Any]) -> dict[str, Any]:
+    """Encode "counter_id only with COUNTER" in the schema the server enforces.
+
+    The engine's response schema lists ``decision`` and ``counter_id``
+    independently and rejects a counter_id with ACCEPT or REJECT afterwards.
+    Olmo 3 7B repeated that mistake through its one repair, so the local schema
+    offers two shapes instead: ACCEPT or REJECT with a null counter_id, or
+    COUNTER with one of the offered counter IDs. ``decision`` is generated
+    first, so the model chooses it rather than having it implied by a counter
+    ID already written. Other schemas pass unchanged.
+    """
+    properties = schema.get("properties")
+    if not isinstance(properties, dict):
+        return schema
+    decision = properties.get("decision")
+    counter = properties.get("counter_id")
+    if not (isinstance(decision, dict) and isinstance(counter, dict)):
+        return schema
+    if not (
+        isinstance(decision.get("enum"), list)
+        and "COUNTER" in decision["enum"]
+        and isinstance(counter.get("enum"), list)
+    ):
+        return _split_shapes(schema, ("decision", "counter_id"), [{}])
+    plain = [value for value in decision["enum"] if value != "COUNTER"]
+    counter_ids = [value for value in counter["enum"] if isinstance(value, str)]
+    variants = []
+    if plain:
+        variants.append(
+            {"decision": {"type": "string", "enum": plain}, "counter_id": {"type": "null"}}
+        )
+    if counter_ids:
+        variants.append(
+            {
+                "decision": {"type": "string", "enum": ["COUNTER"]},
+                "counter_id": {"type": "string", "enum": counter_ids},
+            }
+        )
+    return _split_shapes(schema, ("decision", "counter_id"), variants)
+
+
+def _tie_message_to_action(
+    schema: dict[str, Any], stage: str, observation: dict[str, Any]
+) -> dict[str, Any]:
+    """Encode the bilateral message policy (``message_policy.py``) in the schema.
+
+    At select, HOLD and investment choices carry an empty message and trades a
+    non-empty one; at respond, every response carries a non-empty message. The
+    engine still validates the result; this only stops the server producing a
+    form the policy rejects (Olmo 3 7B wrote a message with HOLD and repeated it
+    through its repair). xgrammar rejects ``pattern`` here, so a whitespace-only
+    message still reaches the engine's check and its repair.
+    """
+    properties = schema.get("properties")
+    if not isinstance(properties, dict) or not isinstance(properties.get("message"), dict):
+        return schema
+    spoken = {**properties["message"], "type": "string", "minLength": 1}
+    if stage == "respond":
+        return {**schema, "properties": {**properties, "message": spoken}}
+    action = properties.get("action_id")
+    if stage != "select" or not isinstance(action, dict) or not isinstance(action.get("enum"), list):
+        return schema
+
+    def speaks(action_id: Any) -> bool:
+        try:
+            return requires_trade_message(
+                stage=stage, result={"action_id": action_id}, observation=observation
+            )
+        except ValueError:
+            return True
+
+    silent_ids = [value for value in action["enum"] if not speaks(value)]
+    trade_ids = [value for value in action["enum"] if speaks(value)]
+    variants = []
+    if silent_ids:
+        variants.append(
+            {
+                "action_id": {"type": "string", "enum": silent_ids},
+                "message": {"type": "string", "maxLength": 0},
+            }
+        )
+    if trade_ids:
+        variants.append({"action_id": {"type": "string", "enum": trade_ids}, "message": spoken})
+    return _split_shapes(schema, ("action_id",), variants)
+
+
+def _limit_evidence_refs(schema: dict[str, Any], observation: dict[str, Any]) -> dict[str, Any]:
+    """Allow only the observation's evidence IDs in a notebook's evidence_refs.
+
+    ``notebooks.py`` rejects any reference not in ``observable_evidence_ids``;
+    Olmo 3 7B invented IDs such as "own-facts:IR:round-end:10" and repeated one
+    through its repair, which stopped a 12-round run in round 10. With no
+    observable evidence the list must be empty.
+    """
+    properties = schema.get("properties")
+    if not isinstance(properties, dict):
+        return schema
+    refs = properties.get("evidence_refs")
+    allowed = observation.get("observable_evidence_ids") if isinstance(observation, dict) else None
+    if (
+        not isinstance(refs, dict)
+        or not isinstance(allowed, list)
+        or not all(isinstance(value, str) for value in allowed)
+    ):
+        return schema
+    if not allowed:
+        limited = {**refs, "maxItems": 0}
+    else:
+        limited = {**refs, "items": {"type": "string", "enum": list(dict.fromkeys(allowed))}}
+    return {**schema, "properties": {**properties, "evidence_refs": limited}}
+
+
+def _local_schema(
+    strict_schema: dict[str, Any],
+    *,
+    stage: str = "",
+    observation: dict[str, Any] | None = None,
+    message_policy: bool = False,
+) -> dict[str, Any]:
+    """The schema sent to vLLM: length caps, the message policy and the counter_id rule."""
+    schema = _bound_free_text(strict_schema)
+    if stage == "revise_notebook":
+        schema = _limit_evidence_refs(schema, observation or {})
+    if message_policy:
+        schema = _tie_message_to_action(schema, stage, observation or {})
+    return _tie_counter_id_to_decision(schema)
+
+
+def _schema_leaves(schema: Any) -> int:
+    """Count the leaf values a schema can ask for, to size the output budget."""
+    if isinstance(schema, list):
+        return max((_schema_leaves(item) for item in schema), default=0)
+    if not isinstance(schema, dict):
+        return 0
+    for key in ("anyOf", "oneOf"):
+        if isinstance(schema.get(key), list):
+            return _schema_leaves(schema[key])
+    properties = schema.get("properties")
+    if isinstance(properties, dict):
+        return sum(max(1, _schema_leaves(sub)) for sub in properties.values())
+    items = schema.get("items")
+    if isinstance(items, dict):
+        count = schema.get("maxItems")
+        repeats = count if isinstance(count, int) and not isinstance(count, bool) else 8
+        return repeats * max(1, _schema_leaves(items))
+    return 1
+
+
+def _output_budget(schema: dict[str, Any], prompt_chars: int, max_model_len: int) -> int:
+    """max_tokens for a request with no run output limit.
+
+    The backstop grows with the number of leaf values the schema asks for (a
+    forecast over many candidates needs more than one decision) and never asks
+    for more than the context window leaves after a conservative prompt estimate.
+    """
+    wanted = LOCAL_MAX_TOKENS_BACKSTOP + LOCAL_TOKENS_PER_LEAF * _schema_leaves(schema)
+    prompt_tokens = math.ceil(prompt_chars / LOCAL_PROMPT_CHARS_PER_TOKEN)
+    room = max_model_len - prompt_tokens - LOCAL_CONTEXT_MARGIN_TOKENS
+    return min(wanted, max(room, LOCAL_MIN_OUTPUT_TOKENS))
 
 
 class LocalChatAdapter(OpenAIAdapter):
@@ -84,8 +336,11 @@ class LocalChatAdapter(OpenAIAdapter):
         rules_version: str = "v1",
         contract_version: int | None = None,
         build_client: bool = True,
+        max_model_len: int = DEFAULT_LOCAL_MAX_MODEL_LEN,
     ) -> None:
         model_id = _nonempty_string(model_id, "model_id")
+        if isinstance(max_model_len, bool) or not isinstance(max_model_len, int) or max_model_len < 1024:
+            raise ValueError("max_model_len must be an integer of at least 1024")
         model_revision = _nonempty_string(model_revision, "model_revision")
         base_url = _nonempty_string(base_url, "base_url")
         if country_models is not None:
@@ -119,6 +374,7 @@ class LocalChatAdapter(OpenAIAdapter):
         self.country_models = dict(country_models or {})
         self.temperature = temperature
         self.top_p = top_p
+        self.max_model_len = max_model_len
         self.pricing = {
             "model": self.model_id,
             "unit": "USD per 1M tokens",
@@ -141,6 +397,20 @@ class LocalChatAdapter(OpenAIAdapter):
             "timeout_seconds": self.timeout_seconds,
             "sampling": {"temperature": self.temperature, "top_p": self.top_p},
             "structured_output": "json_schema response_format",
+            "string_length_caps": {
+                **LOCAL_STRING_LIMITS,
+                "other_free_text": LOCAL_DEFAULT_STRING_LIMIT,
+            },
+            "max_tokens_backstop": {
+                "base": LOCAL_MAX_TOKENS_BACKSTOP,
+                "per_schema_leaf": LOCAL_TOKENS_PER_LEAF,
+                "context_margin": LOCAL_CONTEXT_MARGIN_TOKENS,
+                "prompt_chars_per_token": LOCAL_PROMPT_CHARS_PER_TOKEN,
+                "minimum": LOCAL_MIN_OUTPUT_TOKENS,
+            },
+            "schema_version": LOCAL_SCHEMA_VERSION,
+            "schema_rules": list(LOCAL_SCHEMA_RULES),
+            "expected_server_settings": {**EXPECTED_SERVER_SETTINGS, "max_model_len": self.max_model_len},
             "pricing": dict(self.pricing),
             "instructions_template": self.instructions_template,
         }
@@ -221,6 +491,7 @@ class LocalChatAdapter(OpenAIAdapter):
             contract_version=snapshot["schema_version"] if rules_version == "M4" else None,
             build_client=build_client,
             require_speech=transport["require_speech"],
+            max_model_len=local_max_model_len_from_environment(),
         )
 
     def _build_client(self) -> Any | None:
@@ -311,7 +582,12 @@ class LocalChatAdapter(OpenAIAdapter):
                 model=self.model_id,
                 category="configuration",
             )
-        strict_schema = self._strict_schema(schema)
+        strict_schema = _local_schema(
+            self._strict_schema(schema),
+            stage=stage_name,
+            observation=observation,
+            message_policy=self.bilateral_message_policy_version == MESSAGE_POLICY_VERSION,
+        )
         instructions = _render_instructions(
             self.rules_version,
             self.contract_version,
@@ -322,15 +598,19 @@ class LocalChatAdapter(OpenAIAdapter):
         if repair_hint:
             payload["repair_hint"] = repair_hint
         served_model = self.served_model(observation)
+        user_content = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        backstop = self.max_output_tokens is None
+        max_tokens = (
+            _output_budget(strict_schema, len(instructions) + len(user_content), self.max_model_len)
+            if backstop
+            else self.max_output_tokens
+        )
         try:
             parameters: dict[str, Any] = {
                 "model": served_model,
                 "messages": [
                     {"role": "system", "content": instructions},
-                    {
-                        "role": "user",
-                        "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
-                    },
+                    {"role": "user", "content": user_content},
                 ],
                 "response_format": {
                     "type": "json_schema",
@@ -342,9 +622,8 @@ class LocalChatAdapter(OpenAIAdapter):
                 },
                 "temperature": self.temperature,
                 "top_p": self.top_p,
+                "max_tokens": max_tokens,
             }
-            if self.max_output_tokens is not None:
-                parameters["max_tokens"] = self.max_output_tokens
             response = client.chat.completions.create(**parameters, timeout=self.timeout_seconds)
         except Exception as exc:
             # Provider exceptions can include request bodies or credentials. Do
@@ -372,6 +651,8 @@ class LocalChatAdapter(OpenAIAdapter):
             "server": fingerprint
             if isinstance(fingerprint, str) and 0 < len(fingerprint) <= _MAX_PROVENANCE_CHARS
             else None,
+            "local_schema": LOCAL_SCHEMA_VERSION,
+            "max_tokens": max_tokens,
         }
         usage = self._extract_chat_usage(response, response_model)
         choices = self._value(response, "choices")
@@ -384,6 +665,15 @@ class LocalChatAdapter(OpenAIAdapter):
             )
         choice = choices[0]
         finish_reason = self._value(choice, "finish_reason")
+        if finish_reason == "length" and backstop:
+            # The run set no output limit; the adapter's own backstop cut a
+            # runaway response, which a repair can correct.
+            raise self._invalid_output_failure(
+                f"Local model response exceeded the output backstop ({max_tokens} tokens)",
+                usage,
+                response_model,
+                repair_hint=_TRUNCATION_REPAIR_HINT,
+            )
         if finish_reason == "length":
             raise ModelFailure(
                 "Local model returned an incomplete response (max_output_tokens)",
@@ -459,6 +749,17 @@ def local_base_url_from_environment() -> str:
     return os.environ.get("LOCAL_MODEL_BASE_URL") or DEFAULT_LOCAL_BASE_URL
 
 
+def local_max_model_len_from_environment() -> int:
+    """The served context length from ``LOCAL_MODEL_MAX_MODEL_LEN``, or the verified default."""
+    value = os.environ.get("LOCAL_MODEL_MAX_MODEL_LEN")
+    if not value:
+        return DEFAULT_LOCAL_MAX_MODEL_LEN
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise ValueError("LOCAL_MODEL_MAX_MODEL_LEN must be an integer") from exc
+
+
 def local_adapter_from_environment(
     *, rules_version: str, contract_version: int | None = None
 ) -> LocalChatAdapter:
@@ -482,4 +783,5 @@ def local_adapter_from_environment(
         base_url=local_base_url_from_environment(),
         rules_version=rules_version,
         contract_version=contract_version,
+        max_model_len=local_max_model_len_from_environment(),
     )

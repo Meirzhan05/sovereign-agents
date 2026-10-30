@@ -1045,13 +1045,24 @@ class EpisodeController:
 
         def validate_provider_response(request: dict[str, Any]) -> None:
             # Recorded only for the self-hosted model: the model name and server
-            # fingerprint it returned for that dispatch, bounded strings.
+            # fingerprint it returned for that dispatch, bounded strings. Later
+            # recordings add the local schema version and the max_tokens sent.
             value = request["provider_response"]
+            dispatch_keys = {"local_schema", "max_tokens"}
             if (
                 not isinstance(provider_metadata, dict)
                 or provider_metadata.get("provider") != "vllm"
                 or not isinstance(value, dict)
-                or set(value) != {"model", "server"}
+                or set(value) not in ({"model", "server"}, {"model", "server"} | dispatch_keys)
+                or (
+                    dispatch_keys <= set(value)
+                    and not (
+                        isinstance(value["local_schema"], str)
+                        and 0 < len(value["local_schema"]) <= 64
+                        and type(value["max_tokens"]) is int
+                        and value["max_tokens"] > 0
+                    )
+                )
                 or not isinstance(value["model"], str)
                 or not 0 < len(value["model"]) <= 256
                 or value["model"] != request.get("model")

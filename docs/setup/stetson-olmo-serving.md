@@ -1,10 +1,11 @@
 # Serving Olmo 3 on the Stetson server
 
 How the untuned base model is served for the first checks, before any country
-adapter is trained (ADR 0031). First verified on October 24, 2026: a test prompt
-returned a correct one-sentence answer. That run used port 8000; the commands
-below add the shared-server safeguards from the PR #39 review and have not yet
-been rerun as written.
+adapter is trained (ADR 0031). First verified on October 24, 2026 on port 8000.
+The commands below, with the shared-server safeguards from the PR #39 review and
+the structured-output settings, were run as written on October 30, 2026: the
+server started in about 20 seconds, the port check showed the listener as ours,
+`/v1` returned 401 without the key, and a one-round simulation completed.
 
 ## Server
 
@@ -110,8 +111,16 @@ vllm serve allenai/Olmo-3-7B-Instruct \
   --chat-template ~/sovereign-agents/olmo3_chat_template.jinja \
   --host 127.0.0.1 --port 18473 --max-model-len 16384 \
   --gpu-memory-utilization 0.95 --max-num-seqs 16 \
+  --structured-outputs-config '{"backend": "xgrammar", "disable_any_whitespace": true}' \
   2>&1 | tee ~/sovereign-agents/vllm-serve.log
 ```
+
+The same command is versioned as [`start-olmo.sh`](start-olmo.sh) and copied to
+the server as `~/sovereign-agents/start-olmo.sh` (mode 700). The adapter records
+the settings it expects (xgrammar, `disable_any_whitespace`, the context length)
+as `expected_server_settings` in each run's provider metadata, since vLLM does
+not report them. It takes the GPU index as its argument and refuses to start if the
+port is taken: `tmux new-session -d -s olmo-serve "~/sovereign-agents/start-olmo.sh 0"`.
 
 Why each setting:
 
@@ -130,6 +139,14 @@ Why each setting:
 - No `--kv-cache-dtype fp8`: it also triggers a FlashInfer compile that fails
   with `nvcc` 12.0.
 - `CUDA_VISIBLE_DEVICES`: set it to the GPU chosen in the check above.
+- `--structured-outputs-config` with xgrammar and `disable_any_whitespace`:
+  required for the simulator. With the default backend, Olmo 3 7B sometimes
+  emitted thousands of spaces, tabs and carriage returns between JSON fields
+  until it hit the output limit (2,041 of 2,048 characters in one select
+  response; 3 of 6 replays). The per-request `disable_any_whitespace` and
+  `whitespace_pattern` options did not stop it under the default backend. With
+  this server setting, 8 of 8 replays of the same request returned compact JSON
+  in 39 to 63 tokens.
 
 ## Test
 
@@ -171,7 +188,6 @@ ssh -N -L 18473:127.0.0.1:18473 <user>@<server>
 ## Open issues
 
 - Enabling LoRA when adapters are trained needs a memory budget re-check.
-- Rerun the commands above as written and record the result here.
 - Serving on a Unix socket would stop other local users from reaching the
   server at all; test whether vLLM 0.32.0 supports it.
 - A newer CUDA compiler, from the administrator or inside the environment,
