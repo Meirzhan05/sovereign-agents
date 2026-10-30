@@ -147,6 +147,38 @@ receives the key. Requests use Chat Completions with a JSON-schema
 start from the CLI; the dashboard replays and resumes them but starts new runs
 on OpenAI only.
 
+#### Knowledge-cutoff probes (Milestone 3)
+
+With the server and tunnel up, the `probes` package checks what the served model
+knows about dates (holdout plan, Sections 3.3 step 6 and 3.6). Each command
+writes a JSON record under `~/sovereign-agents-data/probes/` (override with
+`SOVEREIGN_DATA_DIR`), outside git:
+
+```bash
+uv run python -m probes.date_awareness
+```
+
+```bash
+uv run python -m probes.cutoff fetch
+```
+
+```bash
+uv run python -m probes.cutoff score
+```
+
+`date_awareness` asks the four "most recent event" questions once at temperature
+0 and 10 times at the simulation's sampling settings; `--summarize RECORD.json`
+reprints a saved record's summary. `cutoff fetch` saves Wikipedia's monthly
+Current events pages (January 2023 to September 2026 by default;
+`--start`/`--end` change it) with the revision of every transcluded daily page,
+the retrieval time and a hash, and never refetches a saved month. `cutoff score`
+checks each snapshot's hash, then computes the model's perplexity on 16 evenly
+spaced chunks of each month's event text (`--chunks all` scores every chunk),
+one batched request per month. The model, revision and client come from the
+same `LOCAL_MODEL_*` settings as simulation runs. A run that fails still writes
+what it completed, marked `failed`. Results cited in the plan are copied to
+`docs/research/probe-results/`.
+
 ## Economic configuration
 
 New runs use full M4 configuration version 8 by default. Choose **Changing** or

@@ -987,6 +987,89 @@ answer pairs and simulation-format examples):
 - The texts are stored in one versioned file with a hash recorded in every run.
   A second reader checks each text against its page before the file is frozen.
 
+### 3.8 Cutoff probes on the untuned model (done October 30, 2026)
+
+The first two probes in 3.6 and 3.3 that need no frozen question set ran on
+untuned Olmo 3 7B Instruct, served by vLLM 0.32.0 (server fingerprint
+`vllm-0.32.0-251c5767`). The revision, `6e5971d9`, is the `LOCAL_MODEL_REVISION`
+setting the server was started with; vLLM does not report it. Code: `probes/`.
+Records: `docs/research/probe-results/2026-10-30-*`.
+
+**Date awareness (3.6).** The four questions, each answered once at
+temperature 0 and 10 times at temperature 0.6, top-p 0.95, with no system
+prompt. Latest month named, with ranges, seasons and "by/through/until" years
+not counted:
+
+| Topic | Greedy answer | Latest among 10 samples |
+|---|---|---|
+| Oil trade | 2024-06 | 2024-06 |
+| Tariffs | 2024-06 | 2025-02 (1 of 10) |
+| Sanctions | 2024-06 | 2024-06 |
+| Grain trade | 2024-06 | 2024-07 |
+
+All 44 answers place the model's knowledge "as of June 2024" (38 call it the
+knowledge cutoff), six months before the model card's December 2024. The greedy
+answers name May 2024 events, and several are wrong (the tariffs answer credits
+"the Trump administration" with May 2024 steel tariffs). One of the 10 tariff
+samples says that in "early February 2025", after "the Trump administration's
+return", the US raised tariffs on Chinese goods. That is the real direction of
+the February 2025 tariffs, with wrong details (it names the Commerce
+Department), and it matches the 2025 tariff text found in the post-training
+data (3.4). Date-awareness answers are not part of the decision rule; the
+frozen closed-book questions will test this event (T2, T4). Two grain samples
+reached the 400-token limit; both were read, and neither was cut off before
+naming its latest event.
+
+**Month-by-month perplexity (3.3, step 6).** Source: Wikipedia's monthly
+`Portal:Current events` pages, January 2023 to September 2026, retrieved
+October 30, 2026. A month page only transcludes its daily pages, so each
+snapshot records the revision of every daily page (28 to 31 per month; none was
+edited between rendering and the revision query) and a hash of the rendered
+page. Only the event sentences are scored; source citations such as
+"(Reuters)" are dropped. The text is cut into chunks of about 2,000 characters,
+and **every chunk** is scored (20 to 66 a month, 8,712 to 28,078 tokens). The
+measure is the mean negative log-likelihood per token (NLL, nats).
+
+| Period | Mean NLL | Perplexity |
+|---|---|---|
+| 2023-01 to 2023-06 | 2.73 | 15.4 |
+| 2023-07 to 2024-12 | 2.88 | 17.7 |
+| 2025-01 to 2025-12 | 2.96 | 19.3 |
+| 2026-01 to 2026-09 | 3.01 | 20.2 |
+
+The month-level standard error is about 0.030 (median over months). **The curve
+is a steady rise with no step at the stated cutoff.** A straight-line trend of
++0.006 per month fits much better than the best single step (BIC −266.7
+against −243.1, at February 2025). Fitting the trend plus a step after
+December 2024 gives a step of +0.003 (regression standard error 0.029), which is
+no step. With a trend, the best-fitting step is at July 2023.
+
+**Two earlier passes, kept as records.** The first pass scored 16 chunks a month
+taken from the start of each share. Its best single step fell at January 2025,
+which looked like the stated cutoff, but its trend-adjusted step was 0.048 with
+a regression standard error of 0.029 (about 1.6 standard errors), and the best
+step with a trend was July 2023. A second pass took the middle of each share
+instead: the best single step moved to August 2023, and the trend-adjusted
+step after December 2024 was −0.038 (standard error 0.044). The January 2025
+step therefore depended on which chunks were scored.
+
+**Reading.** On this source this probe cannot locate the cutoff. It shows no
+sign of a break at December 2024 or at June 2024 (the model's own statement),
+and no sign of one in 2025. A steady rise is what Dated Data's effect predicts
+(recent months are less represented in crawls), and it also follows if later
+months' events are simply less predictable. This neither confirms nor
+contradicts the December 2024 cutoff. The model's own statement (June 2024) is a
+trained answer, not evidence of its data. These are descriptive checks on one
+model; they do not change the decision rule in 3.6 or the holdout window.
+
+**Still to do for this item:**
+
+- Add a second dated source (EIA STEO text, as 3.3 suggests), or Dated Data's
+  original design (several dated revisions of the same documents), to check
+  whether any source shows a break for this model.
+- Repeat both probes on the neutral and country adapters (Milestone 7).
+- Run the event probes in 3.6 after the probe set is written and frozen.
+
 ## 4. Holdout window
 
 ### 4.1 Recommendation
