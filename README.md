@@ -179,22 +179,29 @@ same `LOCAL_MODEL_*` settings as simulation runs. A run that fails still writes
 what it completed, marked `failed`. Results cited in the plan are copied to
 `docs/research/probe-results/`.
 
-#### Real-world trade tables (Milestone 5)
-
-The `tradeflows` package builds monthly trade flows from official sources (first
-slice: crude oil among China, Russia and the US, 2024). No key and no model server
-are needed; raw snapshots and the built table go under `~/sovereign-agents-data/`:
+The event probes (plan 3.6) use the probe set in
+`docs/research/probe-set/probe-set-v1.json`, readable as `REVIEW.md` beside it:
 
 ```bash
-uv run python -m tradeflows.download
+uv run python -m probes.probe_set validate
 ```
 
 ```bash
-uv run python -m tradeflows.build
+uv run python -m probes.events
 ```
 
-Rules, columns and the snapshot layout: `tradeflows/README.md`. Sources and gaps:
-`docs/research/m5-crude-slice-sources.md`.
+`probes.events` refuses a set that is not frozen. Freezing is the owner's step
+(`python -m probes.probe_set freeze --approved-by NAME`); it stamps the date and
+a hash of the content, which every probe record cites, and any later edit makes
+the set invalid. `python -m probes.probe_set review` regenerates `REVIEW.md`.
+
+The training-data checks (plan 3.3 and 3.4): `python -m probes.posttraining
+download` and `scan` find candidate rows in the three Dolci post-training sets,
+and `probes/pretraining_scan.py` is a self-contained script for the Stetson
+server that streams the Dolma 3 pretraining shards and counts documents per
+crawl month (`--mode date`) or also scans for the holdout phrases in
+`docs/research/probe-set/phrases-v1.json` (`--mode full`). Its results resume:
+a shard that already has a result is not scanned again.
 
 ## Economic configuration
 

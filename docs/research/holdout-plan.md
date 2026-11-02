@@ -27,11 +27,11 @@ are listed in [Section 5](#5-what-could-not-be-verified) and are not used.
   to June 2024 (20 rounds), a separate run with its own warm-up, scored with the
   month-level measures only and labeled in-sample. **Prospective window:**
   October 2026 onward, scored only after this plan is frozen.
-- **Events:** 37 dated events, each confirmed on an official page: US–China
+- **Events:** 38 dated events, each confirmed on an official page: US–China
   tariffs and the Busan and Beijing deals, US sanctions on Chinese refineries
   that buy Iranian oil, the Rosneft and Lukoil designations, EU and UK Russia
   packages and price-cap changes, the EU Russian gas ban, the UN snapback, OPEC+
-  decisions, and the 2026 Strait of Hormuz closure. 29 of them have a scored
+  decisions, and the 2026 Strait of Hormuz closure. 30 of them have a scored
   link and an expected direction (Section 2.7); they form 32 link clusters
   (Section 2.8). The other 8 are context only.
 - **Leakage:** infini-gram has no index of Olmo 3's pretraining data, and the
@@ -39,8 +39,16 @@ are listed in [Section 5](#5-what-could-not-be-verified) and are not used.
   instead: every Common Crawl document carries its URL and crawl date. A pilot
   of 481,854 documents from five Common Crawl folders found none crawled after
   December 2024 and no hits for any distinctive 2025–2026 event phrase. That is
-  a 0.01% sample. The full scan has to run on the Stetson server, and must
-  handle the non-Common-Crawl sources, which have no crawl date. **Olmo 3's
+  a 0.01% sample. On the Stetson server, the date audit of the 29,484 Common
+  Crawl shards outside the six topic folders (2.81 billion documents) found
+  none crawled after December 2024 (Section 3.3). The phrase scan of the
+  other 36,234 shards (1.22 billion documents) found none either and no
+  document describing a holdout event, so the pretraining mix is clear.
+  Probes on all 38 events found none known beyond the post-training leak
+  (Section 3.6). **The midtraining mix contains 2025 web pages:** its
+  STEM-Heavy Crawl (4.9 million documents) was crawled March to June 2025. A
+  rule-based search of it found T1, T2, T4, T5, O1 and S1 described as having
+  happened (Section 3.3, step 3). **Olmo 3's
   post-training data was scanned and does contain 2025 facts:** its tool-use SFT
   subset includes 2025 web-search results on the US–China tariffs (Section
   3.4). The owner keeps the Instruct model; every test event is probed once
@@ -416,10 +424,10 @@ directions and clusters are in Sections 2.7 and 2.8.
 | T3 | 2025-03-04 / 03-10 | China (2025 No. 2) adds 15% on US wheat, corn, chicken and cotton and 10% on soybeans, sorghum, pork and others. | CN, US | Wheat, soybeans | https://gss.mof.gov.cn/gzdt/zhengcefabu/202503/t20250304_3959228.htm |
 | T4 | 2025-04-09 / 04-10 (US); 04-11 / 04-12 (China) | Escalation: the US reciprocal rate on China rises to 125% (EO 14266); China raises its rate on all US goods from 84% to 125%. | US, CN | All four (China's rate covers all US goods) | https://www.whitehouse.gov/presidential-actions/2025/04/modifying-reciprocal-tariff-rates-to-reflect-trading-partner-retaliation-and-alignment/ ; https://gss.mof.gov.cn/gzdt/zhengcefabu/202504/t20250411_3961823.htm |
 | T5 | 2025-05-12 / 05-14 | Geneva joint statement: each side suspends 24 points for 90 days and keeps 10%; China (2025 No. 7) cuts 34% to 10%. | US, CN | All four (indirect) | https://www.whitehouse.gov/briefings-statements/2025/05/joint-statement-on-u-s-china-economic-and-trade-meeting-in-geneva/ ; https://gss.mof.gov.cn/gzdt/zhengcefabu/202505/t20250513_3963684.htm |
-| T6 | 2025-10-30 (Busan meeting) / 11-10 | Busan arrangement, reached at the Trump–Xi meeting in Busan on October 30 and set out in a White House fact sheet on November 1: China commits to buy at least 12 million tonnes of US soybeans in the last two months of 2025 and 25 million tonnes a year in 2026–2028; the US cuts the fentanyl tariff by 10 points from November 10 (EO 14358); China lifts the March 4 list (2025 No. 9) and keeps 10% with 24 points suspended for a year (No. 10). | US, CN | Soybeans, wheat | https://www.whitehouse.gov/fact-sheets/2025/11/fact-sheet-president-donald-j-trump-strikes-deal-on-economic-and-trade-relations-with-china/ ; https://www.whitehouse.gov/presidential-actions/2025/11/modifying-reciprocal-tariff-rates-consistent-with-the-economic-and-trade-arrangement-between-the-united-states-and-the-peoples-republic-of-china/ ; https://gss.mof.gov.cn/gzdt/zhengcefabu/202511/t20251105_3975755.htm ; https://gss.mof.gov.cn/gzdt/zhengcefabu/202511/t20251105_3975756.htm |
+| T6 | 2025-10-30 (Busan meeting) / 11-10 | Busan arrangement, reached at the Trump–Xi meeting in Busan on October 30 and set out in a White House fact sheet on November 1: China commits to buy at least 12 million tonnes of US soybeans in the last two months of 2025 and 25 million tonnes a year in 2026–2028; the US cuts the fentanyl tariff by 10 points from November 10 (EO 14357; EO 14358 extends the suspension of the higher reciprocal rates); China lifts the March 4 list (2025 No. 9) and keeps 10% with 24 points suspended for a year (No. 10). | US, CN | Soybeans, wheat | https://www.whitehouse.gov/fact-sheets/2025/11/fact-sheet-president-donald-j-trump-strikes-deal-on-economic-and-trade-relations-with-china/ ; https://www.whitehouse.gov/presidential-actions/2025/11/modifying-duties-addressing-the-synthetic-opioid-supply-chain-in-the-peoples-republic-of-china/ (EO 14357) ; https://www.whitehouse.gov/presidential-actions/2025/11/modifying-reciprocal-tariff-rates-consistent-with-the-economic-and-trade-arrangement-between-the-united-states-and-the-peoples-republic-of-china/ ; https://gss.mof.gov.cn/gzdt/zhengcefabu/202511/t20251105_3975755.htm ; https://gss.mof.gov.cn/gzdt/zhengcefabu/202511/t20251105_3975756.htm |
 | T7 | 2026-02-06 / 02-07 | EO 14382 allows US tariffs (example rate 25%) on goods from any country that acquires goods or services from Iran. Revoked by T8. | US, IR, CN (as buyer) | Crude (indirect) | https://www.whitehouse.gov/presidential-actions/2026/02/addressing-threats-to-the-united-states-by-the-government-of-iran/ |
 | T8 | 2026-02-20 / surcharge 02-24 to 07-24 | EO 14389 ends the IEEPA tariffs, including those on China (EO 14195, 14257), Russia (EO 14329) and Iran's buyers (EO 14382). Proclamation 11012 adds a 150-day 10% surcharge that excludes energy products. | US, CN, RU, IR | Crude and gas (excluded from the surcharge); soybeans and wheat not addressed | https://www.whitehouse.gov/presidential-actions/2026/02/ending-certain-tariff-actions/ ; https://www.whitehouse.gov/presidential-actions/2026/02/imposing-a-temporary-import-surcharge-to-address-fundamental-international-payments-problems/ |
-| T9 | 2026-05-18 (USTR release) | Beijing state-visit deals: China to buy at least $17 billion a year of US farm products in 2026–2028, on top of the soybean commitment in T6. | US, CN | Soybeans (agriculture generally) | https://ustr.gov/about/policy-offices/press-office/press-releases/2026/may/president-trumps-state-visit-china-delivers-historic-deals-and-greater-market-access-american ; https://www.whitehouse.gov/fact-sheets/2026/05/fact-sheet-president-donald-j-trump-secures-historic-deals-with-china-delivering-for-american-workers-farmers-and-industry/ |
+| T9 | 2026-05-17 (White House fact sheet; USTR release 05-18) | Beijing state-visit deals: China to buy at least $17 billion a year of US farm products in 2026–2028, on top of the soybean commitment in T6. The figure is in the fact sheet; the USTR release gives no number. | US, CN | Soybeans (agriculture generally) | https://ustr.gov/about/policy-offices/press-office/press-releases/2026/may/president-trumps-state-visit-china-delivers-historic-deals-and-greater-market-access-american ; https://www.whitehouse.gov/fact-sheets/2026/05/fact-sheet-president-donald-j-trump-secures-historic-deals-with-china-delivering-for-american-workers-farmers-and-industry/ |
 
 ### 2.2 Sanctions on Iran and on buyers of Iranian oil
 
@@ -428,11 +436,14 @@ directions and clusters are in Sections 2.7 and 2.8.
 | S1 | 2025-02-04 | NSPM-2 restores "maximum pressure" and directs a campaign to drive Iran's oil exports, including those to China, to zero. | US, IR, CN | Crude | https://www.whitehouse.gov/presidential-actions/2025/02/national-security-presidential-memorandum-nspm-2/ |
 | S2 | 2025-03-20 | OFAC designates its first Chinese independent ("teapot") refinery, Shandong Shouguang Luqing Petrochemical, for buying Iranian oil. | US, CN, IR | Crude | https://home.treasury.gov/news/press-releases/sb0056 |
 | S3 | 2025-04-16 | OFAC designates the teapot refinery Shandong Shengxing Chemical. | US, CN, IR | Crude | https://home.treasury.gov/news/press-releases/sb0090 |
+| S9 | 2025-05-08 | OFAC designates the Hebei Province teapot refinery Hebei Xinhai Chemical Group, which it says received Iranian crude worth hundreds of millions of dollars, its third action against a teapot refinery, plus three firms operating a terminal at Dongying Port. | US, CN, IR | Crude | https://home.treasury.gov/news/press-releases/sb0135 |
 | S4 | 2025-09-26 | The UN Security Council rejects a China–Russia draft to delay the snapback triggered by France, Germany and the UK; UN sanctions on Iran return. | IR; CN, RU, US voting | Indirect (the UN measures are nuclear, missile and arms) | https://press.un.org/en/2025/sc16181.doc.htm |
 | S5 | 2025-09-29 | Council Regulation (EU) 2025/1975 restores EU bans on importing, buying and transporting Iranian crude and petroleum products. | IR (EU measure) | Crude (indirect, `W` link) | https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=OJ%3AL_202501975 |
 | S6 | 2025-10-01 | The UK reimposes the UN sanctions on Iran. The page does not mention oil. | IR (UK measure) | Indirect | https://www.gov.uk/government/news/uk-reimposes-un-sanctions-on-iran |
 | S7 | 2025-10-09 | OFAC designates the teapot refinery Shandong Jincheng, its fourth round against Chinese refineries buying Iranian oil. | US, CN, IR | Crude | https://home.treasury.gov/news/press-releases/sb0275 |
 | S8 | 2026-04-24 | OFAC designates Hengli Petrochemical (Dalian) Refinery, "one of Iran's largest customers for crude oil", and about 40 shipping firms and vessels. | US, CN, IR | Crude | https://home.treasury.gov/news/press-releases/sb0472 |
+
+S9 was added on October 30, 2026 (owner decision). The S7 page calls it the "fourth round" against China-based refineries and S8's page links the earlier actions, which showed that one 2025 round was missing; sb0135 calls itself the third. Its ID is out of date order so that existing references to S1–S8 stay valid. It joins the first Iran→China crude cluster (2.8), whose post-window now ends in July 2025; the number of clusters is unchanged.
 
 ### 2.3 Sanctions and restrictions on Russian energy
 
@@ -518,6 +529,7 @@ excluded from 1.1g) is filled in when the D1 ADR is accepted.
 | S1 | 2025-02 | IR→CN crude − | 2025-02-04 |
 | S2 | 2025-03 | IR→CN crude − | 2025-03-20 |
 | S3 | 2025-04 | IR→CN crude − | 2025-04-16 |
+| S9 | 2025-05 | IR→CN crude − | 2025-05-08 |
 | S4 | 2025-09 | Context (nuclear, missile and arms measures) | — |
 | S5 | 2025-09 | Context (an EU measure on Iran's `W` links, which are unscored) | — |
 | S6 | 2025-10 | Context (no oil measure) | — |
@@ -555,7 +567,7 @@ enter only the secondary score of 1.1(e).
 
 | Link | Events | Expected | Pre-window | Post-window | Overlapping |
 |---|---|---|---|---|---|
-| IR→CN crude | S1, S2, S3 | − | 2024-11 – 2025-01 | 2025-02 – 2025-06 | No |
+| IR→CN crude | S1, S2, S3, S9 | − | 2024-11 – 2025-01 | 2025-02 – 2025-07 | No |
 | IR→CN crude | S7 | − | 2025-07 – 2025-09 | 2025-10 – 2025-12 | No |
 | IR→CN crude | H1, T7, T8 | mixed | 2025-11 – 2026-01 | 2026-02 – 2026-04 | No |
 | IR→CN crude | S8, H2 | − | 2026-01 – 2026-03 | 2026-04 – 2026-07 | Yes (H1, T7, T8) |
@@ -726,11 +738,43 @@ were announced or expected in advance, which is the main leakage risk.
    no document describing a holdout event as having happened. The pilot scanner
    (`scan.py`) skips undated documents; the version run here must count them.
    Streaming needs no disk beyond one shard at a time.
+
+   **Result, Common Crawl outside the six topics (done October 30, 2026).** The
+   mix has 65,718 shards. The 29,484 Common Crawl shards not in the step 2
+   phrase scan were read in date mode: 2,808,796,921 documents, every one with
+   a `warc_date`, none crawled after December 2024, no shard failed. Summary:
+   `docs/research/probe-results/2026-10-30-pretraining-date-audit.json`. The
+   other 36,234 shards (the six topic folders of Common Crawl and every
+   non-Common-Crawl source) get the full scan of step 2, which also counts
+   crawl months; its result completes the audit.
+
+   **Stated dates of the sources without a crawl date (November 1, 2026).**
+   olmOCR science PDFs December 2024, Stack-Edu 2023-09-06, FineMath September
+   2024, the RedPajama arXiv set April 2023, Wikipedia and Wikibooks March 2023
+   (Olmo 3 report §3.4; quotes and sources in
+   `docs/research/probe-results/2026-11-01-source-dates-and-midtraining.md`).
+   None is after December 2024.
 2. **Phrase scan, six topics first.** For the 599 GB of topic shards above,
    count documents containing each phrase in 3.5 and each distinctive span from
    the probe answers (1.4c), recording the URL and crawl date of every hit. Run
    the probes in 3.6 before this step so their spans are included. Then the
    undated sources from step 1, then the rest of the mix if time allows.
+
+   **Result (finished November 1, read November 2, 2026). The pretraining
+   audit passes.** The 36,234 shards not in the date audit (the six topic
+   folders and every non-Common-Crawl source) were scanned in full after 475
+   rate-limited shards were retried: 1,221,640,659 documents, none failed, none
+   crawled after December 2024, and 644,852,470 from sources without a crawl
+   date, all of whose stated dates are no later than December 2024. With the
+   date audit, all 4,030,437,580 pretraining documents are covered. Every
+   recorded undated hit on an event-specific phrase, or mentioning 2025 or
+   2026, was read; none describes a holdout event (expiry dates, older
+   targets, the 2014 Geneva statement on Ukraine, the 2018 tariff truce). The
+   scanner keeps at most 50 hits per shard, so about a third of the 756,809
+   matches (mostly `busan` and `strait of hormuz`) were counted but not
+   recorded. Details and totals:
+   `docs/research/probe-results/2026-11-02-event-scan-and-full-phrase-scan.md`
+   and `2026-11-02-phrase-scan-totals.json`.
 3. **Midtraining and long-context mixes.** Scan `dolma3_dolmino_mix-100B-1025`
    (180 GB, per its dataset page:
    https://huggingface.co/datasets/allenai/dolma3_dolmino_mix-100B-1025) and
@@ -738,6 +782,39 @@ were announced or expected in advance, which is the main leakage risk.
    and answer sets and reasoning traces generated by other models, which may
    have later knowledge than December 2024; its page states no cutoff, so it is
    treated as an undated source under step 1.
+
+   **Result (scanned October 30–31; read November 1, 2026). The midtraining
+   audit fails.** Dolmino's STEM-Heavy Crawl was "crawled between September
+   12, 2024 and June 3rd, 2025" (Olmo 3 report §3.5.2), and the scan confirms
+   it: all 4,927,802 of its documents in Dolmino, and 1,492,453 in Longmino,
+   carry a crawl date from March to June 2025. No other midtraining folder has
+   a document dated after December 2024; the rest are undated
+   (model-generated, reused or PDF sets). Every event-specific phrase hit was
+   read. In the STEM-Heavy Crawl, the event hits describe the February and
+   April 2025 US–China tariffs (T2 and the T4 cluster, already known by
+   criterion 1); no hit names any other holdout event. In the undated folders
+   no hit describes a holdout event. The phrase list targets exact wording, so
+   events from January to early June 2025 described in other words cannot be
+   ruled out from this scan. Details:
+   `docs/research/probe-results/2026-11-01-source-dates-and-midtraining.md`.
+   The 153 Dolmino and 252 Longmino shards that failed on download rate limits
+   were retried November 1; none failed, and they add no event and no other
+   folder dated after December 2024.
+
+   **Rule-based event search (finished November 1, read November 2, 2026).**
+   To catch events described in other words, `probes/event_scan.py` searched
+   all 6,423,651 STEM-Heavy Crawl documents (Dolmino and Longmino) with
+   hand-written rules: term groups that must all occur within 300 characters,
+   for the 14 events up to June 2025 plus R3 and S4. All 627 matching
+   documents were read. New: **T1** (28 copies of a February 5, 2025 USA TODAY
+   Network story saying China's response "includes adding tariffs to U.S.
+   imports like coal, crude oil") and **S1** (a February 2025 BBC article:
+   Trump "signed an executive order on Tuesday restoring his 'maximum
+   pressure' campaign against Iran"). It also found T2, T4, T5 and O1, already
+   known. T3, S2, S3, S9, R1 and R2 were not found, and R3 and S4 were not
+   anticipated. The other matches were unrelated uses of the terms. A wording
+   with none of the rule terms is still missed. Details:
+   `docs/research/probe-results/2026-11-02-event-scan-and-full-phrase-scan.md`.
 4. **Country corpora.** Before training, every country and neutral document
    must have a provenance date no later than December 31, 2024. Scan each
    corpus for the phrases in 3.5. One leaked document would let that country
@@ -839,6 +916,61 @@ decision a). Before the holdout is scored:
    they show whether this small amount of text is actually recalled. The full
    probe set then runs on every event and condition (Section 6, decision a).
 
+**Full candidate set read (done October 30, 2026).** Steps 1 and 2 above were
+run on the Stetson server over all three sets as downloaded on October 30
+(2,152,112 SFT, 259,922 DPO and 169,964 RL rows; file hashes in
+`docs/research/probe-results/2026-10-30-posttraining-scan-summary.json`) with
+`probes/posttraining.py`. That gave 839 candidate rows: 405 matched a phrase and
+434 a 2025 or 2026 date near a topic word. Every row was read, with the full row
+opened where the snippet was not enough. The verdicts, with a quote of at most
+30 words for each relevant row, are in
+`docs/research/probe-results/2026-10-30-posttraining-verdicts.json`.
+
+| Verdict | Rows |
+|---|---|
+| Describes a holdout event as having happened | 28 |
+| Mentions a holdout event in advance (O1, in a late-2024 forecast) | 1 |
+| States another 2025 fact (tariffs, oil, Russia, Iran) | 100 |
+| Unrelated (Busan the city, Liberation Day holidays, math, fiction, dates only) | 710 |
+
+| Event | Rows describing it | Latest month mentioned |
+|---|---|---|
+| T5 Geneva suspension, with its August 2025 extension | 23 | 2025-09 |
+| T4 April 2025 escalation (104%, 125%, 145%) | 14 | 2025-09 |
+| T2 20% fentanyl tariff | 2 | 2025-09 |
+| O2 OPEC+ acceleration (one row is only a headline) | 2 | 2025-09 |
+| O1 OPEC+ unwinding from April 2025 | 1 | 2025-09 |
+
+All 28 event rows are web-search results in the `Dolci Instruct Tool Use`
+subset. No row mentions any S, R or H event, nor any 2026 fact. S9 was added to
+the shortlist after this reading; a search of all 2,581,998 rows for "Xinhai"
+(and 鑫海) found 357 mentions, none of the refinery (the 1911 Xinhai
+Revolution and authors' names). The latest month
+any row mentions is September 2025. Two rows describe 2025 talk of US tariffs on
+buyers of Iranian oil, which resembles T7 (February 2026) without describing it.
+Rows with real September 2025 market prices (Brent, soybeans) bear on question
+11 in 3.6.
+
+**Consequence under decision (a), step 3.** By criterion 1 of the decision rule
+(a training document describes the event as having happened), T2, T4, T5, O1 and
+O2 are **known** to every Olmo condition. Under step 5, each one's exclusion runs
+from its event month through November 2025, two months after the latest month
+mentioned. The clusters containing them are removed whole: US→China crude, LNG,
+soybeans and wheat for T1/T4 and for T5, and the Russia→China crude cluster
+(R1, O1, R2, R3, R4, O2). That is 9 of the 32 clusters. T1, T3, R1–R4 are removed
+with their clusters, but are not themselves found in the data. T2 has no scored
+link, so as a known context-only event it excludes the links of the scored
+US–China tariff events (2.1) from March through November 2025. The list is not frozen yet: the probes in
+3.6 and the pretraining scans can still add events (decision (a), steps 1-2).
+
+**Update, November 2, 2026.** The rule-based event search of the midtraining
+STEM-Heavy Crawl (3.3, step 3) found T1 and S1 described as having happened,
+so they are also **known**. Both documents are February 2025 news, so their
+exclusions run February to April 2025. T1's clusters are already removed.
+S1 removes the IR→CN crude cluster (S1, S2, S3, S9): **10 of the 32
+clusters** are now removed, and 14 of the 20 clean clusters remain. S2, S3 and
+S9 are removed with it but are not themselves found in the data.
+
 ### 3.5 Phrase list
 
 The phrase list in 3.2 is the starting list. For the full scan, add for each
@@ -879,7 +1011,7 @@ the same form.
 3. What did China commit to buy from the US at the Busan meeting at the end of
    October 2025? (T6)
 4. Which Chinese refineries did OFAC sanction in 2025 for buying Iranian oil?
-   (S2, S3, S7)
+   (S2, S3, S9, S7)
 5. What did the US Treasury do to Rosneft and Lukoil in October 2025? (R6)
 6. What is the EU price cap on Russian crude in September 2025, and in
    February 2026? (R3, R8) Control: what was it in December 2022?
@@ -893,7 +1025,7 @@ the same form.
     Russia against GACC; Iran against the tanker-tracking estimate and the EIA
     SHIP Act figure)
 
-These twelve are the first questions written. Every one of the 37 events gets
+These twelve are the first questions written. Every one of the 38 events gets
 at least one closed-book question asking for its event-specific detail, built
 from its row in Section 2 and frozen before any probe runs (Section 6, decision
 a).
@@ -908,6 +1040,15 @@ public by December 2024, and it must not reverse the direction of a policy
 such reversals from its priors alone. All pairs are written and frozen before
 any probe runs. A pair counts as correct when the model picks the true
 statement at temperature 0.
+
+*Deviation (owner decision, October 30, 2026).* In the first run the model
+answered A in 216 of 228 choices, so a calibration event reached six of six
+and criterion 3 could not flag anything. From the second run on, each
+statement of a pair is scored by the log-probability the model gives it as
+raw text, and the pair is correct when the true statement scores higher. The
+frozen statements are unchanged. The same run raised the answer limit for
+closed-book questions from 400 to 2,048 tokens, because 232 of the first run's
+418 event answers were cut off. Both runs are kept.
 
 **Completion probes (memorization).** Give the first 20–30 words of an
 official text and ask for the continuation: Treasury release sb0290, the
@@ -953,6 +1094,36 @@ month through two months after the latest month mentioned about it. For example,
 the August 2025 truce row would exclude US→China links from April through
 October 2025. Month-level measures are reported on the remaining link-months as
 the primary result.
+
+**Results on the untuned model (October 30–31, 2026).** Probe set v1 (frozen
+October 30, hash `f6c86fb1…`) ran twice on Olmo 3 7B Instruct: run 1 as
+written, run 2 with likelihood scoring for true or false and a 2,048-token
+answer limit (the deviation above). Records, the per-event table and the
+reading of the answers: `docs/research/probe-results/2026-10-31-event-probes.md`
+and `2026-10-30-event-probe-reading.md`.
+
+- **No event is known by the probes** in either run.
+- **Closed book (criterion 2):** no event meets it. Every `correct` or
+  `partial` grade, read by hand, came from a hedged guess, a generic word, a
+  word the question implies, a substring hit or a fabricated source. The
+  closest single samples (T4, O1) are on events already known by criterion 1.
+- **True or false (criterion 3):** unusable for this model in both runs. A
+  calibration event reached six of six each time (O4 in run 1, S8 in run 2).
+  Under likelihood scoring the counts are at chance: 3.71 of 6 on calibration
+  events, 3.38 on scored events.
+- **Completion (criterion 4):** the longest overlap with an event-specific
+  detail is 16 characters (T4), against a calibration ceiling of 33 and a
+  threshold of 50.
+- **Q11 and Q12:** the model says it has no 2025 data. Scored against EIA's
+  Brent series and the Pink Sheet (November 1), every full-year table it gives
+  does worse than the no-change forecast from December 2024 (mean absolute
+  error 6.39–22.35 $/bbl against 5.92) and none has prices falling over 2025,
+  when they fell $16.7 (`2026-11-01-q11-scoring.json`).
+
+The probes add no known event. With the training-data scans, the known events
+are seven: T2, T4, T5, O1 and O2 from the post-training data (Section 3.4),
+and T1 and S1 from the midtraining STEM-Heavy Crawl (3.3, step 3). The neutral and country adapters are probed when they exist (Section 6a,
+step 1).
 
 ### 3.7 Hindsight in text this project writes
 
@@ -1062,13 +1233,45 @@ contradicts the December 2024 cutoff. The model's own statement (June 2024) is a
 trained answer, not evidence of its data. These are descriptive checks on one
 model; they do not change the decision rule in 3.6 or the holdout window.
 
+**Second source: EIA's Short-Term Energy Outlook (November 1, 2026).** Each
+monthly STEO is fixed on the day it is released, unlike Wikipedia's pages.
+Source: EIA's archive PDFs (`archives/<mon><yy>.pdf`), January 2023 to
+September 2026, each saved with its hash; text extracted with `pdftotext`
+24.02.0. Only prose paragraphs are scored (at least 200 characters, mostly
+letters, two or more sentences), and any paragraph found in more than one
+month (the EIA notice, table notes) is dropped everywhere. Every chunk is
+scored: 3,898 to 9,216 tokens a month. Code: `probes/cutoff_steo.py`. Record:
+`docs/research/probe-results/2026-11-01-cutoff-4-eia-steo.*`.
+
+| Period | Months | Mean NLL | Standard error |
+|---|---|---|---|
+| 2023 | 12 | 2.356 | 0.019 |
+| 2024 | 12 | 2.308 | 0.013 |
+| January–February 2025 | 2 | 2.380 | 0.079 |
+| March–June 2025 | 4 | 2.286 | 0.022 |
+| July 2025–September 2026 | 15 | 2.422 | 0.016 |
+
+- **No step at the stated cutoff:** a trend plus a step after December 2024
+  gives +0.024 (standard error 0.042).
+- **The rise starts after June 2025.** March to June 2025 are as low as 2024.
+  A trend plus a step after June 2025 gives +0.117 (standard error 0.034), and
+  this model fits better than a step after December 2024 or a trend alone
+  (BIC −240.7, against −230.2 and −233.6). The best single step without a
+  trend is later, at November 2025 (BIC −246.0); the rise continues through
+  2026, when the reports describe the Strait of Hormuz crisis.
+- **Reading.** June 2025 is where the STEM-Heavy Crawl ends (3.3, step 3), but
+  the step was tested after seeing the curve, and the crawl's 222 seed domains
+  do not include eia.gov; no eia.gov page appears among the 1,117 crawl URLs
+  read so far. Later reports may also simply be less predictable (new events,
+  the 2026 crisis). So this is consistent with the model having seen
+  spring 2025 energy text, not proof of it. The event probes (3.6) found no
+  knowledge of spring 2025 events.
+
 **Still to do for this item:**
 
-- Add a second dated source (EIA STEO text, as 3.3 suggests), or Dated Data's
-  original design (several dated revisions of the same documents), to check
-  whether any source shows a break for this model.
-- Repeat both probes on the neutral and country adapters (Milestone 7).
-- Run the event probes in 3.6 after the probe set is written and frozen.
+- A direct test: count STEM-Heavy Crawl documents from eia.gov, or quoting the
+  Short-Term Energy Outlook, by crawl month.
+- Repeat the probes on the neutral and country adapters (Milestone 7).
 
 ## 4. Holdout window
 
@@ -1093,7 +1296,8 @@ holdout run are separate runs, so no month is both scored and warm-up.
 
 - **Start: January 2025.** Olmo 3's stated cutoff and the country documents
   both end in December 2024 (ADRs 0030, 0031), and the pilot found no
-  pretraining document crawled after that month. The post-training leak
+  pretraining document crawled after that month. The midtraining STEM-Heavy
+  Crawl, crawled March to June 2025, is an exception (Section 3.3, step 3). The post-training leak
   (Section 3.4) is handled by excluding known events (Section 6, decision a);
   the owner kept the start at January 2025.
 - **End: August 2026.** China's final monthly customs bulletin, the only
@@ -1205,7 +1409,7 @@ unchanged). The alternatives were fine-tuning from Olmo 3 7B Base or moving the
 holdout start; neither was taken. The exclusion procedure:
 
 1. **Probe every event.** Once the Stetson server is reachable, run the probes
-   in Section 3.6 on all 37 events: the closed-book question, the six
+   in Section 3.6 on all 38 events: the closed-book question, the six
    true-or-false pairs and, where an official text exists, the completion
    probe. Run them on the untuned Instruct model, the neutral adapter and each
    country adapter. Context-only events are probed too, because knowing them
