@@ -203,6 +203,23 @@ crawl month (`--mode date`) or also scans for the holdout phrases in
 `docs/research/probe-set/phrases-v1.json` (`--mode full`). Its results resume:
 a shard that already has a result is not scanned again.
 
+#### Real-world trade tables (Milestone 5)
+
+The `tradeflows` package builds monthly trade flows from official sources (first
+slice: crude oil among China, Russia and the US, 2024). No key and no model server
+are needed; raw snapshots and the built table go under `~/sovereign-agents-data/`:
+
+```bash
+uv run python -m tradeflows.download
+```
+
+```bash
+uv run python -m tradeflows.build
+```
+
+Rules, columns and the snapshot layout: `tradeflows/README.md`. Sources and gaps:
+`docs/research/m5-crude-slice-sources.md`.
+
 ## Economic configuration
 
 New runs use full M4 configuration version 8 by default. Choose **Changing** or

@@ -826,6 +826,24 @@ were announced or expected in advance, which is the main leakage risk.
    **anticipated**; the others are **surprise**. Real governments also knew
    about anticipated events, so they stay in the test, but they are reported
    separately.
+
+   **Public record (November 3, 2026).** Dated public pages up to December 31,
+   2024 were checked for all 38 events. A signal is the actor (or a body with
+   authority over it) announcing, legislating, scheduling, formally proposing
+   or explicitly threatening the same kind of measure on the same target;
+   when size, timing or the named target differed, the event is partly
+   anticipated. Anticipated: S1, S2, S3, S4, S6, S7, S9 and O1 (its April
+   start). Partly anticipated: T2, T4, T7, S5, S8, R1, R6, R7, R9 and O2. The
+   other 20 are surprise. Of the 14 clean clusters still in the test, ten hold
+   only surprise events (H1, H3, T6, T9); S7 is anticipated, R7 and R9 partly,
+   and IR→CN crude (H1, T7, T8) mixed. Owner decision, November 3: partly
+   anticipated events are reported as anticipated, so a surprise event has no
+   pre-cutoff signal at all; tables keep a "partly" note but no separate
+   group. The borderline S4, S6, R4, O3 and O4 keep their labels; none has a
+   scored trade route in the test. The crawl search for these signals in 2024 pretraining pages
+   (`probes/event_scan.py --rules anticipation`) started on the server on
+   November 3. Details:
+   `docs/research/probe-results/2026-11-03-anticipated-events.md`.
 6. **Effective cutoff (Dated Data).** Cheng et al., *Dated Data: Tracing
    Knowledge Cutoffs in Large Language Models* (arXiv:2403.12958) show that a
    model's effective cutoff can differ from its stated one, because Common
@@ -1337,7 +1355,9 @@ holdout run are separate runs, so no month is both scored and warm-up.
   the cleanest test. They are scored with the measures exactly as written here.
 - **Anticipated against surprise events.** Events announced before the cutoff
   (Section 3.3, step 5) stay in the test, because real governments knew about
-  them too, but they are reported separately from surprise events.
+  them too, but they are reported separately from surprise events. Partly
+  anticipated events (the kind of measure announced, its size, timing or
+  target not) are reported as anticipated.
 
 ## 5. What could not be verified
 
