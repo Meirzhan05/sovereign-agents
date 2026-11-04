@@ -15,8 +15,8 @@ Runs on the Stetson server. Self-contained (standard library plus ``zstandard``)
 
 Every matching document is recorded with its event, rule, URL, crawl date and the
 text around the match, up to ``MAX_HITS_PER_EVENT`` per shard and event; the count
-of matching documents is never capped. Resumes and records failures like
-``pretraining_scan.py``.
+of matching documents is never capped. A line that is not a JSON document is counted
+as ``bad_lines`` and skipped. Resumes and records failures like ``pretraining_scan.py``.
 
 ``--rules anticipation`` runs the advance-signal search of holdout plan 3.3, step 5
 on the pretraining mix: rules for what was announced, legislated, scheduled or
@@ -205,7 +205,7 @@ def scan_lines(
     that range (inclusive) are searched; JSON escapes quotes inside the text, so the
     pattern matches only the real ``warc_date`` field."""
     limit = MAX_HITS_PER_EVENT if max_hits is None else max_hits
-    docs = searched = 0
+    docs = searched = bad = 0
     event_docs: Counter[str] = Counter()
     event_months: dict[str, Counter[str]] = {}
     hits: list[dict[str, Any]] = []
@@ -218,10 +218,19 @@ def scan_lines(
             found = _WARC.findall(line)
             if not found or not months[0] <= found[-1] <= months[1]:
                 continue
-        doc = json.loads(line)
+        try:
+            doc = json.loads(line)
+        except json.JSONDecodeError:
+            bad += 1
+            continue
+        if not isinstance(doc, dict):
+            bad += 1
+            continue
         searched += 1
-        text = doc.get("text") if isinstance(doc.get("text"), str) else ""
-        metadata = doc.get("metadata") if isinstance(doc.get("metadata"), dict) else {}
+        raw_text = doc.get("text")
+        text = raw_text if isinstance(raw_text, str) else ""
+        raw_metadata = doc.get("metadata")
+        metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
         month = str(metadata.get("warc_date") or "")[:7] or "none"
         for event, event_rules in rules.items():
             for index, rule in enumerate(event_rules):
@@ -243,7 +252,8 @@ def scan_lines(
                         ),
                     })
                 break
-    return {"docs": docs, "docs_searched": searched, "event_docs": dict(sorted(event_docs.items())),
+    return {"docs": docs, "docs_searched": searched, "bad_lines": bad,
+            "event_docs": dict(sorted(event_docs.items())),
             "event_months": {event: dict(sorted(counts.items()))
                              for event, counts in sorted(event_months.items())},
             "hits": hits}
@@ -271,7 +281,7 @@ def scan_shard(
     import zstandard
 
     target = _result_path(Path(results), shard)
-    error_path = target.with_name(target.name.replace(".json", ".error.json"))
+    error_path = target.with_name(target.name.removesuffix(".json") + ".error.json")
     rules = compile_rules(RULE_SETS[rule_set])
     url = RESOLVE.format(dataset=shard["dataset"], path=urllib.parse.quote(shard["path"]))
     last_error = ""
@@ -291,7 +301,8 @@ def scan_shard(
             return "ok"
         except Exception as exc:  # network or decode failure: retry, then record
             last_error = f"{type(exc).__name__}: {str(exc)[:200]}"
-            time.sleep(30 * (attempt + 1))
+            if attempt + 1 < ATTEMPTS:
+                time.sleep(30 * (attempt + 1))
     _write(error_path, {**shard, "error": last_error, "attempts": ATTEMPTS})
     return "error"
 
@@ -329,7 +340,7 @@ def run(
 
 
 def summarize(results: Path) -> dict[str, Any]:
-    docs = searched = 0
+    docs = searched = bad = 0
     event_docs: Counter[str] = Counter()
     event_months: dict[str, Counter[str]] = {}
     hits: list[dict[str, Any]] = []
@@ -345,6 +356,7 @@ def summarize(results: Path) -> dict[str, Any]:
         month_ranges.add(tuple(data["months"]) if data.get("months") else None)
         docs += data["docs"]
         searched += data.get("docs_searched", data["docs"])
+        bad += data.get("bad_lines", 0)
         event_docs.update(data["event_docs"])
         for event, counts in data.get("event_months", {}).items():
             event_months.setdefault(event, Counter()).update(counts)
@@ -356,7 +368,7 @@ def summarize(results: Path) -> dict[str, Any]:
     summary: dict[str, Any] = {
         "rule_set": rule_set, "rules": RULE_SETS[rule_set], "window": WINDOW,
         "months": list(month_range) if month_range else None,
-        "shards_failed": failed, "docs": docs, "docs_searched": searched,
+        "shards_failed": failed, "docs": docs, "docs_searched": searched, "bad_lines": bad,
         "event_docs": dict(sorted(event_docs.items())),
         "event_months": {event: dict(sorted(counts.items()))
                          for event, counts in sorted(event_months.items())},
