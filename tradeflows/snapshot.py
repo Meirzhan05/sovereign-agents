@@ -1,10 +1,12 @@
 """Raw-file snapshots: each downloaded file gets a ``<file>.source.json`` sidecar.
 
 The sidecar records the source URL, the publisher page that documents it, the UTC
-retrieval time, the size and the SHA-256 of the saved bytes (the same sidecar layout as
-the Pink Sheet snapshot). The data file is written first and the sidecar last, both
-atomically, so a file without a sidecar is an interrupted download. Existing snapshots
-are never fetched again.
+retrieval time, the size and the SHA-256 of the saved bytes. The data file is written
+first and the sidecar last, both atomically, so a file without a sidecar is an
+interrupted download. Existing snapshots are never fetched again.
+
+A sidecar without a size fails verification unless the caller names its sha256 as a
+known exception (the November 1 Pink Sheet's sidecar, written outside this module).
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ import json
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,7 +39,7 @@ class SnapshotRecord:
     page: str
     retrieved: str
     sha256: str
-    bytes: int
+    bytes: int | None = None  # None only in sidecars written outside this module
 
 
 def sha256_hex(data: bytes) -> str:
@@ -79,10 +81,11 @@ def snapshot(
     fetch: Fetcher = fetch_bytes,
     validate: Validator | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    unsized: Collection[str] = frozenset(),
 ) -> tuple[SnapshotRecord, bool]:
     """Save ``url`` to ``target`` with its sidecar; returns (record, fetched_now)."""
     if target.exists() and sidecar_path(target).exists():
-        return read_record(target), False
+        return read_record(target, unsized), False
     data = fetch(url)
     if validate is not None:
         validate(data)  # raises before anything is written
@@ -100,23 +103,40 @@ def snapshot(
     return record, True
 
 
-def read_record(target: Path) -> SnapshotRecord:
+def read_record(target: Path, unsized: Collection[str] = frozenset()) -> SnapshotRecord:
+    """The sidecar's record; one without a size only if ``unsized`` names its sha256."""
     try:
         fields = json.loads(sidecar_path(target).read_text(encoding="utf-8"))
-        return SnapshotRecord(**fields)
+        record = SnapshotRecord(**fields)
     except (OSError, ValueError, TypeError) as error:
         raise SnapshotError(f"unreadable sidecar for {target}: {error}") from error
+    if record.bytes is None and record.sha256 not in unsized:
+        raise SnapshotError(f"the sidecar for {target} records no size")
+    return record
 
 
-def verify(target: Path) -> SnapshotRecord:
-    """Return the record after checking that the file still matches its hash and size."""
+def read_verified(
+    target: Path, unsized: Collection[str] = frozenset()
+) -> tuple[SnapshotRecord, bytes]:
+    """The record and the bytes, after checking that the file matches its hash and size.
+
+    ``unsized`` lists the sha256 values whose sidecars are known to lack a size; any
+    other sidecar without one is refused.
+    """
     if not target.exists():
         raise SnapshotError(f"missing snapshot file {target}")
-    record = read_record(target)
+    record = read_record(target, unsized)
     data = target.read_bytes()
-    if sha256_hex(data) != record.sha256 or len(data) != record.bytes:
+    if sha256_hex(data) != record.sha256:
         raise SnapshotError(f"{target} does not match its recorded sha256")
-    return record
+    if record.bytes is not None and record.bytes != len(data):
+        raise SnapshotError(f"{target} does not match its recorded size")
+    return record, data
+
+
+def verify(target: Path, unsized: Collection[str] = frozenset()) -> SnapshotRecord:
+    """Return the record after checking that the file still matches its hash and size."""
+    return read_verified(target, unsized)[0]
 
 
 def data_files(folder: Path) -> list[str]:

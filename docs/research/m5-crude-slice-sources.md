@@ -82,8 +82,9 @@ no table value comes from a non-zero US record.
 - **Iranian crude relabeled as other origins** does not touch this slice but will
   matter when Iran is added (holdout plan, Section 1.7).
 - **Value bases differ.** China's values are CIF, the US's exports FOB; they are not
-  converted. Monthly prices, if needed, come from the Pink Sheet snapshot in
-  `~/sovereign-agents-data/raw/pinksheet/` (not used in this slice).
+  converted. Since November 3, 2026 the table also carries the month's Brent price
+  from the saved Pink Sheet (`world_price_*` columns); sources and series choices in
+  [`m5-world-prices-sources.md`](m5-world-prices-sources.md).
 
 ## Next steps
 

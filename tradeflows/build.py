@@ -1,30 +1,34 @@
 """Build the monthly crude table from a verified raw snapshot (no network).
 
     uv run python -m tradeflows.build                    # latest complete 2024 snapshot
-    uv run python -m tradeflows.build --snapshot 2026-11-01 --year 2024
+    uv run python -m tradeflows.build --snapshot 2026-11-01 --year 2024 --pinksheet <file>
 
 Writes to ``<data root>/tradeflows/hs2709_chn_rus_usa_<year>/<snapshot>/``:
 
 * ``crude_monthly.csv``: one row per reporter, partner, flow and month (rules in
-  ``tradeflows.table`` and ``tradeflows/README.md``);
+  ``tradeflows.table`` and ``tradeflows/README.md``), with the month's Brent price from
+  the saved World Bank Pink Sheet (``tradeflows.prices``) joined on the month;
 * ``eia_check.csv``: EIA's monthly barrels beside the Comtrade records for the same links;
 * ``summary.json``: annual totals per link (values split by basis), label counts and
   the months where an importer's zero overrides an exporter's recorded shipment;
-* ``manifest.json``: the snapshot's files and hashes, the factor, the rules and the
-  code commit.
+* ``manifest.json``: the snapshot's files and hashes, the Pink Sheet's record, the
+  factor, the rules and the code commit.
 
-Every raw file is checked against its recorded sha256 before it is read. Outputs are
+Every raw file, and the Pink Sheet, is checked against its recorded sha256 before it is read. Outputs are
 written beside their targets and moved into place only when the whole build succeeds.
+An existing build that joined a different Pink Sheet is never overwritten: the folder
+is named after the trade snapshot only, so its manifest is what says which file it
+holds. "Different" means a different sha256, so a byte-different re-upload of the same
+edition is refused too, even if its prices are the same: the folder must name the
+exact file it was built from. A folder without a manifest is an interrupted build and
+may be rebuilt.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
-import io
 import json
 import re
-import subprocess
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from pathlib import Path
@@ -33,20 +37,23 @@ from typing import Any
 from tradeflows import (
     BARRELS_PER_TONNE,
     BARRELS_PER_TONNE_SOURCE,
+    COMMODITY,
     COUNTRIES,
     M49_TO_ISO3,
     YEAR,
     build_dir,
     periods,
+    prices,
     slice_name,
     slice_raw_dir,
 )
 from tradeflows import sources as src
-from tradeflows.snapshot import SnapshotError, data_files, verify
-from tradeflows.sources import EXPORT, IMPORT, Observation
+from tradeflows.output import git_commit, to_csv, write_outputs
+from tradeflows.snapshot import SnapshotError, SnapshotRecord, data_files, verify
+from tradeflows.sources import EXPORT, IMPORT, Observation, SourceError
 from tradeflows.table import CONFLICT_NOTE, Row, build_table
 
-BUILD_VERSION = "tradeflows-crude-slice-1"
+BUILD_VERSION = "tradeflows-crude-slice-3"
 RULES = [
     "The importer's record wins: if the importer filed the month its record is used, "
     "otherwise the exporter's; the losing record is kept in the other_* columns.",
@@ -61,6 +68,12 @@ RULES = [
     "(cifvalue), FOB (fobvalue) or primary (primaryValue, basis unstated). Values are "
     "never converted or filled.",
     "Countries are ISO 3166-1 alpha-3 codes; the product is HS 2709 (crude_oil).",
+    "world_price_* is the month's Brent price from the saved World Bank Pink Sheet, "
+    "joined on the month: USD per barrel as published, and USD per metric ton at "
+    f"{BARRELS_PER_TONNE} barrels per ton (estimated, biased low for Brent). A month the "
+    "edition does not publish is missing: blank, never filled. "
+    "world_price_revised_in_edition and world_price_previous_upload come from the "
+    "workbook's Mismatch Details sheet.",
 ]
 
 
@@ -97,21 +110,6 @@ def verified_files(folder: Path, year: int) -> dict[str, dict[str, Any]]:
     if unlisted:
         raise SnapshotError(f"{sorted(unlisted)} in the snapshot but not in its manifest")
     return files
-
-
-def git_commit() -> tuple[str, bool | None]:
-    """HEAD and whether the tradeflows code has uncommitted changes (None when unknown)."""
-    here = Path(__file__).parent
-
-    def git(*args: str) -> str:
-        return subprocess.run(
-            ["git", *args], capture_output=True, text=True, check=True, cwd=here
-        ).stdout.strip()
-
-    try:
-        return git("rev-parse", "HEAD"), bool(git("status", "--porcelain", "--", "."))
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown", None
 
 
 def read_snapshot(
@@ -207,28 +205,57 @@ def summarize(rows: list[Row]) -> dict[str, Any]:
     }
 
 
-def _fmt(value: Any) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, float):
-        text = f"{value:.4f}".rstrip("0").rstrip(".")
-        return "0" if text in ("", "-0") else text
-    return str(value)
+class BuildError(Exception):
+    """A build that would replace one made from different inputs."""
 
 
-def _csv(columns: list[str], records: list[dict[str, Any]]) -> str:
-    buffer = io.StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
-    writer.writeheader()
-    for record in records:
-        writer.writerow({k: _fmt(record[k]) for k in columns})
-    return buffer.getvalue()
+def check_same_pinksheet(out: Path, record: SnapshotRecord, edition: str) -> None:
+    """Refuse to overwrite a build in ``out`` that joined a different Pink Sheet.
+
+    A build from before the prices join (no ``pinksheet`` in its manifest) may be
+    replaced: it holds no world price that the new build would change. So may a folder
+    with no manifest, which ``write_outputs`` leaves only when a build was interrupted.
+    """
+    path = out / "manifest.json"
+    if not path.exists():
+        return
+    try:
+        old = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise BuildError(f"unreadable {path}: {error}") from error
+    if not isinstance(old, dict):
+        raise BuildError(f"{path} is not a build manifest; move or remove {out} first")
+    recorded = old.get("pinksheet")
+    if recorded is None:
+        return
+    if not isinstance(recorded, dict) or not isinstance(recorded.get("sha256"), str):
+        raise BuildError(
+            f"{path} records the Pink Sheet as {recorded!r}, not as a file and its sha256; "
+            f"move or remove {out} first"
+        )
+    if recorded["sha256"] == record.sha256:
+        return
+    where = old.get("pinksheet_path") or str(prices.pinksheet_dir() / str(recorded.get("file")))
+    raise BuildError(
+        f"{out} was built with the Pink Sheet {recorded.get('file')} (edition "
+        f"{old.get('pinksheet_edition')}, sha256 {recorded['sha256'][:12]}...), not "
+        f"{record.file} (edition {edition}, sha256 {record.sha256[:12]}...). To rebuild "
+        f"it as it was, pass --pinksheet {where}; to join the other file, move or remove "
+        f"{out} first."
+    )
 
 
-def build(folder: Path, out: Path, year: int) -> dict[str, Any]:
+def build(folder: Path, out: Path, year: int, pinksheet: Path) -> dict[str, Any]:
     files = verified_files(folder, year)
+    pinksheet_record, sheet = prices.load_pinksheet(pinksheet)
+    check_same_pinksheet(out, pinksheet_record, sheet.edition)
     observations, filed, month_files = read_snapshot(folder, year)
     rows = build_table(observations, filed, COUNTRIES, periods(year), month_files=month_files)
+    brent = prices.primary_by_month(
+        prices.price_rows(sheet, periods(year), pinksheet.name), COMMODITY
+    )
+    series = prices.primary_series(COMMODITY).header
+    records = prices.join_prices([asdict(r) for r in rows], brent, series)
     check = eia_check(folder, observations, rows, year)
     summary = summarize(rows)
     commit, dirty = git_commit()
@@ -238,8 +265,24 @@ def build(folder: Path, out: Path, year: int) -> dict[str, Any]:
         "year": year,
         "snapshot": str(folder),
         "raw_files": files,
+        "pinksheet": asdict(pinksheet_record),
+        "pinksheet_path": str(pinksheet.resolve()),
+        "pinksheet_edition": sheet.edition,
+        "world_price_series": series,
+        "world_price_months_missing": sorted(
+            p for p, r in brent.items() if r.status == prices.MISSING
+        ),
         "barrels_per_tonne": BARRELS_PER_TONNE,
         "barrels_per_tonne_source": BARRELS_PER_TONNE_SOURCE,
+        "world_price_usd_per_t_note": prices.BRENT_PER_T_NOTE,
+        "world_price_mismatch_details": {
+            "sheet_present": sheet.revisions is not None,
+            "entries": sheet.mismatch_entries,
+            "series_cells": {
+                period: asdict(revision)
+                for period, revision in sorted((sheet.revisions or {}).get(series, {}).items())
+            },
+        },
         "rules": RULES,
         "filed_months": sorted(f"{c} {p}" for c, p in filed if p.startswith(str(year))),
         "rows": len(rows),
@@ -247,16 +290,12 @@ def build(folder: Path, out: Path, year: int) -> dict[str, Any]:
         "code_dirty": dirty,
     }
     outputs = {
-        "crude_monthly.csv": _csv(Row.columns(), [asdict(r) for r in rows]),
-        "eia_check.csv": _csv(list(check[0]), check),
+        "crude_monthly.csv": to_csv(Row.columns() + prices.JOIN_COLUMNS, records),
+        "eia_check.csv": to_csv(list(check[0]), check),
         "summary.json": json.dumps(summary, indent=2) + "\n",
         "manifest.json": json.dumps(manifest, indent=2) + "\n",
     }
-    out.mkdir(parents=True, exist_ok=True)
-    for name, text in outputs.items():
-        (out / (name + ".part")).write_text(text, encoding="utf-8")
-    for name in outputs:
-        (out / (name + ".part")).replace(out / name)
+    write_outputs(out, outputs)
     return summary
 
 
@@ -269,11 +308,27 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--raw", type=Path, help="slice raw folder (default: the year's folder in the data root)"
     )
+    parser.add_argument(
+        "--pinksheet", type=Path, help="saved World Bank Pink Sheet (default: the latest)"
+    )
     args = parser.parse_args(argv)
     raw = args.raw or slice_raw_dir(args.year)
     folder = raw / args.snapshot if args.snapshot else latest_snapshot(raw)
     out = build_dir(args.year) / folder.name
-    summary = build(folder, out, args.year)
+    pinksheet = args.pinksheet
+    if pinksheet is None:
+        try:
+            pinksheet = prices.latest_pinksheet(prices.pinksheet_dir())
+        except SnapshotError:
+            parser.exit(
+                1,
+                f"error: no saved Pink Sheet under {prices.pinksheet_dir()}. Save one with "
+                "`uv run python -m tradeflows.prices --download`, or pass --pinksheet <file>.\n",
+            )
+    try:
+        summary = build(folder, out, args.year, pinksheet)
+    except (BuildError, SnapshotError, SourceError) as error:
+        parser.exit(1, f"error: {error}\n")
     print(f"built {out}")
     for link, totals in summary["links"].items():
         print(

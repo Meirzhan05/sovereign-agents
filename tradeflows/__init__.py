@@ -3,6 +3,8 @@
 First slice: crude oil (HS 2709) among Russia, China and the United States, 2024.
 Raw downloads live outside git under ``raw_dir()``, one dated snapshot folder per
 retrieval; built tables go under ``build_dir()``. Rules are in ``tradeflows/README.md``.
+The hand-written table of the 38 holdout events is ``holdout_events.json``, read by
+``tradeflows.events``.
 """
 
 from __future__ import annotations
