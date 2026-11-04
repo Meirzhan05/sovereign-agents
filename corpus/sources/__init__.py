@@ -47,7 +47,7 @@ def guarded(source_doc_id: str, **fields: Any) -> Document | Rejected:
 
 
 def all_sources() -> list[Source]:
-    from corpus.sources import cmfa, comai, govinfo, miller, ungdc, unsc
+    from corpus.sources import cmfa, comai, govinfo, miller, newsroom, ungdc, unsc
 
     return [
         ungdc.SOURCE,
@@ -57,4 +57,6 @@ def all_sources() -> list[Source]:
         cmfa.SOURCE,
         govinfo.SOURCE,
         miller.SOURCE,
+        newsroom.TEHRAN_TIMES,
+        newsroom.MEHR,
     ]

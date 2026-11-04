@@ -3,9 +3,11 @@
     uv run python -m corpus.build                 # default folders under ~/sovereign-agents-data
     uv run python -m corpus.build --no-near-dedup # faster, exact duplicates only
     uv run python -m corpus.build --exclude-license non_commercial,share_alike
+    uv run python -m corpus.build --include-terms-unclear --out <folder>
 
 Steps per document: extract plain text, label it, drop anything dated after the
-cutoff (or undated), optionally drop excluded license classes, drop very short and
+cutoff (or undated), drop excluded license classes (``terms_unclear`` always, unless
+``--include-terms-unclear`` is given; others on request), drop very short and
 non-English texts, tag topics without filtering, then remove exact and near duplicates
 within each country. Writes one JSONL file per country, a provenance record per source,
 a dedup log and the balance tables. Every output is written to a temporary file first
@@ -26,13 +28,13 @@ from typing import Any
 
 from corpus import balance, build_dir, raw_dir
 from corpus.dedup import deduplicate
-from corpus.schema import COUNTRIES, CUTOFF, LICENSE_CLASSES, Document
+from corpus.schema import COUNTRIES, CUTOFF, LICENSE_CLASSES, TERMS_UNCLEAR, Document
 from corpus.sources import Rejected, Source, all_sources
 from corpus.text import is_english, within_cutoff, word_count
 from corpus.topics import tag_topics
 
 # Bump whenever labeling or filtering changes, so an old build is not silently replaced.
-CORPUS_VERSION = "phase1-v2"
+CORPUS_VERSION = "phase1-v4"
 MIN_WORDS = 10
 
 
@@ -131,11 +133,18 @@ class _Outputs:
 
 
 def build(
-    raw_root: Path, out: Path, near: bool = True, exclude_licenses: Collection[str] = ()
+    raw_root: Path, out: Path, near: bool = True, exclude_licenses: Collection[str] = (),
+    include_terms_unclear: bool = False,
 ) -> dict[str, Any]:
+    """Build the corpus into ``out``. Text without a clear license (``terms_unclear``) is
+    left out unless ``include_terms_unclear``; the manifest records which was done."""
     unknown = set(exclude_licenses) - set(LICENSE_CLASSES)
     if unknown:
         raise ValueError(f"unknown license classes {sorted(unknown)}; use {LICENSE_CLASSES}")
+    if include_terms_unclear and TERMS_UNCLEAR in exclude_licenses:
+        raise ValueError(f"{TERMS_UNCLEAR} cannot be both included and excluded")
+    if not include_terms_unclear:
+        exclude_licenses = {*exclude_licenses, TERMS_UNCLEAR}
     out.mkdir(parents=True, exist_ok=True)
     (out / "provenance").mkdir(exist_ok=True)
     outputs = _Outputs()
@@ -206,6 +215,7 @@ def build(
         "min_words": MIN_WORDS,
         "near_dedup": near,
         "excluded_license_classes": sorted(exclude_licenses),
+        "terms_unclear_included": include_terms_unclear,
         "built_at": built_at,
         "code_commit": commit,
         "code_dirty": dirty,
@@ -228,11 +238,17 @@ def main(argv: list[str] | None = None) -> None:
         "--exclude-license",
         default="",
         help=f"comma-separated license classes to leave out: {', '.join(LICENSE_CLASSES)} "
-        "(default: keep all)",
+        f"(default: only {TERMS_UNCLEAR})",
+    )
+    parser.add_argument(
+        "--include-terms-unclear",
+        action="store_true",
+        help=f"keep {TERMS_UNCLEAR} text (no clear license; never for release)",
     )
     args = parser.parse_args(argv)
     excluded = [c.strip() for c in args.exclude_license.split(",") if c.strip()]
-    build(args.raw, args.out, near=not args.no_near_dedup, exclude_licenses=excluded)
+    build(args.raw, args.out, near=not args.no_near_dedup, exclude_licenses=excluded,
+          include_terms_unclear=args.include_terms_unclear)
     print((args.out / "balance.md").read_text(encoding="utf-8"))
 
 

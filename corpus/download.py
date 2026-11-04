@@ -1,7 +1,8 @@
 """Download the phase-1 corpora into the raw data folder (outside git).
 
-    uv run python -m corpus.download            # every source that needs no owner step
-    uv run python -m corpus.download govinfo_cpd
+    uv run python -m corpus.download            # the ready-made dataset files
+    uv run python -m corpus.download govinfo_cpd                 # hours; resumes
+    uv run python -m corpus.download tehran_times mehr_news_en   # hours; resumes
 
 Each source goes into its own folder. Files that already exist are not fetched again.
 Archives are unpacked into an ``extracted`` folder beside them.
@@ -16,7 +17,7 @@ import urllib.request
 from pathlib import Path
 
 from corpus import raw_dir
-from corpus.sources import govinfo
+from corpus.sources import govinfo, newsroom
 
 DATAVERSE = "https://dataverse.harvard.edu/api/access/datafile/"
 USER_AGENT = "sovereign-agents-corpus/0.1 (academic research)"
@@ -95,7 +96,9 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("sources", nargs="*", help="source folders to fetch (default: all automatic)")
     parser.add_argument("--raw", type=Path, default=raw_dir(), help="raw data folder")
-    parser.add_argument("--limit", type=int, default=None, help="govinfo: stop after N documents")
+    parser.add_argument("--limit", type=int, default=None, help="crawled sources: stop after N documents")
+    parser.add_argument("--per-month", type=int, default=30,
+                        help="news sites: articles per section per month (default 30)")
     args = parser.parse_args(argv)
     wanted = args.sources or list(FILES)
     for name in wanted:
@@ -105,6 +108,10 @@ def main(argv: list[str] | None = None) -> None:
         elif name == govinfo.SOURCE.name:
             count = govinfo.download(args.raw / govinfo.SOURCE.raw_subdir, limit=args.limit)
             print(f"  fetched {count} new documents")
+        elif name in newsroom.SITES:
+            site = newsroom.SITES[name]
+            count = newsroom.collect(site, args.raw / site.key, per_month=args.per_month, limit=args.limit)
+            print(f"  fetched {count} new articles")
         elif name == "ungdc_v14":
             print("  needs the Dataverse guestbook form; see corpus/README.md")
         else:

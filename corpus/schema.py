@@ -18,8 +18,12 @@ OFFICIAL_TRANSLATION = "official_translation"
 # The government published the English text itself but marked it "unofficial translation".
 UNOFFICIAL_TRANSLATION = "unofficial_translation"
 MACHINE_TRANSLATION = "machine_translation"
+# The publisher mixes original English with its own renderings of non-English reports and
+# does not say which a text is (for example a news agency's English service).
+UNKNOWN_ORIGIN = "unknown_origin"
 TRANSLATION_STATUSES = (
-    ORIGINAL_ENGLISH, OFFICIAL_TRANSLATION, UNOFFICIAL_TRANSLATION, MACHINE_TRANSLATION
+    ORIGINAL_ENGLISH, OFFICIAL_TRANSLATION, UNOFFICIAL_TRANSLATION, MACHINE_TRANSLATION,
+    UNKNOWN_ORIGIN,
 )
 
 # Machine-readable license classes, so a build can exclude restricted sources.
@@ -27,7 +31,11 @@ PUBLIC_DOMAIN = "public_domain"  # public domain or a CC0 dedication
 OPEN = "open"  # attribution-only licenses (CC BY, ODC-By)
 SHARE_ALIKE = "share_alike"  # derivatives must keep the license (CC BY-SA)
 NON_COMMERCIAL = "non_commercial"  # research or other non-commercial use only
-LICENSE_CLASSES = (PUBLIC_DOMAIN, OPEN, SHARE_ALIKE, NON_COMMERCIAL)
+# No clear license: the publisher's statements conflict or none was found. Collected for
+# research under the site's terms; leave it out of anything released. The build leaves it
+# out unless asked to include it (``--include-terms-unclear``).
+TERMS_UNCLEAR = "terms_unclear"
+LICENSE_CLASSES = (PUBLIC_DOMAIN, OPEN, SHARE_ALIKE, NON_COMMERCIAL, TERMS_UNCLEAR)
 
 # Text inside a country document that is not the country's own voice. It is kept in
 # ``other_speakers`` rather than ``text``, so a later decision can include or exclude it.

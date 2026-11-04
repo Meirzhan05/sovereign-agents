@@ -11,7 +11,13 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from corpus.schema import COUNTRIES, LICENSE_CLASSES, OTHER_SPEAKER_ROLES, TRANSLATION_STATUSES
+from corpus.schema import (
+    COUNTRIES,
+    LICENSE_CLASSES,
+    OTHER_SPEAKER_ROLES,
+    TERMS_UNCLEAR,
+    TRANSLATION_STATUSES,
+)
 
 LABELS = {"china": "China", "united_states": "United States", "russia": "Russia", "iran": "Iran"}
 FIRST_YEAR_ROW = 1990
@@ -80,6 +86,11 @@ def render(tables: dict[str, Any], manifest: dict[str, Any]) -> str:
         + (
             f", excluding license classes {', '.join(manifest['excluded_license_classes'])}"
             if manifest.get("excluded_license_classes")
+            else ""
+        )
+        + (
+            f" ({TERMS_UNCLEAR} included by request: no clear license, not for release)"
+            if manifest.get("terms_unclear_included")
             else ""
         )
         + ". Documents dated "
