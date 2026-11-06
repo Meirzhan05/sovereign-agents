@@ -453,6 +453,13 @@ The recommended rule needs about 4.6 times today's requests.
 15 of the 76 runs, or 20 of the 96, are `gpt-6-luna` and are paid. Each paid
 run stays an explicit action the owner starts.
 
+**Superseded November 5, 2026.** The owner dropped `gpt-6-luna` as a holdout
+condition (holdout plan 1.5). The run and request totals in this section count
+it, so they overstate the programme: without it, 61 of the 76 runs or 76 of
+the 96 remain, about 20% fewer requests, and none is paid. Plan ME5 now gives
+30 holdout runs (three conditions, two modes, five runs) plus the pre-cutoff
+comparison runs.
+
 The price is estimated from the rates configured in `OpenAIAdapter`
 (`sovereign_agents/providers.py`, per million tokens):
 
@@ -585,7 +592,9 @@ and the revisions belong in the plan once the owner decides.
 - Requests per run roughly quadruple in the real-data world under 2b. Request
   count, not price, becomes the limit on Olmo runs. For the paid `gpt-6-luna`
   reference the estimate stays under about $100 for the programme, and every
-  paid run remains an explicit owner action.
+  paid run remains an explicit owner action. (Superseded November 5, 2026:
+  `gpt-6-luna` is no longer a holdout condition, so the programme has no paid
+  runs.)
 - More selection gaps and forecasts per month give larger samples, but they are
   correlated within a month. The plan's month-block intervals already handle
   this.

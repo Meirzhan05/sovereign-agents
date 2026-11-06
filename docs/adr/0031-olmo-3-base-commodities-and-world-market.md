@@ -42,7 +42,10 @@ countries, which shows what fine-tuning with this recipe does without
 country-specific documents. A country effect is the difference between the
 country adapters and the neutral adapter. Training runs in two stages: continued
 pretraining on country documents, then supervised fine-tuning on question-and-
-answer pairs and simulation-format examples. Simulation-format answers must not
+answer pairs and simulation-format examples. (Amended by owner decision,
+November 5, 2026, holdout plan 3.7: the first training run uses no
+simulation-format examples; they are a backup, written and trained only if an
+adapter fails the Milestone 7 JSON check defined there.) Simulation-format answers must not
 come from `gpt-6-luna` runs, so that no other model's decisions are copied into
 the countries. QLoRA is used where long examples do not fit on one 24 GB GPU. Full
 fine-tuning does not fit this hardware. Small LoRA adapters let vLLM serve all

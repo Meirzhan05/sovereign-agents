@@ -309,10 +309,15 @@ event as known to that model (Section 6, decision a).
 
 ### 1.5 Conditions
 
-`gpt-6-luna` reference; untuned Olmo 3 7B Instruct; Olmo with the neutral
-adapter; Olmo with the four country adapters. All use the same schedule,
-observation format and seeds. `gpt-6-luna`'s training data and cutoff are not
-public, so its holdout scores are a reference, not leakage-free results.
+Untuned Olmo 3 7B Instruct; Olmo with the neutral adapter; Olmo with the four
+country adapters. All use the same schedule, observation format and seeds.
+
+**`gpt-6-luna` dropped (owner decision, November 5, 2026).** It was listed as a
+reference. Its training data and cutoff are not public, so it may know the
+2025–2026 events, and with the prospective window dropped (ADR 0037) it has no
+month that is clean for it. It is in neither confirmatory comparison (ADR
+0038), and every run is paid. It stays a model the application can run
+(`AGENTS.md`), but it is not a holdout condition and is not probed.
 
 ### 1.6 Baselines and how the simulation is compared
 
@@ -1035,7 +1040,7 @@ case-insensitively on raw text. Generic phrases (such as `snapback` or
 
 Run each probe on the untuned base, the neutral adapter and each country
 adapter, at temperature 0 and with 10 samples at the simulation temperature.
-Use the same probes on `gpt-6-luna` as a reference. Run them before the full
+Run them before the full
 pretraining scan (3.3, step 2), so that distinctive spans in the answers can be
 searched for.
 
@@ -1044,8 +1049,7 @@ was retrieved in 2025 (Section 3.4), so no Olmo condition can have seen events
 announced in 2026. The 2026 events (T7–T9, S8, R8–R11, O4, O5, H1–H4) are
 therefore the **calibration set**. Every probe is also built for them, and its
 results on them show how well a model does from prior knowledge alone. They
-stay in the test set; for `gpt-6-luna`, whose cutoff is unknown, they are not a
-calibration set and its probe results are reported without a leakage decision.
+stay in the test set.
 Some calibration events follow from earlier ones and could be partly predicted
 from 2025 data: R8 is the scheduled first use of R3's July 2025 automatic cap,
 O4 continues O3's pause, and post-training rows discuss tariffs on buyers of
@@ -1198,6 +1202,21 @@ answer pairs and simulation-format examples):
 - Simulation-format examples use only real data dated no later than December
   2024, in both the observation and the answer. Their answers do not come from
   `gpt-6-luna` runs (ADR 0031).
+- **Simulation-format examples are a backup, not in the first training run
+  (owner decision, November 5, 2026).** The untuned model already answered in
+  valid JSON on the first try 224 times out of 226 (Milestone 2), the obvious
+  source of "right" answers is the numerical comparator that the selection gap
+  scores against, and the examples would have to wait for the ADR 0040 turn
+  format. The adapters are trained on the country documents and their
+  question-and-answer pairs only. **The JSON check,** fixed now so that it
+  cannot be chosen after seeing results: each trained adapter answers one
+  fixed set of simulation observations built only from data dated before May
+  2022 (TM1), the same set the untuned model answers; it fails if its share of
+  requests valid on the first try is below the untuned model's share on that
+  set. No holdout-window or comparison-window observation is used for it, and
+  no simulation score enters it. If any adapter fails, a small set of
+  simulation-format examples is written under the rules here and TM1 (data
+  before May 2022), and every adapter is retrained with the same recipe.
 - All generated examples get the phrase scan in 3.5 before training.
 
 **Event descriptions shown to the models.**
@@ -1392,11 +1411,11 @@ holdout run are separate runs, so no month is both scored and warm-up.
   one-semester project does not have (ADR 0037, rejected). The cost is stated
   as a limitation: the researcher chose these measures and events knowing what
   happened through September 2026, a leak in the design, not in the model, and
-  no month in the test was unknown to the researcher. The guards proposed in
-  Section 7 are that the test data are downloaded only after the runs (TM6),
+  no month in the test was unknown to the researcher. The guards in Section 7
+  (accepted November 5, 2026) are that the test data are downloaded only after the runs (TM6),
   and that the two confirmatory comparisons and their comparator are fixed at
-  stage 1 (TM4, BA1). `gpt-6-luna` has no leakage-free months and stays a
-  reference (1.5).
+  stage 1 (TM4, BA1). `gpt-6-luna`, which had no leakage-free months, is no
+  longer a condition (1.5).
 - **Anticipated against surprise events.** Events announced before the cutoff
   (Section 3.3, step 5) stay in the test, because real governments knew about
   them too, but they are reported separately from surprise events. Partly
@@ -1486,8 +1505,8 @@ holdout start; neither was taken. The exclusion procedure:
    recorded with the criterion that triggered it and the evidence (probe
    answers, row IDs, document URLs).
 4. **Exclude known events from the event measures.** A known event is removed
-   from the event scores (1.1e–g) of every condition, including `gpt-6-luna`
-   and the baselines, so every comparison uses the same events. A cluster
+   from the event scores (1.1e–g) of every condition and of the baselines,
+   so every comparison uses the same events. A cluster
    (Section 2.8) that contains a known event is removed whole, because its
    windows cannot be separated from that event. Excluded events and clusters
    are listed in a separate table for every condition, with their scores shown
@@ -1580,6 +1599,8 @@ tracker is the only listed tanker-tracking series (ME7). The owner then
 accepted ADR 0039 (ME2's crude split, ME7, BA4's analog under the fallback).
 Finally the owner accepted the remaining twelve recommendations as written:
 TM1, TM2, TM3, TM6, ME3, ME4, ME5, ME6, ME8, ME9, BA2 and BA3.
+The owner also dropped `gpt-6-luna` as a holdout condition (1.5): three
+conditions remain, so ME5 gives 30 holdout runs, none of them paid.
 
 **Revised after the first review, November 3, 2026.**
 - The prospective window waits for the last re-freeze of the measures, and its
@@ -1680,7 +1701,7 @@ so.
 | Pre-cutoff comparison November 2022 – June 2024 with its own warm-up, month-level measures only, labeled in-sample | 4.1, 4.2 |
 | Every measure's definition, unit, threshold and window: 1.1(a)–(g), 1.2(a)–(c), 1.3(a)–(d), 1.4(a)–(c) | 1.0–1.4 |
 | 1.1(b) shares as the main realism measure; 1.1(c) secondary to (b); clean clusters as the primary 1.1(e) pool, overlapping ones secondary | 1.1, 6(c) |
-| Conditions: `gpt-6-luna`, untuned Olmo, neutral adapter, country adapters | 1.5 |
+| Conditions: untuned Olmo, neutral adapter, country adapters (`gpt-6-luna` dropped November 5, 2026) | 1.5 |
 | Baselines and their formulas (no change, trend, seasonal, historical analogy, untuned base, random); analogs per cluster type | 1.6 |
 | Free-running as the main result; re-anchored mode for comparisons with baselines | 1.6 |
 | 95% block bootstrap over months (block 3, 2,000 resamples) for each measure; "beats" only if the interval excludes zero | 1.6 |
@@ -2270,7 +2291,8 @@ every prospective cluster would be unavailable.
 #### Measures
 
 **ME1. Confirmatory, primary descriptive and secondary measures.** *Open:* the
-plan defines about twenty measures, four conditions and six baselines, and
+plan defines about twenty measures, four conditions (three since `gpt-6-luna`
+was dropped on November 5, 2026) and six baselines, and
 applies the "interval excludes zero" rule to every comparison. That is many
 tests, and a few would pass by chance.
 *Recommendation (ADR 0038):* the study has exactly two **confirmatory**
@@ -2429,8 +2451,9 @@ use which mode, or how many re-anchored runs there are.
 - **Runs:** N = 5 per condition and mode, with the same seeds in both. The
   pre-cutoff comparison uses the same modes, so the drop from in-sample to
   holdout is computed mode by mode.
-- **Paid runs:** every `gpt-6-luna` run is a paid action that needs the
-  owner's explicit start (`AGENTS.md`).
+- **No paid runs:** `gpt-6-luna` was dropped as a condition (owner decision,
+  November 5, 2026; 1.5), so three conditions × two modes × five runs = 30
+  holdout runs, plus the pre-cutoff comparison runs.
 
 *Reasons:* decision measures need the model's own history; a run that is reset
 each month changes what the decisions mean.
@@ -2972,7 +2995,7 @@ these two tests.
 | ME2 | Pooling 1.1(b) | **Accepted November 5, 2026 (ADRs 0038, 0039).** Mean over remaining commodity-months; crude on the official three-source split; estimate-based crude secondary | Yes, 1.1(b) crude sources in C1 and C2 | 0038, 0039 |
 | ME3 | Event pools | **Accepted November 5, 2026.** Per cluster, per event group, the single primary pool, then Hormuz and other | No | — |
 | ME4 | Pre-windows in excluded months | **Accepted November 5, 2026.** Sensitivity without six clusters (T6 ×2, S7, H1 US ×2, mixed IR); four under ME9's other reading | No | — |
-| ME5 | Modes and runs | **Accepted November 5, 2026.** Five runs per condition and mode; mode per measure as listed | No | — |
+| ME5 | Modes and runs | **Accepted November 5, 2026.** Five runs per condition and mode; mode per measure as listed; three conditions after `gpt-6-luna` was dropped the same day | No | — |
 | ME6 | Swap panel | **Accepted November 5, 2026.** Seed 1, country adapters, free-running | No | — |
 | ME7 | Other-origins crude | **Accepted November 5, 2026 (ADR 0039); no Kpler at Stetson, UANI only.** Merged official link always; series listed at stage 1; estimate case (merged link in shares only) or fallback (merged link everywhere) by rule; S7's analog on the same construction | Yes, decision (b), 1.7 and 1.6's analog link under the fallback | 0039 |
 | ME8 | Text or rule after window start | **Accepted November 5, 2026.** Windows stay at `t_e` (ADR 0036); T6 ×2 and R9 labeled, sensitivity without them; H1's three restricted-link clusters labeled (rule from March, owner decision), shown as a further line; lag shown with 1.1(f) | No | — |
