@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import urllib.parse
+from collections.abc import Mapping
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import Any
@@ -132,7 +133,7 @@ FOB = "FOB"
 PRIMARY = "primary"  # Comtrade's primaryValue: the reporter's own valuation, basis unstated
 
 
-def _value(row: dict[str, Any], flow: str) -> tuple[float | None, str]:
+def _value(row: Mapping[str, Any], flow: str) -> tuple[float | None, str]:
     """The record's value and the basis of the field it came from.
 
     Importers normally value at CIF and exporters at FOB, so the flow's usual field is
@@ -149,6 +150,34 @@ def _value(row: dict[str, Any], flow: str) -> tuple[float | None, str]:
     return None, ""
 
 
+def is_total_row(row: Mapping[str, Any]) -> bool:
+    """A country-total record: total customs procedure (C00), all transport modes (0)
+    and no second partner (0)."""
+    return (
+        row.get("customsCode") == "C00" and row.get("motCode") == 0 and row.get("partner2Code") == 0
+    )
+
+
+def net_kg(row: Mapping[str, Any]) -> tuple[float | None, bool]:
+    """The record's net weight in kg and whether Comtrade estimated it.
+
+    ``netWgt``, else ``qty`` when its unit is kg, else ``altQty`` when its unit is kg
+    (China's December 2018 LNG total gives its weight only there). (None, False) when
+    none is positive: a record with a value only has no weight, which is not a zero.
+    """
+    for amount, unit, flag in (
+        ("netWgt", None, "isNetWgtEstimated"),
+        ("qty", "qtyUnitCode", "isQtyEstimated"),
+        ("altQty", "altQtyUnitCode", "isAltQtyEstimated"),
+    ):
+        if unit is not None and row.get(unit) != QTY_KG:
+            continue
+        kg = _positive(row.get(amount))
+        if kg is not None:
+            return kg, bool(row.get(flag))
+    return None, False
+
+
 def read_comtrade_preview(data: bytes, source_file: str) -> list[Observation]:
     """Country-total records for HS 2709 among the slice's countries.
 
@@ -161,20 +190,14 @@ def read_comtrade_preview(data: bytes, source_file: str) -> list[Observation]:
         if (
             str(row.get("cmdCode")) != HS_CODE
             or row.get("flowCode") not in FLOW_CODES
-            or row.get("customsCode") != "C00"
-            or row.get("motCode") != 0
-            or row.get("partner2Code") != 0
+            or not is_total_row(row)
             or row.get("reporterCode") not in M49_TO_ISO3
             or row.get("partnerCode") not in M49_TO_ISO3
         ):
             continue
         flow = FLOW_CODES[row["flowCode"]]
         period = f"{row['refYear']:04d}-{row['refMonth']:02d}"
-        net_kg = _positive(row.get("netWgt"))
-        net_kg_estimated = bool(row.get("isNetWgtEstimated"))
-        if net_kg is None and row.get("qtyUnitCode") == QTY_KG:
-            net_kg = _positive(row.get("qty"))
-            net_kg_estimated = bool(row.get("isQtyEstimated"))
+        weight, weight_estimated = net_kg(row)
         barrels, barrels_estimated = None, False
         if row.get("altQtyUnitCode") == QTY_BARRELS:
             barrels = _positive(row.get("altQty"))
@@ -188,8 +211,8 @@ def read_comtrade_preview(data: bytes, source_file: str) -> list[Observation]:
             partner=M49_TO_ISO3[row["partnerCode"]],
             flow=flow,
             period=period,
-            net_kg=net_kg,
-            net_kg_estimated=net_kg_estimated,
+            net_kg=weight,
+            net_kg_estimated=weight_estimated,
             barrels=barrels,
             barrels_estimated=barrels_estimated,
             value_usd=value,

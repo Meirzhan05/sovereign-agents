@@ -1,0 +1,1235 @@
+{
+  "what": "Primary comparator for C1, chosen on the development window (BA1)",
+  "rules": "tradeflows/comparator.py docstring; holdout plan 7.3 BA1, BA2; ADR 0038",
+  "computed": "2026-11-06T04:26:46Z",
+  "source": {
+    "snapshot": "2026-11-05",
+    "manifest_sha256": "6338e30c1e8f1c6035a3e9d634c724949ad80f673aaadbb29413cbcb291eaee0",
+    "files": {
+      "comtrade/partnerAreas.json": {
+        "file": "partnerAreas.json",
+        "source_url": "https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:03:11Z",
+        "sha256": "624c1b17fffb8bc74608c4caee4e80f5635bafb479bacf2b17bd7ad94d347a22",
+        "bytes": 96277
+      },
+      "comtrade/preview_chn_imports_201710.json": {
+        "file": "preview_chn_imports_201710.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201710&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:03:16Z",
+        "sha256": "f43688de0c40503af7c11e90cc9c34179b5245fab259140d307ca5eed3cae24c",
+        "bytes": 12914
+      },
+      "comtrade/preview_chn_imports_201711.json": {
+        "file": "preview_chn_imports_201711.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201711&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:03:20Z",
+        "sha256": "18e31b8d7e2e5905b6f5436d6707bbf9c90ed00e169d95004b42e985ac91a16f",
+        "bytes": 13936
+      },
+      "comtrade/preview_chn_imports_201712.json": {
+        "file": "preview_chn_imports_201712.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201712&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:03:28Z",
+        "sha256": "7c35fad6056703f67fbe491b839b9866ae14f21946bdd26a93f7fc372fed6c27",
+        "bytes": 13931
+      },
+      "comtrade/preview_chn_imports_201801.json": {
+        "file": "preview_chn_imports_201801.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201801&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:03:32Z",
+        "sha256": "a48058c25a91a8e23df55321fa92fa5b56f13f929e07873caa0311eeb9a4fd16",
+        "bytes": 13968
+      },
+      "comtrade/preview_chn_imports_201802.json": {
+        "file": "preview_chn_imports_201802.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201802&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:03:37Z",
+        "sha256": "9f5b12a58db7a26b8f36217f8e0ad4cbd9dc9d3289ee99270e533dc7bb4c54b9",
+        "bytes": 13016
+      },
+      "comtrade/preview_chn_imports_201803.json": {
+        "file": "preview_chn_imports_201803.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201803&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:03:45Z",
+        "sha256": "f767a566ee9505a260e64f979f7cbf0a9eacb8ade00ba37063e667f887ffc080",
+        "bytes": 12957
+      },
+      "comtrade/preview_chn_imports_201804.json": {
+        "file": "preview_chn_imports_201804.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201804&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:03:50Z",
+        "sha256": "ca642b261889998448f513fda47fccd3099d45739256f65118ddd9af9d342e7e",
+        "bytes": 12931
+      },
+      "comtrade/preview_chn_imports_201805.json": {
+        "file": "preview_chn_imports_201805.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201805&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:03:59Z",
+        "sha256": "9764eba733fde14d779872f9bb696e1e59721b97090d89e4233e1541c4dbba59",
+        "bytes": 12938
+      },
+      "comtrade/preview_chn_imports_201806.json": {
+        "file": "preview_chn_imports_201806.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201806&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:04:15Z",
+        "sha256": "c91e7f7d598b4f2fd2ec366779060f131a5ef42347f103fb50d80e65f4ca4a6d",
+        "bytes": 12955
+      },
+      "comtrade/preview_chn_imports_201807.json": {
+        "file": "preview_chn_imports_201807.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201807&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:04:22Z",
+        "sha256": "00b91b7f34a09545ff07abf48041787eb2c0b78f43957a3a3b49c530ebb0fb27",
+        "bytes": 13023
+      },
+      "comtrade/preview_chn_imports_201808.json": {
+        "file": "preview_chn_imports_201808.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201808&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:04:30Z",
+        "sha256": "474d41c0a34a929d0fb45f56e1d9c4731524d933c0de6dd38385582bca525d46",
+        "bytes": 13022
+      },
+      "comtrade/preview_chn_imports_201809.json": {
+        "file": "preview_chn_imports_201809.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201809&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:04:35Z",
+        "sha256": "8fec2865c7625742358723c571d7223c2ad5799baf7259876be7bcfb579c6289",
+        "bytes": 12924
+      },
+      "comtrade/preview_chn_imports_201810.json": {
+        "file": "preview_chn_imports_201810.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201810&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:05:07Z",
+        "sha256": "d632f37546f7f31f2ffe4479e54001f51988371787127c05c7bbdbb42d20106f",
+        "bytes": 11010
+      },
+      "comtrade/preview_chn_imports_201811.json": {
+        "file": "preview_chn_imports_201811.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201811&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:05:18Z",
+        "sha256": "f80ba016e036fd08eac811564de525835d67fb7de97ca6e40427d3715cacd0ef",
+        "bytes": 12057
+      },
+      "comtrade/preview_chn_imports_201812.json": {
+        "file": "preview_chn_imports_201812.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201812&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:05:23Z",
+        "sha256": "de7c67d532c7aedfe19f8db29aa59afd0f4041ce34f2e4a7df9f1af798953edc",
+        "bytes": 10968
+      },
+      "comtrade/preview_chn_imports_201901.json": {
+        "file": "preview_chn_imports_201901.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201901&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:05:28Z",
+        "sha256": "42c1cef6a68e591235b4df062759f3a4d02831ed007a274e4e334080441749b9",
+        "bytes": 10992
+      },
+      "comtrade/preview_chn_imports_201902.json": {
+        "file": "preview_chn_imports_201902.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201902&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:05:36Z",
+        "sha256": "b91a3df10b8bb2af79d683a49eb9002b5a1deec7b1ea692220c7d170f1d01c2e",
+        "bytes": 13008
+      },
+      "comtrade/preview_chn_imports_201903.json": {
+        "file": "preview_chn_imports_201903.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201903&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:05:42Z",
+        "sha256": "98c4fe1afee8614fe15791b6d51528cf22ae8cfcdf457fd56ca70da54fac4203",
+        "bytes": 11963
+      },
+      "comtrade/preview_chn_imports_201904.json": {
+        "file": "preview_chn_imports_201904.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201904&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:05:50Z",
+        "sha256": "60842e1607bac4eab2d26cad83964ba5a9b6a35c455f477484ff4cf52585b3c3",
+        "bytes": 13016
+      },
+      "comtrade/preview_chn_imports_201905.json": {
+        "file": "preview_chn_imports_201905.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201905&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:05:59Z",
+        "sha256": "6801df733a6095abfcdfb897daf767162ae5916609e3bfed557fcb67f561aea5",
+        "bytes": 12011
+      },
+      "comtrade/preview_chn_imports_201906.json": {
+        "file": "preview_chn_imports_201906.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201906&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:06:06Z",
+        "sha256": "6cd23ea92d0cf92175ad2ec34aeb051f852c657b249b3040bbe329692eb0e06f",
+        "bytes": 12000
+      },
+      "comtrade/preview_chn_imports_201907.json": {
+        "file": "preview_chn_imports_201907.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201907&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:06:15Z",
+        "sha256": "ed6009142733323d8ae466ab0cbe855bbd15372dc930dd5fff9aedf8e260f0f6",
+        "bytes": 12013
+      },
+      "comtrade/preview_chn_imports_201908.json": {
+        "file": "preview_chn_imports_201908.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201908&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:06:23Z",
+        "sha256": "fda27b6a38c3ddfb45c9616d63800947c2fca92882fcb38db8ecdf0fa5f1e018",
+        "bytes": 12013
+      },
+      "comtrade/preview_chn_imports_201909.json": {
+        "file": "preview_chn_imports_201909.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201909&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:06:31Z",
+        "sha256": "af85a17440138ddaeee446d9b1b979493bfa9fb1dbc6f80a8994b47da38f2e54",
+        "bytes": 12011
+      },
+      "comtrade/preview_chn_imports_201910.json": {
+        "file": "preview_chn_imports_201910.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201910&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:06:36Z",
+        "sha256": "36c91a689aaa2e3767107026604111b54dea09c3c9dcc0705e354a5485b2266e",
+        "bytes": 12025
+      },
+      "comtrade/preview_chn_imports_201911.json": {
+        "file": "preview_chn_imports_201911.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201911&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:06:44Z",
+        "sha256": "3a14584d4d17791e0c25758d66f5c0bedcd8262d5b31726a2cdbd01b6c751990",
+        "bytes": 12979
+      },
+      "comtrade/preview_chn_imports_201912.json": {
+        "file": "preview_chn_imports_201912.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201912&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:06:52Z",
+        "sha256": "47cdb69f5b8051e6476d880262e69a543e13fe88b2470044805919c926172753",
+        "bytes": 11985
+      },
+      "comtrade/preview_chn_imports_202001.json": {
+        "file": "preview_chn_imports_202001.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202001&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:06:57Z",
+        "sha256": "7c5c18030242caee72a2ee9eef74fd0cddc9820f4b1159eeb8d9263713145408",
+        "bytes": 12041
+      },
+      "comtrade/preview_chn_imports_202002.json": {
+        "file": "preview_chn_imports_202002.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202002&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:07:03Z",
+        "sha256": "5e72790cdc2a9bd0420a6e00f1905481121047e22c56222af7e56eea69fedc83",
+        "bytes": 12034
+      },
+      "comtrade/preview_chn_imports_202003.json": {
+        "file": "preview_chn_imports_202003.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202003&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:07:08Z",
+        "sha256": "4b97d2d6f419caa11e3849fabf39aaa698a42da5f338d39008e50f6e1d25fd50",
+        "bytes": 13008
+      },
+      "comtrade/preview_chn_imports_202004.json": {
+        "file": "preview_chn_imports_202004.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202004&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:07:12Z",
+        "sha256": "422799861cbdaa4f93a4b824ff6bffd1770fe60cf3fd062f09482ce8d86020c8",
+        "bytes": 13038
+      },
+      "comtrade/preview_chn_imports_202005.json": {
+        "file": "preview_chn_imports_202005.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202005&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:07:22Z",
+        "sha256": "6b6dee9a2f0c4ca3cdcad8530d0e55050e3a86276a1d2ad269a1ce442a189e8d",
+        "bytes": 14039
+      },
+      "comtrade/preview_chn_imports_202006.json": {
+        "file": "preview_chn_imports_202006.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202006&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:07:29Z",
+        "sha256": "942bbfd800b8e1f22cff81b57facf2020e20086d20807a54da925c4716a24328",
+        "bytes": 13988
+      },
+      "comtrade/preview_chn_imports_202007.json": {
+        "file": "preview_chn_imports_202007.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202007&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:07:34Z",
+        "sha256": "66f07072f40a3ffd57ae73ee6b76a9905c69fc7514403c9dfcd5126793193e34",
+        "bytes": 15000
+      },
+      "comtrade/preview_chn_imports_202008.json": {
+        "file": "preview_chn_imports_202008.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202008&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:07:40Z",
+        "sha256": "e12639610b5c31543fd5c7d25d85316754b386075475e381a60abf443cc8d649",
+        "bytes": 13999
+      },
+      "comtrade/preview_chn_imports_202009.json": {
+        "file": "preview_chn_imports_202009.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202009&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:07:47Z",
+        "sha256": "88777129123de5222b3d3b8f5fd7fc734590f0cdaa6e34fdbfb3a97338e9915a",
+        "bytes": 15016
+      },
+      "comtrade/preview_chn_imports_202010.json": {
+        "file": "preview_chn_imports_202010.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202010&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:07:55Z",
+        "sha256": "5b3f67992369453a39060c0e50a53cc78bfd14cd4e26f59ed0577aa24dfc066e",
+        "bytes": 15024
+      },
+      "comtrade/preview_chn_imports_202011.json": {
+        "file": "preview_chn_imports_202011.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202011&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:07:59Z",
+        "sha256": "3ce2e5dd18ae5bf9beae91fdc43fbf7ccac583e48fdf2620e66bfae0f8e499e9",
+        "bytes": 15027
+      },
+      "comtrade/preview_chn_imports_202012.json": {
+        "file": "preview_chn_imports_202012.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202012&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:08:04Z",
+        "sha256": "7d08d93ba0321931545f0b35f15353781ae4f455c269f05356642f112f63f7a7",
+        "bytes": 15030
+      },
+      "comtrade/preview_chn_imports_202101.json": {
+        "file": "preview_chn_imports_202101.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202101&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:08:15Z",
+        "sha256": "bb96be2842735b8f75058a1bfce4505ce50bb69c4fb40d14cd0ecfad3d8c1bf3",
+        "bytes": 15013
+      },
+      "comtrade/preview_chn_imports_202102.json": {
+        "file": "preview_chn_imports_202102.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202102&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:08:26Z",
+        "sha256": "c4a7628a2efd5dfe836d85eaa05a8d0670c046a379a704edf6874a337214ca41",
+        "bytes": 13055
+      },
+      "comtrade/preview_chn_imports_202103.json": {
+        "file": "preview_chn_imports_202103.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202103&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:08:41Z",
+        "sha256": "a4ed9bb5ab9afb06858b728241af78cd886dcf3223c59763f62c48b3d02e59cc",
+        "bytes": 14020
+      },
+      "comtrade/preview_chn_imports_202104.json": {
+        "file": "preview_chn_imports_202104.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202104&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:08:46Z",
+        "sha256": "a447d93656c96dcaf0e4e57c5079be27c1cf4628fc7c8904eb47f1c68433441d",
+        "bytes": 15017
+      },
+      "comtrade/preview_chn_imports_202105.json": {
+        "file": "preview_chn_imports_202105.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202105&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:08:51Z",
+        "sha256": "af59eff4f768c016f0e56b86447205f143b67ff4f8c8b8a12f0f5e625cb45bd9",
+        "bytes": 14016
+      },
+      "comtrade/preview_chn_imports_202106.json": {
+        "file": "preview_chn_imports_202106.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202106&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:09:00Z",
+        "sha256": "a088d31acffd95893ab987b385fa68b6b54102228f8824196849eb447f3e3c80",
+        "bytes": 14013
+      },
+      "comtrade/preview_chn_imports_202107.json": {
+        "file": "preview_chn_imports_202107.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202107&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:09:11Z",
+        "sha256": "3323433fa8120c600a02c1361288c01c9da8b7ac1e46a5f4a89a61527319418c",
+        "bytes": 14004
+      },
+      "comtrade/preview_chn_imports_202108.json": {
+        "file": "preview_chn_imports_202108.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202108&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:09:19Z",
+        "sha256": "fe22685a0e09b53a968172b7ed96bd8f52aeb485a94b464742c4e17bfc76376f",
+        "bytes": 14008
+      },
+      "comtrade/preview_chn_imports_202109.json": {
+        "file": "preview_chn_imports_202109.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202109&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:09:29Z",
+        "sha256": "1e5728776120a8eb49ae3a4f4e46c8d8ddcd56217a0362775716fbc11ddc96c9",
+        "bytes": 14011
+      },
+      "comtrade/preview_chn_imports_202110.json": {
+        "file": "preview_chn_imports_202110.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202110&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:09:38Z",
+        "sha256": "0203af34af751238ac97384d323a0f98a285d3f77d8c22cfeafff9081707a3f0",
+        "bytes": 13058
+      },
+      "comtrade/preview_chn_imports_202111.json": {
+        "file": "preview_chn_imports_202111.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202111&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:09:44Z",
+        "sha256": "f654f0d7e678c22f224961b084d94aaf2165d0e5dc68981409a2f690a8f029ab",
+        "bytes": 13071
+      },
+      "comtrade/preview_chn_imports_202112.json": {
+        "file": "preview_chn_imports_202112.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202112&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:09:48Z",
+        "sha256": "2bc948b60d26a61ec5b34ec37cec7de31bee96b5063986e98757810534c4bced",
+        "bytes": 15033
+      },
+      "comtrade/preview_chn_imports_202201.json": {
+        "file": "preview_chn_imports_202201.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202201&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:09:56Z",
+        "sha256": "4f50c9044c80f7d03b17e6e4742a15170f21bcc2b07c9563ecfd8702046e9ed0",
+        "bytes": 14053
+      },
+      "comtrade/preview_chn_imports_202202.json": {
+        "file": "preview_chn_imports_202202.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202202&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:10:07Z",
+        "sha256": "2ef914a3aed10585caaf952890cf4e815622fcab45f3c934bbc8b8a40601d3ad",
+        "bytes": 12031
+      },
+      "comtrade/preview_chn_imports_202203.json": {
+        "file": "preview_chn_imports_202203.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202203&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:10:16Z",
+        "sha256": "7b3b56ca5affecdcdd0bc18917fb15b43d60b39210ad44f45b4c012d44d13b1f",
+        "bytes": 13052
+      },
+      "comtrade/preview_chn_imports_202204.json": {
+        "file": "preview_chn_imports_202204.json",
+        "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=202204&partnerCode=0,643,842,364&cmdCode=2709,271111,271121,1201,1001&flowCode=M&includeDesc=true",
+        "page": "https://comtradedeveloper.un.org/",
+        "retrieved": "2026-11-06T03:10:23Z",
+        "sha256": "f029574ece3d8b6aaff8fd9af9c7c795932fa4026fa3ba48830cdcdba066f107",
+        "bytes": 11082
+      }
+    }
+  },
+  "window": {
+    "start": "2019-01",
+    "end": "2022-04",
+    "months": 40
+  },
+  "missing_months": [],
+  "series": {
+    "crude": {
+      "sources": [
+        "RUS",
+        "USA",
+        "OTH"
+      ],
+      "candidates": [
+        "no_change",
+        "trend"
+      ],
+      "choice": "no_change",
+      "mae_pp": {
+        "no_change": 1.5349531829775134,
+        "trend": 1.6114014551059181
+      },
+      "scored_months": 28,
+      "unscored_months": {
+        "2019-01": "no forecast from no_change (missing input or zero total)",
+        "2019-02": "no forecast from trend (missing input or zero total)",
+        "2019-03": "no forecast from trend (missing input or zero total)",
+        "2019-04": "no forecast from trend (missing input or zero total)",
+        "2019-05": "no forecast from trend (missing input or zero total)",
+        "2019-06": "no forecast from trend (missing input or zero total)",
+        "2019-07": "no forecast from trend (missing input or zero total)",
+        "2019-08": "no forecast from trend (missing input or zero total)",
+        "2019-09": "no forecast from trend (missing input or zero total)",
+        "2019-10": "no forecast from trend (missing input or zero total)",
+        "2019-11": "no forecast from trend (missing input or zero total)",
+        "2019-12": "no forecast from trend (missing input or zero total)"
+      },
+      "combined_jan_feb": {},
+      "records": 196,
+      "estimated_weight_records": 12,
+      "records_without_weight": [
+        "2018-04 WLD",
+        "2018-05 WLD",
+        "2018-12 WLD"
+      ],
+      "monthly_error_pp": {
+        "no_change": {
+          "2020-01": 0.0033773808772646907,
+          "2020-02": 0.19207808338081353,
+          "2020-03": 0.4028190911293807,
+          "2020-04": 0.49324740627133473,
+          "2020-05": 1.170512093181559,
+          "2020-06": 0.7394132457830683,
+          "2020-07": 4.05069093244626,
+          "2020-08": 3.1625831005162106,
+          "2020-09": 4.378313830585874,
+          "2020-10": 2.806379241581172,
+          "2020-11": 2.752352221802269,
+          "2020-12": 2.6761623865537856,
+          "2021-01": 4.0932264554964295,
+          "2021-02": 0.969660275895619,
+          "2021-03": 1.173313363401519,
+          "2021-04": 0.418591126427817,
+          "2021-05": 1.5575881239731597,
+          "2021-06": 2.846967858465185,
+          "2021-07": 1.4462580020875044,
+          "2021-08": 0.9544457594172706,
+          "2021-09": 0.34247991934577304,
+          "2021-10": 1.7090461551350031,
+          "2021-11": 1.0343410512826974,
+          "2021-12": 0.603796258059459,
+          "2022-01": 1.154758761304328,
+          "2022-02": 1.2234915933500639,
+          "2022-03": 0.304443968733454,
+          "2022-04": 0.31835143688609896
+        },
+        "trend": {
+          "2020-01": 1.104043927251263,
+          "2020-02": 0.6564509665620162,
+          "2020-03": 0.3098373338656233,
+          "2020-04": 0.7156792568755602,
+          "2020-05": 0.7641095193046553,
+          "2020-06": 1.2730003006342623,
+          "2020-07": 4.786196915623249,
+          "2020-08": 2.528067431153734,
+          "2020-09": 3.4641596156361025,
+          "2020-10": 1.2885126088957797,
+          "2020-11": 1.102760454942743,
+          "2020-12": 2.6404093991645974,
+          "2021-01": 3.15603160325006,
+          "2021-02": 3.644184990914674,
+          "2021-03": 3.329886406466922,
+          "2021-04": 2.670077906526416,
+          "2021-05": 2.9215983753633537,
+          "2021-06": 1.12809924514472,
+          "2021-07": 0.16717016502885798,
+          "2021-08": 1.0125871610463306,
+          "2021-09": 0.6549690250001027,
+          "2021-10": 1.477445839352713,
+          "2021-11": 0.22527138448745954,
+          "2021-12": 0.8290676425469212,
+          "2022-01": 1.8328261727114405,
+          "2022-02": 0.5309125857213975,
+          "2022-03": 0.4835744281162248,
+          "2022-04": 0.42231008137853115
+        }
+      }
+    },
+    "gas_lng": {
+      "sources": [
+        "RUS",
+        "USA",
+        "IRN",
+        "W"
+      ],
+      "candidates": [
+        "no_change",
+        "trend"
+      ],
+      "choice": "no_change",
+      "mae_pp": {
+        "no_change": 1.9401523973361408,
+        "trend": 2.189400452197172
+      },
+      "scored_months": 40,
+      "unscored_months": {},
+      "combined_jan_feb": {},
+      "records": 142,
+      "estimated_weight_records": 9,
+      "records_without_weight": [],
+      "monthly_error_pp": {
+        "no_change": {
+          "2019-01": 1.02775761907445,
+          "2019-02": 1.4886118044151326,
+          "2019-03": 0.7453025600201079,
+          "2019-04": 0.8961517464406654,
+          "2019-05": 1.4737558323487001,
+          "2019-06": 1.436186170406351,
+          "2019-07": 2.116824413310039,
+          "2019-08": 0.5348478758816829,
+          "2019-09": 0.7165529494971946,
+          "2019-10": 1.1892438870458366,
+          "2019-11": 2.736281487335105,
+          "2019-12": 1.5589714453984,
+          "2020-01": 4.437505819328725,
+          "2020-02": 3.9702513709693763,
+          "2020-03": 0.9415811630729853,
+          "2020-04": 2.2072450951342097,
+          "2020-05": 1.6704505259487399,
+          "2020-06": 0.27411641725813074,
+          "2020-07": 2.9223796272997764,
+          "2020-08": 2.536018264914623,
+          "2020-09": 1.0959455005853431,
+          "2020-10": 3.766575634249019,
+          "2020-11": 2.678872191158436,
+          "2020-12": 3.9688727773747727,
+          "2021-01": 2.8588149811453087,
+          "2021-02": 1.344261196922693,
+          "2021-03": 2.906359788927566,
+          "2021-04": 0.9284530278615782,
+          "2021-05": 2.7003907424255793,
+          "2021-06": 3.149387522731813,
+          "2021-07": 1.3205589773597086,
+          "2021-08": 0.6928232353828041,
+          "2021-09": 1.3117253867435044,
+          "2021-10": 1.4498788858498968,
+          "2021-11": 1.3415144343984975,
+          "2021-12": 1.7304255180770727,
+          "2022-01": 3.653284102852133,
+          "2022-02": 3.2924467597616482,
+          "2022-03": 0.678480136130065,
+          "2022-04": 1.8569890184079518
+        },
+        "trend": {
+          "2019-01": 1.1170498657405152,
+          "2019-02": 1.129275977170959,
+          "2019-03": 0.5442498957538643,
+          "2019-04": 0.7269139307730371,
+          "2019-05": 1.0388220994064514,
+          "2019-06": 0.7799877250512018,
+          "2019-07": 1.6551603546942812,
+          "2019-08": 1.4125152906174623,
+          "2019-09": 1.3667074298109416,
+          "2019-10": 1.77077631863638,
+          "2019-11": 2.0869321339040052,
+          "2019-12": 3.4394712702076515,
+          "2020-01": 1.9872144974803365,
+          "2020-02": 2.516384892429359,
+          "2020-03": 1.1868812967437694,
+          "2020-04": 2.0562031987047606,
+          "2020-05": 2.5865864638955105,
+          "2020-06": 1.6742920953003961,
+          "2020-07": 1.817887896857743,
+          "2020-08": 2.1702008046998045,
+          "2020-09": 0.5719469699702223,
+          "2020-10": 3.5300184696081356,
+          "2020-11": 0.9123568044114266,
+          "2020-12": 3.448444856980823,
+          "2021-01": 1.6510150978437264,
+          "2021-02": 2.808135635731214,
+          "2021-03": 3.979636061098967,
+          "2021-04": 4.063594630745688,
+          "2021-05": 0.9516933544283676,
+          "2021-06": 2.9273130762331077,
+          "2021-07": 1.2903947935951963,
+          "2021-08": 2.0559467053044926,
+          "2021-09": 2.682839765640614,
+          "2021-10": 1.3770311198829828,
+          "2021-11": 0.5154121216746207,
+          "2021-12": 1.8717492993668163,
+          "2022-01": 5.897794097445275,
+          "2022-02": 6.287050607615696,
+          "2022-03": 4.365749202890418,
+          "2022-04": 3.3243819795406573
+        }
+      }
+    },
+    "gas_pipe": {
+      "sources": [
+        "RUS",
+        "USA",
+        "IRN",
+        "W"
+      ],
+      "candidates": [
+        "no_change",
+        "trend"
+      ],
+      "choice": "no_change",
+      "mae_pp": {
+        "no_change": 0.4748491457627018,
+        "trend": 1.2610125534164767
+      },
+      "scored_months": 36,
+      "unscored_months": {
+        "2019-01": "combined January-February value (TM2, check 3)",
+        "2019-02": "combined January-February value (TM2, check 3)",
+        "2020-01": "combined January-February value (TM2, check 3)",
+        "2020-02": "combined January-February value (TM2, check 3)"
+      },
+      "combined_jan_feb": {
+        "2018": [
+          "WLD"
+        ],
+        "2019": [
+          "WLD"
+        ],
+        "2020": [
+          "WLD",
+          "RUS"
+        ]
+      },
+      "records": 85,
+      "estimated_weight_records": 85,
+      "records_without_weight": [],
+      "monthly_error_pp": {
+        "no_change": {
+          "2019-03": 0.0,
+          "2019-04": 0.0,
+          "2019-05": 0.0,
+          "2019-06": 0.0,
+          "2019-07": 0.0,
+          "2019-08": 0.0,
+          "2019-09": 0.0,
+          "2019-10": 0.0,
+          "2019-11": 0.0,
+          "2019-12": 0.0,
+          "2020-03": 1.734723475976807e-16,
+          "2020-04": 0.0,
+          "2020-05": 0.0,
+          "2020-06": 0.0,
+          "2020-07": 0.0,
+          "2020-08": 0.0,
+          "2020-09": 0.0,
+          "2020-10": 0.0,
+          "2020-11": 0.0,
+          "2020-12": 0.0,
+          "2021-01": 1.8618619738345679,
+          "2021-02": 1.5318537249346116,
+          "2021-03": 0.49518121878033217,
+          "2021-04": 0.08907712608376848,
+          "2021-05": 2.659531554880299,
+          "2021-06": 1.2171338922164672,
+          "2021-07": 1.3222382844136615,
+          "2021-08": 0.29867832370824715,
+          "2021-09": 0.1353347955286549,
+          "2021-10": 0.725708877790663,
+          "2021-11": 1.0801688274187025,
+          "2021-12": 1.879263758581251,
+          "2022-01": 1.8976225335834687,
+          "2022-02": 0.6720677257318077,
+          "2022-03": 0.23989318388419958,
+          "2022-04": 0.9889534460865629
+        },
+        "trend": {
+          "2019-03": 0.0,
+          "2019-04": 0.0,
+          "2019-05": 0.0,
+          "2019-06": 0.0,
+          "2019-07": 0.0,
+          "2019-08": 0.0,
+          "2019-09": 0.0,
+          "2019-10": 0.0,
+          "2019-11": 0.0,
+          "2019-12": 0.0,
+          "2020-03": 0.8867373245928443,
+          "2020-04": 0.296460678602006,
+          "2020-05": 0.12454404623341714,
+          "2020-06": 0.41828223548408694,
+          "2020-07": 0.6101569465393639,
+          "2020-08": 0.715131547878047,
+          "2020-09": 0.7408692763290312,
+          "2020-10": 0.689193809607744,
+          "2020-11": 0.5564217539583046,
+          "2020-12": 0.3326850808143841,
+          "2021-01": 1.8618619738345679,
+          "2021-02": 3.081778234707459,
+          "2021-03": 2.7723949071715763,
+          "2021-04": 1.5443705206562208,
+          "2021-05": 2.770429425291732,
+          "2021-06": 2.2936681998614477,
+          "2021-07": 2.180725354949259,
+          "2021-08": 3.413342403564158,
+          "2021-09": 3.907871060324279,
+          "2021-10": 4.000232928094214,
+          "2021-11": 1.8001160728983094,
+          "2021-12": 1.0746837205747608,
+          "2022-01": 3.2448242375105822,
+          "2022-02": 3.4471177789244507,
+          "2022-03": 2.230697504674961,
+          "2022-04": 0.4018548999159537
+        }
+      }
+    },
+    "soy": {
+      "sources": [
+        "RUS",
+        "USA",
+        "IRN",
+        "W"
+      ],
+      "candidates": [
+        "no_change",
+        "trend",
+        "seasonal"
+      ],
+      "choice": "no_change",
+      "mae_pp": {
+        "no_change": 5.797263589206848,
+        "trend": 14.504961351483322,
+        "seasonal": 7.884218593023784
+      },
+      "scored_months": 40,
+      "unscored_months": {},
+      "combined_jan_feb": {},
+      "records": 164,
+      "estimated_weight_records": 10,
+      "records_without_weight": [],
+      "monthly_error_pp": {
+        "no_change": {
+          "2019-01": 0.3149320094727684,
+          "2019-02": 9.26744843680842,
+          "2019-03": 5.498158149066854,
+          "2019-04": 4.548920817248748,
+          "2019-05": 5.31161604467041,
+          "2019-06": 1.4140673069866214,
+          "2019-07": 0.5194933330546098,
+          "2019-08": 3.557593292278764,
+          "2019-09": 1.7200152037339778,
+          "2019-10": 1.2729886046111087,
+          "2019-11": 6.157809898656648,
+          "2019-12": 0.9047141321689273,
+          "2020-01": 5.100837251428019,
+          "2020-02": 3.4030660816426748,
+          "2020-03": 4.587198849856433,
+          "2020-04": 16.05329864949861,
+          "2020-05": 2.658657376031138,
+          "2020-06": 1.4435364438965435,
+          "2020-07": 1.008925258783007,
+          "2020-08": 0.9325366996389748,
+          "2020-09": 5.100451503768029,
+          "2020-10": 13.560405813032867,
+          "2020-11": 12.112378927013888,
+          "2020-12": 7.271968798795358,
+          "2021-01": 3.821103707524377,
+          "2021-02": 5.127000216142428,
+          "2021-03": 1.3368691792366487,
+          "2021-04": 31.796112560516182,
+          "2021-05": 13.50860117201394,
+          "2021-06": 1.1732721510562534,
+          "2021-07": 0.04998890736995722,
+          "2021-08": 0.15088690620149509,
+          "2021-09": 1.1392064688930181,
+          "2021-10": 6.584291766363032,
+          "2021-11": 12.562099740229248,
+          "2021-12": 13.671330271869078,
+          "2022-01": 1.7988263574481922,
+          "2022-02": 0.654656407426427,
+          "2022-03": 10.481305794860015,
+          "2022-04": 14.313973078980219
+        },
+        "trend": {
+          "2019-01": 1.3175494360429831,
+          "2019-02": 10.385632835018061,
+          "2019-03": 15.749985207060933,
+          "2019-04": 8.229944488416772,
+          "2019-05": 5.448624853765434,
+          "2019-06": 6.386531854088311,
+          "2019-07": 5.847004578229884,
+          "2019-08": 1.430152081532099,
+          "2019-09": 0.5158820821081632,
+          "2019-10": 1.1722709814683927,
+          "2019-11": 5.2458164999721735,
+          "2019-12": 4.400417048084849,
+          "2020-01": 7.8759980070020745,
+          "2020-02": 9.241735005394949,
+          "2020-03": 1.9919876379800046,
+          "2020-04": 18.26910886125862,
+          "2020-05": 18.28876896624819,
+          "2020-06": 13.185159645087662,
+          "2020-07": 7.454701087597371,
+          "2020-08": 1.912713143499226,
+          "2020-09": 5.9886782132312115,
+          "2020-10": 19.52692182752411,
+          "2020-11": 28.90591924949834,
+          "2020-12": 28.132842527844804,
+          "2021-01": 24.136266851691694,
+          "2021-02": 19.810007159754836,
+          "2021-03": 7.447547030179255,
+          "2021-04": 35.06726287632631,
+          "2021-05": 48.457382578817814,
+          "2021-06": 39.42926513267302,
+          "2021-07": 23.1327326245447,
+          "2021-08": 12.100836912140581,
+          "2021-09": 0.7771316763300246,
+          "2021-10": 7.775907269762786,
+          "2021-11": 20.150302583697915,
+          "2021-12": 33.840727940180294,
+          "2022-01": 30.956737078870482,
+          "2022-02": 18.328566386898714,
+          "2022-03": 2.2632292364790674,
+          "2022-04": 29.620204603030746
+        },
+        "seasonal": {
+          "2019-01": 2.035388879850916,
+          "2019-02": 9.643548213863298,
+          "2019-03": 13.267114886180314,
+          "2019-04": 8.83554875456982,
+          "2019-05": 5.51447768956963,
+          "2019-06": 2.4452264204546204,
+          "2019-07": 3.4294041135468385,
+          "2019-08": 5.993810644959007,
+          "2019-09": 8.10445467666487,
+          "2019-10": 6.291001941483505,
+          "2019-11": 15.438953240515977,
+          "2019-12": 2.1724580907173565,
+          "2020-01": 3.463850497100507,
+          "2020-02": 21.644448214772048,
+          "2020-03": 20.61326499704327,
+          "2020-04": 23.38499190310323,
+          "2020-05": 5.857805282123002,
+          "2020-06": 2.35918745987664,
+          "2020-07": 1.554663913710528,
+          "2020-08": 1.3817802160120973,
+          "2020-09": 4.841666678902244,
+          "2020-10": 16.8529918393436,
+          "2020-11": 17.656326989634852,
+          "2020-12": 14.776934331255223,
+          "2021-01": 6.0976891856248,
+          "2021-02": 5.8271259643916435,
+          "2021-03": 3.8307767174987815,
+          "2021-04": 14.662431372398672,
+          "2021-05": 10.238017744262903,
+          "2021-06": 4.045718428124271,
+          "2021-07": 0.8662754280540758,
+          "2021-08": 1.0091456710678384,
+          "2021-09": 0.5306504854656727,
+          "2021-10": 2.4594454617766335,
+          "2021-11": 5.944419329193151,
+          "2021-12": 3.580073272289726,
+          "2022-01": 2.8200974435174206,
+          "2022-02": 11.008317301751728,
+          "2022-03": 17.864788897086598,
+          "2022-04": 7.024471143194008
+        }
+      }
+    },
+    "wheat": {
+      "sources": [
+        "RUS",
+        "USA",
+        "IRN",
+        "W"
+      ],
+      "candidates": [
+        "no_change",
+        "trend",
+        "seasonal"
+      ],
+      "choice": "no_change",
+      "mae_pp": {
+        "no_change": 4.125752085550163,
+        "trend": 5.38668059168267,
+        "seasonal": 6.709319269157078
+      },
+      "scored_months": 40,
+      "unscored_months": {},
+      "combined_jan_feb": {},
+      "records": 137,
+      "estimated_weight_records": 15,
+      "records_without_weight": [],
+      "monthly_error_pp": {
+        "no_change": {
+          "2019-01": 0.8719037264430182,
+          "2019-02": 0.23176010508251227,
+          "2019-03": 8.107191522171512,
+          "2019-04": 7.9510192979567975,
+          "2019-05": 0.563354333349301,
+          "2019-06": 0.40216178152735016,
+          "2019-07": 0.4137270653506334,
+          "2019-08": 1.410629432999515,
+          "2019-09": 0.37312593655704046,
+          "2019-10": 2.069223139072468,
+          "2019-11": 7.534521840393664,
+          "2019-12": 7.356720031026512,
+          "2020-01": 14.320849777705849,
+          "2020-02": 0.05768303785821964,
+          "2020-03": 0.6648369237048626,
+          "2020-04": 0.16835033148631112,
+          "2020-05": 0.06267025648806879,
+          "2020-06": 5.757996441475621,
+          "2020-07": 6.685682560146899,
+          "2020-08": 1.4463760477818226,
+          "2020-09": 3.39492057467426,
+          "2020-10": 6.001954724875526,
+          "2020-11": 10.302350986381953,
+          "2020-12": 3.9871579038266027,
+          "2021-01": 11.814369475163634,
+          "2021-02": 3.3082935895586787,
+          "2021-03": 4.92171002966212,
+          "2021-04": 9.234466331451184,
+          "2021-05": 0.6296140593531327,
+          "2021-06": 4.4678495661559765,
+          "2021-07": 1.2948477961544465,
+          "2021-08": 0.5976709334202462,
+          "2021-09": 2.316915515374933,
+          "2021-10": 7.932466133743822,
+          "2021-11": 18.59149762265715,
+          "2021-12": 9.170600847106138,
+          "2022-01": 0.43929515899358945,
+          "2022-02": 0.020228705480077963,
+          "2022-03": 0.07704493969753437,
+          "2022-04": 0.07704493969753494
+        },
+        "trend": {
+          "2019-01": 2.4129807515648984,
+          "2019-02": 0.6535529043003203,
+          "2019-03": 7.951019297956799,
+          "2019-04": 0.6092928830749129,
+          "2019-05": 0.5441592352564372,
+          "2019-06": 0.14199745372908712,
+          "2019-07": 1.4605133175825746,
+          "2019-08": 1.966353952079235,
+          "2019-09": 2.326897800893905,
+          "2019-10": 1.4930115058172015,
+          "2019-11": 7.20286932671834,
+          "2019-12": 10.069676508392284,
+          "2020-01": 10.347111498383475,
+          "2020-02": 6.604153290501667,
+          "2020-03": 5.86708659710811,
+          "2020-04": 4.122341462938267,
+          "2020-05": 3.17579277522701,
+          "2020-06": 4.285801082793122,
+          "2020-07": 9.638566750832336,
+          "2020-08": 7.99546630431682,
+          "2020-09": 9.22838743094729,
+          "2020-10": 2.3370683223640585,
+          "2020-11": 9.135152853643877,
+          "2020-12": 1.8936191398342856,
+          "2021-01": 12.789085066148816,
+          "2021-02": 5.696015706543521,
+          "2021-03": 0.1976957053495764,
+          "2021-04": 9.16920065809704,
+          "2021-05": 5.1832703092470105,
+          "2021-06": 0.3228944733125285,
+          "2021-07": 1.4855044936578363,
+          "2021-08": 0.17201755755787393,
+          "2021-09": 1.3536059259329505,
+          "2021-10": 7.047491277674682,
+          "2021-11": 15.878100327146893,
+          "2021-12": 23.464091313229794,
+          "2022-01": 15.542753304765414,
+          "2022-02": 4.880836695698464,
+          "2022-03": 0.821788406688095,
+          "2022-04": 0.0
+        },
+        "seasonal": {
+          "2019-01": 0.3485264454251629,
+          "2019-02": 0.5676877911505707,
+          "2019-03": 7.951019297956796,
+          "2019-04": 3.456887559023716,
+          "2019-05": 5.66238186478715,
+          "2019-06": 6.7629345617549586,
+          "2019-07": 1.0164103536718814,
+          "2019-08": 1.3706925079207903,
+          "2019-09": 2.0147654087369835,
+          "2019-10": 0.21865913373152573,
+          "2019-11": 7.441746525095027,
+          "2019-12": 14.658136677156374,
+          "2020-01": 5.787841026549076,
+          "2020-02": 0.1310162731424659,
+          "2020-03": 1.4106960547285765,
+          "2020-04": 0.5336303050491777,
+          "2020-05": 0.04118007511787373,
+          "2020-06": 5.812852034505052,
+          "2020-07": 4.824222087798309,
+          "2020-08": 7.599300633415271,
+          "2020-09": 2.418945355653073,
+          "2020-10": 2.485412630327741,
+          "2020-11": 16.324363502303164,
+          "2020-12": 18.343642114791546,
+          "2021-01": 5.629747586245721,
+          "2021-02": 8.938041175804399,
+          "2021-03": 13.85137372913163,
+          "2021-04": 15.763810416967782,
+          "2021-05": 8.65139861474355,
+          "2021-06": 0.9712572949627968,
+          "2021-07": 21.991749941665937,
+          "2021-08": 13.212500639777764,
+          "2021-09": 6.43085805650792,
+          "2021-10": 13.435152290530247,
+          "2021-11": 19.275213177414464,
+          "2021-12": 17.99460480082122,
+          "2022-01": 2.7461195313831164,
+          "2022-02": 1.473114504837144,
+          "2022-03": 0.18295767657342252,
+          "2022-04": 0.6419211091237469
+        }
+      }
+    }
+  },
+  "sensitivity_combined_months_scored_on_even_split": {
+    "crude": {
+      "choice": "no_change",
+      "mae_pp": {
+        "no_change": 1.5349531829775134,
+        "trend": 1.6114014551059181
+      },
+      "scored_months": 28
+    },
+    "gas_lng": {
+      "choice": "no_change",
+      "mae_pp": {
+        "no_change": 1.9401523973361408,
+        "trend": 2.189400452197172
+      },
+      "scored_months": 40
+    },
+    "gas_pipe": {
+      "choice": "no_change",
+      "mae_pp": {
+        "no_change": 0.5000720806143715,
+        "trend": 1.2502212272116184
+      },
+      "scored_months": 40
+    },
+    "soy": {
+      "choice": "no_change",
+      "mae_pp": {
+        "no_change": 5.797263589206848,
+        "trend": 14.504961351483322,
+        "seasonal": 7.884218593023784
+      },
+      "scored_months": 40
+    },
+    "wheat": {
+      "choice": "no_change",
+      "mae_pp": {
+        "no_change": 4.125752085550163,
+        "trend": 5.38668059168267,
+        "seasonal": 6.709319269157078
+      },
+      "scored_months": 40
+    }
+  },
+  "sensitivity_crude_world_from_partner_sum": {
+    "months": {
+      "2018-03": {
+        "world_kg": 39165884309.0,
+        "partner_sum_kg": 39165884309.0,
+        "world_value_usd": 18891610791.0,
+        "partner_value_sum_usd": 18891610791.0,
+        "partners": 35,
+        "partners_without_weight": []
+      },
+      "2018-04": {
+        "world_kg": null,
+        "partner_sum_kg": 39458999515.0,
+        "world_value_usd": 19321308006.0,
+        "partner_value_sum_usd": 19321308006.0,
+        "partners": 34,
+        "partners_without_weight": [
+          8
+        ]
+      },
+      "2018-05": {
+        "world_kg": null,
+        "partner_sum_kg": 39038353300.0,
+        "world_value_usd": 20329229459.0,
+        "partner_value_sum_usd": 20329229459.0,
+        "partners": 34,
+        "partners_without_weight": [
+          8
+        ]
+      },
+      "2018-12": {
+        "world_kg": null,
+        "partner_sum_kg": 43777497400.0,
+        "world_value_usd": 21333144889.0,
+        "partner_value_sum_usd": 21333144889.0,
+        "partners": 35,
+        "partners_without_weight": [
+          231
+        ]
+      }
+    },
+    "choice": "no_change",
+    "mae_pp": {
+      "no_change": 1.402195406489817,
+      "trend": 1.5690708477204087
+    },
+    "scored_months": 40,
+    "mae_pp_2019": {
+      "no_change": 1.0924272613518584,
+      "trend": 1.4702994304875532
+    },
+    "scored_months_2019": 12,
+    "source": {
+      "snapshot": "2026-11-05",
+      "manifest_sha256": "8b7d008bc2b8e159af41d9c3459bb7f3fd02c7e0e38ba8955bd8fb67511af704",
+      "files": {
+        "preview_chn_crude_allpartners_201803.json": {
+          "file": "preview_chn_crude_allpartners_201803.json",
+          "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201803&cmdCode=2709&flowCode=M&includeDesc=true",
+          "page": "https://comtradedeveloper.un.org/",
+          "retrieved": "2026-11-06T03:12:25Z",
+          "sha256": "1b3c47ad05400b601a1f4bf4df8b62ea001a3782c0db555bba9a9abbf84cc580",
+          "bytes": 36344
+        },
+        "preview_chn_crude_allpartners_201804.json": {
+          "file": "preview_chn_crude_allpartners_201804.json",
+          "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201804&cmdCode=2709&flowCode=M&includeDesc=true",
+          "page": "https://comtradedeveloper.un.org/",
+          "retrieved": "2026-11-06T03:12:30Z",
+          "sha256": "38d282b377336b71ff8fcd64fafad8a7cefa064917f68f92fe3627d715a39a0d",
+          "bytes": 35296
+        },
+        "preview_chn_crude_allpartners_201805.json": {
+          "file": "preview_chn_crude_allpartners_201805.json",
+          "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201805&cmdCode=2709&flowCode=M&includeDesc=true",
+          "page": "https://comtradedeveloper.un.org/",
+          "retrieved": "2026-11-06T03:12:37Z",
+          "sha256": "15802a34848cb0bd8c7570395b27f7db9de7200521ed9769e8b1f17e03587ae6",
+          "bytes": 35321
+        },
+        "preview_chn_crude_allpartners_201812.json": {
+          "file": "preview_chn_crude_allpartners_201812.json",
+          "source_url": "https://comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=156&period=201812&cmdCode=2709&flowCode=M&includeDesc=true",
+          "page": "https://comtradedeveloper.un.org/",
+          "retrieved": "2026-11-06T03:12:43Z",
+          "sha256": "1fd89cf079c1efb760eac261fd4b205b8bc8b7d10caf2994516e299e6a1f57f9",
+          "bytes": 36397
+        }
+      }
+    }
+  }
+}

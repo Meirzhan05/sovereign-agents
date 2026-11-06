@@ -471,3 +471,34 @@ drift).
   126's wind-down date (R6), whether T1's tariffs still apply after November 2025,
   and tariff rates and cap levels as numbers (they are in the descriptions only).
   Milestone 6 needs the rates and end dates for its rule table.
+
+## The primary comparator (stage 1)
+
+`tradeflows/comparator.py` chooses and freezes the baseline that C1 compares the
+country adapters with (holdout plan 7.3 BA1 and BA2; ADR 0038 item 3). Its docstring
+states the rules. The result is no change for all five of China's series
+([record](../docs/research/probe-results/2026-11-05-primary-comparator.md)).
+
+```bash
+uv run python -m tradeflows.comparator download --snapshot 2026-11-05
+```
+
+```bash
+uv run python -m tradeflows.comparator download-crude-sensitivity --snapshot 2026-11-05
+```
+
+```bash
+uv run python -m tradeflows.comparator choose
+```
+
+`download` makes 56 keyless Comtrade requests, two seconds apart, into
+`<data root>/raw/tradeflows/chn_imports_by_origin_201710_202204/<snapshot>/comtrade/`,
+with sidecars and a manifest written last. It never requests a month after April
+2022 (TM6). `download-crude-sensitivity` saves China's 2018-03, 04, 05 and 12 crude
+imports from every partner the same way, under
+`chn_crude_all_partners_2018_sensitivity/<snapshot>/`. `choose` uses the snapshots
+named in the results file, verifies every file and manifest against its sha256,
+recomputes the choice and both sensitivities, and fails if the choice differs from
+`FROZEN_COMPARATOR` or any recorded number differs. `--write` rewrites the results
+file only after those checks pass and only from the recorded snapshots; it is for
+the stage-1 record only.

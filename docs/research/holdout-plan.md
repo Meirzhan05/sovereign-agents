@@ -66,8 +66,10 @@ are listed in [Section 5](#5-what-could-not-be-verified) and are not used.
   accepted ADR 0038 (the two confirmatory comparisons), ADR 0039 (one merged
   official-data crude link for other origins) and ADR 0040 (more than one
   action per round), stated that Stetson has no Kpler access, and accepted
-  every other Section 7 recommendation as written. Stage 1 (TM6) is complete
-  once the comparator is computed and frozen (BA1).
+  every other Section 7 recommendation as written. **Stage 1 (TM6) is
+  complete (November 5, 2026):** the comparator was computed from a hashed
+  Comtrade download of October 2017 – April 2022 and frozen. It is no change
+  for all five series (BA1).
 - **Preconditions:** the realism measures assume engine rules that are not yet
   adopted (Section 1.0, "Preconditions"). They are conditional on those
   decisions.
@@ -1967,6 +1969,10 @@ not monthly or breaks.
        UN, so the break should come mostly from revisions and product
        definitions. Its size is unknown until checked. The report states it
        next to every baseline result.
+     - *Note added at stage 1 (BA1 result):* Comtrade's pipeline-gas weights,
+       and some others, are estimated from value. Where they are, part of the
+       difference from the bulletin's volumes is a change of basis, and the
+       report says so instead of calling it a revision.
 
 *Reasons:*
 - A single vintage keeps every run and baseline on the same numbers (4.2).
@@ -2699,6 +2705,43 @@ baselines and does not say which one a confirmatory claim must beat.
 - **C1** compares the pooled error with these per-series choices taken
   together. The other baselines remain secondary.
 
+*Result, frozen at stage 1 (November 5, 2026):* **no change for all five
+series.** Mean absolute share error on January 2019 – April 2022, in
+percentage points (no change / trend / seasonal):
+- crude 1.535 / 1.611, on 28 months;
+- LNG 1.940 / 2.189, on 40;
+- pipeline gas 0.475 / 1.261, on 36;
+- soybeans 5.797 / 14.505 / 7.884, on 40;
+- wheat 4.126 / 5.387 / 6.709, on 40.
+
+Crude has no 2019 months, because China's World crude record for April, May
+and December 2018 gives no weight. The candidates were therefore compared on
+the months all of them have, as above. Pipeline gas drops the combined
+January–February pairs of 2019 and 2020 (TM2, check 3). Neither sensitivity
+changes the choice:
+- crude with the 2018 totals rebuilt from partner records: 1.402 / 1.569 on
+  40 months (computed by the committed module from four extra hashed files);
+- pipeline gas on Comtrade's even split: 0.500 / 1.250.
+
+Pipeline-gas shares are in effect dollar-value shares: Comtrade estimated every
+pipeline-gas weight as the value over one unit value per month (its
+`isNetWgtEstimated` flag). Some records of the other series are estimated the
+same way: every October–December 2017 crude, LNG and soybean record, wheat's in
+those months, and a few months where only China's total is estimated (listed in
+the record). The choice is unaffected. China's bulletin, used at stage 3, gives
+volumes, so in TM2 check 4 part of the Comtrade–bulletin difference for those
+series and months is a change of basis, not a revision.
+
+*Deviations from the text above* (recorded at stage 1, neither applied):
+- a difference under 10⁻⁹ pp counts as a tie, so floating-point noise cannot
+  decide;
+- a tie between trend and seasonal, neither being no change, goes to trend (the
+  earlier candidate in 1.6's list). BA1 says only that ties go to no change.
+
+Code: `tradeflows/comparator.py` (`FROZEN_COMPARATOR`). Record:
+`docs/research/probe-results/2026-11-05-primary-comparator.md` and `.json`,
+with the sha256 of every raw file.
+
 *Reasons:*
 - **The claim** then is "beats the best simple forecast chosen in advance",
   which is harder to pass by luck than beating a weak baseline.
@@ -3000,7 +3043,7 @@ these two tests.
 | ME7 | Other-origins crude | **Accepted November 5, 2026 (ADR 0039); no Kpler at Stetson, UANI only.** Merged official link always; series listed at stage 1; estimate case (merged link in shares only) or fallback (merged link everywhere) by rule; S7's analog on the same construction | Yes, decision (b), 1.7 and 1.6's analog link under the fallback | 0039 |
 | ME8 | Text or rule after window start | **Accepted November 5, 2026.** Windows stay at `t_e` (ADR 0036); T6 ×2 and R9 labeled, sensitivity without them; H1's three restricted-link clusters labeled (rule from March, owner decision), shown as a further line; lag shown with 1.1(f) | No | — |
 | ME9 | T2's excluded links | **Accepted November 5, 2026.** Category reading (2.1, including IR→CN crude), recorded at stage 1 | Picks one of two readings of 6(a) step 5 and 3.4 | — |
-| BA1 | Primary comparator | **Accepted November 5, 2026 (ADR 0038).** Best 1.6 candidate per series (seasonal only for soybeans and wheat) on January 2019 – April 2022, from a Comtrade download, frozen at stage 1; no fallback | No (addition) | 0038 |
+| BA1 | Primary comparator | **Accepted November 5, 2026 (ADR 0038). Computed and frozen November 5, 2026: no change for all five series** (`tradeflows/comparator.py`, `probe-results/2026-11-05-primary-comparator.md`). Best 1.6 candidate per series (seasonal only for soybeans and wheat) on January 2019 – April 2022, from a Comtrade download, frozen at stage 1; no fallback | No (addition) | 0038 |
 | BA2 | Formula gaps | **Accepted November 5, 2026.** Cut at zero; zero denominator → no change; same exclusions | No | — |
 | BA3 | Forecast baseline | **Accepted November 5, 2026.** Base rate from the initiator's six-interaction history | No (addition) | — |
 | BA4 | Analogy coverage | Four clean clusters; S7's analog per ME7 (accepted November 5, 2026 with ADR 0039) | No | — |
