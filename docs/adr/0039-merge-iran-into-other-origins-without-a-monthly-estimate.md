@@ -2,7 +2,8 @@
 
 **Date:** November 3, 2026; revised November 3 and November 4 after two
 independent reviews.
-**Status:** Proposed, for the owner's decision. Changes:
+**Status:** Accepted (owner decision, November 5, 2026), with UANI's tracker
+as the only listed series. Changes:
 - holdout plan Section 1.7 ("Scored links");
 - 1.1(b) for China's crude in the confirmatory pool (ADR 0038);
 - owner decision (b), when no listed tanker-tracking series gives monthly
@@ -10,6 +11,10 @@ independent reviews.
 - 1.6's analog link for S7 in that case.
 
 Details are in the plan's Section 7 (ME2, ME7, BA4).
+
+**Owner fact, November 5, 2026:** Stetson University has no Kpler access.
+The only listed series is UANI's public tracker (item 2), so the open choice
+below is settled: Kpler does not count.
 
 Owner decision (b) scores Iran→China crude against tanker-tracking estimates
 (UANI, or Kpler if Stetson has access). The reason is that China's customs
@@ -140,7 +145,8 @@ That leaves three problems:
 
 - Every crude table shows the merged link. The separate links appear only in
   the estimate case, labeled estimate-based.
-- Whether Stetson has Kpler access is recorded at stage 1.
+- Whether Stetson has Kpler access is recorded at stage 1. It has none
+  (owner, November 5, 2026).
 - Under the fallback, ME4's sensitivity set in the plan keeps six clusters (S7
   and the mixed cluster on the merged link), leaving 6.
 - The comparator (ADR 0038) uses the merged link for crude, so it needs no

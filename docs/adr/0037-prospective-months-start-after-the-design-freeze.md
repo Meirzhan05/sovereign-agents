@@ -2,10 +2,14 @@
 
 **Date:** November 3, 2026; revised November 3 and November 4 after two
 independent reviews.
-**Status:** Proposed, for the owner's decision. Changes holdout plan Sections
-4.1 and 4.2, and the August 2026 cut of 1.1(e) and (f) for prospective
-clusters. Details are in the plan's Section 7 (TM4, TM5, TM6, TM7, SS2).
-Numbered 0037 because 0035 and 0036 are taken on unmerged branches.
+**Status:** Rejected (owner decision, November 5, 2026). The owner dropped the
+prospective window altogether: this is a one-semester project, and waiting for
+months to happen and for China's data on them is not practical within it. The
+study is scored on the retrospective test window (January 2025 – August 2026)
+only. Holdout plan Sections 4.1, 4.2 and 7 (TM4, TM5, TM7, SS2) record the
+change. The proposal below is kept as written, as the record of what was
+considered. Numbered 0037 because 0035 and 0036 are taken on unmerged
+branches.
 
 The holdout plan scores "October 2026 onward" as the prospective window, and
 gives the reason that those months "were unknown to both the models and the

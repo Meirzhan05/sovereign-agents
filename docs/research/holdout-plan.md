@@ -22,11 +22,12 @@ are listed in [Section 5](#5-what-could-not-be-verified) and are not used.
 
 - **Test months:** January 2025 to August 2026 (20 rounds). August 2026 is the
   last month for which China's final customs bulletin covers all five commodity
-  series. September 2026 is an unscored buffer month. **Warm-up:** July to
+  series; the holdout run ends there. **Warm-up:** July to
   December 2024 (6 rounds, unscored). **Pre-cutoff comparison:** November 2022
   to June 2024 (20 rounds), a separate run with its own warm-up, scored with the
-  month-level measures only and labeled in-sample. **Prospective window:**
-  October 2026 onward, scored only after this plan is frozen.
+  month-level measures only and labeled in-sample. **No prospective window**
+  (owner decision, November 5, 2026: one semester leaves no time to wait for
+  new months; ADR 0037 rejected).
 - **Events:** 38 dated events, each confirmed on an official page: US–China
   tariffs and the Busan and Beijing deals, US sanctions on Chinese refineries
   that buy Iranian oil, the Rosneft and Lukoil designations, EU and UK Russia
@@ -54,15 +55,19 @@ are listed in [Section 5](#5-what-could-not-be-verified) and are not used.
   3.4). The owner keeps the Instruct model; every test event is probed once
   the server is reachable, and any event the model already knows is excluded
   from scoring (Section 6, decision a).
-- **Remaining test design (proposed, November 3, 2026):** Section 7 lists
-  what is fixed and what is open. It recommends:
+- **Remaining test design (accepted, November 5, 2026):** Section 7 lists
+  what is fixed and what was open. It sets:
   - development months;
-  - the prospective start and the event rule;
   - two confirmatory comparisons on official data, with their bootstrap;
   - a primary comparator and minimum sample sizes.
 
-  It was revised on November 3 and 4 after two independent reviews. Not in
-  force until the owner accepts it (draft ADRs 0037–0039).
+  It was revised on November 3 and 4 after two independent reviews. On
+  November 5 the owner dropped its prospective part (ADR 0037 rejected),
+  accepted ADR 0038 (the two confirmatory comparisons), ADR 0039 (one merged
+  official-data crude link for other origins) and ADR 0040 (more than one
+  action per round), stated that Stetson has no Kpler access, and accepted
+  every other Section 7 recommendation as written. Stage 1 (TM6) is complete
+  once the comparator is computed and frozen (BA1).
 - **Preconditions:** the realism measures assume engine rules that are not yet
   adopted (Section 1.0, "Preconditions"). They are conditional on those
   decisions.
@@ -404,7 +409,7 @@ its monthly flow for the whole test window:
 | Scored | Links | Series |
 |---|---|---|
 | Yes | RU→CN, US→CN, W→CN, IR→CN for all five commodities | GACC by origin; `W→CN` = China's total minus the three countries |
-| Yes, estimate-based | IR→CN crude, and therefore W→CN crude | Tanker-tracking estimates (UANI; Kpler if available), checked against the EIA SHIP Act annual figure; `W→CN` crude = China's customs total minus RU→CN, US→CN and the IR→CN estimate (Section 6, decision b) |
+| Yes, estimate-based | IR→CN crude, and therefore W→CN crude | Tanker-tracking estimates (UANI; Stetson has no Kpler access, owner, November 5, 2026), checked against the EIA SHIP Act annual figure; `W→CN` crude = China's customs total minus RU→CN, US→CN and the IR→CN estimate (Section 6, decision b) |
 | Yes | US→W crude (US exports minus US→CN), W→US crude (US imports) | EIA exports by destination; EIA Petroleum Supply Monthly |
 | No | RU→W, W→RU, IR→W, W→IR for all commodities; RU→IR and US→IR, IR→RU and IR→US, CN→RU, CN→IR and CN→US for all commodities; US→W and W→US for gas, soybeans and wheat | No official monthly 2025–2026 series in the table (the USDA weekly highlights PDF gives only the latest week, and the query system was blocked, Section 5) |
 
@@ -497,7 +502,7 @@ apply to Russia only among the four countries.
 | H1 | 2026-02-28 | Military action in the Middle East begins; the Strait of Hormuz is effectively closed to shipping. Producers including Iraq, Saudi Arabia, Kuwait, the UAE, Qatar and Bahrain shut in output: about 7.5 million b/d in March, 10.5 in April, a peak of 10.9 in May. Brent averages $103.13/b in March and $117.29/b in April, peaking at $138/b on April 7. EIA's March STEO also notes reduced LNG flows to Europe and Asia. | IR, CN (importer), US, RU (rival suppliers) | Crude, LNG | https://www.eia.gov/todayinenergy/detail.php?id=67424 ; https://www.eia.gov/pressroom/releases/press584.php ; https://www.eia.gov/pressroom/releases/press586.php ; https://www.eia.gov/pressroom/releases/press588.php ; https://www.eia.gov/outlooks/steo/report/global_oil.php (May peak) ; https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=RBRTE&f=M |
 | H2 | 2026-05 (May STEO) | A US blockade of Iranian oil shipments through the strait. | US, IR, CN | Crude | https://www.eia.gov/outlooks/steo/archives/may26.pdf |
 | H3 | 2026-06-17 or 06-18 | A US–Iran memorandum of understanding and partial reopening. EIA pages disagree on the day (June 18 in the July release, June 17 in an October article); both fall in June, so `t_e` is June 2026 either way. | US, IR | Crude, LNG | https://www.eia.gov/pressroom/releases/press590.php ; https://www.eia.gov/todayinenergy/detail.php?id=68245 |
-| H4 | 2026-07-07; September 2026 | Strikes resume on July 7; in September the US blockade on Iran's oil exports is renewed and Saudi Arabia's East-West pipeline is attacked. Brent averages $114.16/b in September, with a spot high of $131/b on September 15 (October STEO). Shut-ins are 4.8 million b/d in September. `t_e` is July 2026; the September developments fall in the unscored buffer month and are context only. | IR, US, CN | Crude | https://www.eia.gov/todayinenergy/detail.php?id=68245 ; https://www.eia.gov/outlooks/steo/archives/sep26.pdf ; https://www.eia.gov/outlooks/steo/report/global_oil.php |
+| H4 | 2026-07-07; September 2026 | Strikes resume on July 7; in September the US blockade on Iran's oil exports is renewed and Saudi Arabia's East-West pipeline is attacked. Brent averages $114.16/b in September, with a spot high of $131/b on September 15 (October STEO). Shut-ins are 4.8 million b/d in September. `t_e` is July 2026; the September developments fall after the test window and are context only. | IR, US, CN | Crude | https://www.eia.gov/todayinenergy/detail.php?id=68245 ; https://www.eia.gov/outlooks/steo/archives/sep26.pdf ; https://www.eia.gov/outlooks/steo/report/global_oil.php |
 
 Measured effect on China (EIA, July 31, 2026): China imported about 8.1 million
 b/d of crude in the second quarter of 2026, 32% less than in the first, and
@@ -1339,8 +1344,7 @@ scored: 3,898 to 9,216 tokens a month. Code: `probes/cutoff_steo.py`. Record:
 | Test, sub-period A | January 2025 – December 2025 | 12 | Tariffs, sanctions, OPEC+ unwinding |
 | Test, sub-period B | January 2026 – February 2026 | 2 | Dynamic cap, end of IEEPA tariffs, EU gas ban adopted |
 | Test, sub-period C | March 2026 – August 2026 | 6 | Strait of Hormuz disruption |
-| Buffer | September 2026 | 1 | Simulated, never scored |
-| Prospective | October 2026 onward | — | Scored after this plan is frozen; added as data arrives |
+| Prospective | — | — | Dropped (owner decision, November 5, 2026; ADR 0037 rejected) |
 
 The test window is January 2025 – August 2026, 20 rounds. Results are reported
 for the whole window and for each sub-period. The comparison run and the
@@ -1358,12 +1362,11 @@ holdout run are separate runs, so no month is both scored and warm-up.
   official source for most flows into China, reaches August 2026. September
   2026 had prices and China's preliminary totals but not imports by origin when
   this plan was written.
-- **September 2026 is a buffer, not a test month.** The researcher knew its
-  events when choosing these measures (H4's September developments), so it is
-  not prospective, and its final data did not exist when the plan was frozen, so
-  it is not part of the frozen test either. The free run passes through it so
-  that the prospective months follow without a gap. Post-windows that would
-  reach it are cut at August 2026 (1.1e, f).
+- **No month after August 2026.** September 2026 was a buffer that let the
+  free run reach the prospective months without a gap. With the prospective
+  window dropped (owner decision, November 5, 2026), the holdout run ends in
+  August 2026 and no later month is simulated. Post-windows that would reach
+  past August 2026 are cut there (1.1e, f).
 - **Data vintage.** The reference data are downloaded once, for the first scored
   holdout run, and that vintage date is recorded. Every later run and baseline
   uses the same vintage, because customs and EIA data are revised. A test month
@@ -1384,11 +1387,16 @@ holdout run are separate runs, so no month is both scored and warm-up.
   than anything in 2025 and is far outside the training data. Pooling it with
   2025 would let six months dominate every oil measure. Sub-period B is short
   and is reported, not tested on its own.
-- **Prospective months.** The researcher chose these measures and events
-  knowing what happened through September 2026, which is a leak of its own: in
-  the design, not in the model. Months from October 2026 onward were unknown
-  to both the models and the researcher when this plan was fixed, so they are
-  the cleanest test. They are scored with the measures exactly as written here.
+- **No prospective months (owner decision, November 5, 2026).** Scoring
+  months as they happen would need a year or more of waiting, which a
+  one-semester project does not have (ADR 0037, rejected). The cost is stated
+  as a limitation: the researcher chose these measures and events knowing what
+  happened through September 2026, a leak in the design, not in the model, and
+  no month in the test was unknown to the researcher. The guards proposed in
+  Section 7 are that the test data are downloaded only after the runs (TM6),
+  and that the two confirmatory comparisons and their comparator are fixed at
+  stage 1 (TM4, BA1). `gpt-6-luna` has no leakage-free months and stays a
+  reference (1.5).
 - **Anticipated against surprise events.** Events announced before the cutoff
   (Section 3.3, step 5) stay in the test, because real governments knew about
   them too, but they are reported separately from surprise events. Partly
@@ -1507,7 +1515,8 @@ China's customs data attributes relabeled Iranian crude to other origins
 (Section 1.7), so it is not used for this flow. The procedure:
 
 1. **Source.** IR→CN crude, monthly, comes from tanker-tracking estimates:
-   UANI's public tracker, and Kpler if Stetson University has access. EIA's
+   UANI's public tracker. Kpler is not used: Stetson University has no access
+   (owner, November 5, 2026). EIA's
    SHIP Act report (Vortexa, 1,567 kb/d in 2025) checks the annual total. Each
    source's page, method notes, license and download date are recorded before
    any holdout run. None of them has been opened yet (Section 5).
@@ -1544,18 +1553,33 @@ give the simulation an outcome of month `t` that the baselines do not have
 
 The alternative, giving the baselines month `t`'s total, was not taken.
 
-## 7. Remaining test-design choices (Proposed, for the owner's decision)
+## 7. Remaining test-design choices (Accepted, November 5, 2026)
 
 **Date:** November 3, 2026; revised November 3 and November 4 after two
-independent reviews. **Status:** Proposed, for the owner's decision. Nothing in
-this section is in force until the owner accepts it. It settles the Milestone 3
+independent reviews. **Status:** Accepted (owner decision, November 5, 2026):
+every recommendation below is in force as written, except the prospective
+items, which were dropped (ADR 0037 rejected). The recommendations keep their
+"Recommendation" wording as the record. It settles the Milestone 3
 roadmap item "choose test months, measures and baselines" by listing what the
 plan already fixes, what is still open, and a recommendation for each open
 choice. Six choices change fixed text or an owner decision (TM4, TM7, ME1, ME2,
 ME7, SS3), and one picks between two readings of fixed text (ME9); see the
-column "Changes fixed text" in 7.5. The changes are covered by draft ADRs: 0037
-(prospective months), 0038 (confirmatory measures, the primary comparator and
-their bootstrap) and 0039 (an official-data crude link for other origins).
+column "Changes fixed text" in 7.5. The changes are covered by ADRs 0037
+(prospective months, rejected), 0038 (confirmatory measures, the primary
+comparator and their bootstrap, accepted) and 0039 (an official-data crude
+link for other origins, accepted).
+
+**Owner decisions, November 5, 2026.** The prospective window is dropped: ADR
+0037 is rejected, and TM5, TM7 and SS2 and the prospective items of TM4 no
+longer apply. They are kept below as the record of the proposal. TM4's rules
+on re-freezes stand as proposed, with ADR 0038. ADR 0040 (more than one action
+per round, a Milestone 6 ADR that 1.0's re-freeze follows) is accepted.
+Later the same day the owner accepted ADR 0038 (TM4's re-freeze rules, ME1,
+ME2, BA1, SS1, SS3) and stated that Stetson has no Kpler access, so UANI's
+tracker is the only listed tanker-tracking series (ME7). The owner then
+accepted ADR 0039 (ME2's crude split, ME7, BA4's analog under the fallback).
+Finally the owner accepted the remaining twelve recommendations as written:
+TM1, TM2, TM3, TM6, ME3, ME4, ME5, ME6, ME8, ME9, BA2 and BA3.
 
 **Revised after the first review, November 3, 2026.**
 - The prospective window waits for the last re-freeze of the measures, and its
@@ -1652,7 +1676,7 @@ so.
 
 | Item | Fixed in |
 |---|---|
-| Test window January 2025 – August 2026 (20 rounds), warm-up July – December 2024, September 2026 buffer, sub-periods A, B, C | 4.1 |
+| Test window January 2025 – August 2026 (20 rounds), warm-up July – December 2024, sub-periods A, B, C (the September 2026 buffer was dropped with the prospective window, November 5, 2026) | 4.1 |
 | Pre-cutoff comparison November 2022 – June 2024 with its own warm-up, month-level measures only, labeled in-sample | 4.1, 4.2 |
 | Every measure's definition, unit, threshold and window: 1.1(a)–(g), 1.2(a)–(c), 1.3(a)–(d), 1.4(a)–(c) | 1.0–1.4 |
 | 1.1(b) shares as the main realism measure; 1.1(c) secondary to (b); clean clusters as the primary 1.1(e) pool, overlapping ones secondary | 1.1, 6(c) |
@@ -1965,6 +1989,10 @@ four-month threshold for splits (1.0).
 - merging B into C (rejected: it changes the fixed sub-periods).
 
 **TM4. When the prospective months start, and what a re-freeze may touch.**
+*Prospective part dropped (owner decision, November 5, 2026; ADR 0037
+rejected):* the Start, Buffer and Restart items and the reasons about
+prospective months no longer apply. The items from "The confirmatory tests are
+frozen at stage 1" on stand as proposed (ADR 0038).
 *Open, and the fixed text no longer holds.* Section 4.2 says months from
 October 2026 on "were unknown to both the models and the researcher when this
 plan was fixed". The plan is not frozen, and October 2026 has passed. 1.0
@@ -2034,7 +2062,11 @@ likely to be months after stage 1.
   impractical in one semester, before this plan kept it. ADR 0037 keeps it
   secondary and not a gate, so dropping it later changes nothing else.
 
-**TM5. Events in prospective and buffer months.** *Open:* the shortlist ends in
+**TM5. Events in prospective and buffer months.** **Dropped (owner decision, November 5, 2026; ADR 0037 rejected).** The
+project has one semester, so there is no prospective window. The proposal
+below is kept as the record of what was considered.
+
+*Open:* the shortlist ends in
 July 2026, so later months have no events unless a rule adds them. Picking them
 by hand after the fact would be a design leak.
 *Recommendation (ADR 0037):* a fixed inclusion rule. An event is **included**
@@ -2137,15 +2169,13 @@ come before any holdout run, which "before any score" does not ensure:
   - test months and measures, including the merged crude link (ME7);
   - the stage-1 definitions of C1 and C2 (TM4);
   - baselines, and the comparator, computed and frozen (BA1);
-  - the event rule;
-  - the buffer-month event list for months already past;
   - the reading of T2's exclusion (ME9);
-  - the tanker-tracking series that may be used, including whether Stetson
-    has Kpler access (ME7);
+  - the tanker-tracking series that may be used: UANI only, since Stetson
+    has no Kpler access (owner, November 5, 2026; ME7);
   - the stage-3 check script's specification (TM2).
 - **Re-freezes** of the measures under 1.0 "Preconditions" fall between stage 1
-  and the first holdout run. Each is dated, and the last one sets the
-  prospective start (TM4).
+  and the first holdout run. Each is dated. (The last one no longer sets a
+  prospective start: that window was dropped November 5, 2026.)
 - **Stage 2, before any holdout run**, fixes every item that needs judgment:
   - the known-events list and the excluded link-months, from the hand-graded
     adapter probes and the training-data evidence (6a steps 1–5);
@@ -2192,7 +2222,11 @@ come before any holdout run, which "before any score" does not ensure:
   is opened, and the scoring vintage is not downloaded, until the list is
   committed).
 
-**TM7. Prospective runs and windows.** *Open:* ADR 0037 continues "the holdout
+**TM7. Prospective runs and windows.** **Dropped (owner decision, November 5, 2026; ADR 0037 rejected).** The
+project has one semester, so there is no prospective window. The proposal
+below is kept as the record of what was considered.
+
+*Open:* ADR 0037 continues "the holdout
 run", but there are 4 conditions × 2 modes × 5 runs, and it does not say which
 continue. 1.1(e) cuts post-windows at August 2026, and 1.1(f) censors delays
 there. Read literally with 4.2 ("scored with the measures exactly as written"),
@@ -2418,7 +2452,8 @@ scores IR→CN crude against tanker-tracking estimates, but none has been opened
   crude and W→CN crude unscored, and China's crude shares unavailable.
 - Which series is checked is not fixed: Kpler counts only "if Stetson has
   access", which depends on whether access is pursued. That decides 14 or 12
-  clean clusters.
+  clean clusters. *Settled November 5, 2026: Stetson has no Kpler access, so
+  UANI's tracker is the only listed series.*
 
 *Recommendation (ADR 0039):*
 
@@ -2547,7 +2582,6 @@ H3's and H4's information months rest on pages added November 4.
   without ME4's set as well).
 - Report each one's 1.1(f) delay with its lag next to it, because the
   simulated delay includes the lag by construction.
-- The same label applies to prospective clusters (TM5).
 - If an earlier dated page is found before stage 2, ADR 0036 allows it. It
   would remove the lag.
 
@@ -2777,7 +2811,11 @@ wide intervals (1.6) but states no minimum for a confirmatory claim.
 - changing the block length (rejected: a fixed choice, and shorter blocks
   understate dependence).
 
-**SS2. Prospective checkpoints.** *Open:* when prospective results are first
+**SS2. Prospective checkpoints.** **Dropped (owner decision, November 5, 2026; ADR 0037 rejected).** The
+project has one semester, so there is no prospective window. The proposal
+below is kept as the record of what was considered.
+
+*Open:* when prospective results are first
 reported, and what they can claim.
 *Recommendation (ADR 0037):*
 
@@ -2883,7 +2921,9 @@ these two tests.
 ### 7.4 Points in the fixed text, as proposals only
 
 - **4.2, prospective months:** the statement that October 2026 was unknown
-  when the plan was fixed does not hold (TM4, ADR 0037).
+  when the plan was fixed does not hold (TM4, ADR 0037). Settled November 5,
+  2026: the prospective window is dropped, and 4.2 now states the design leak
+  as a limitation.
 - **4.2, the September buffer:** one of its reasons no longer holds: that
   September's final data did not exist when the plan was frozen. The plan is
   not frozen and those data are out.
@@ -2891,13 +2931,15 @@ these two tests.
     known when the measures were chosen. Extending the window would also
     reopen fixed cluster windows.
   - The buffer now runs to the month before the prospective start (TM4), with
-    an event rule (TM5).
+    an event rule (TM5). Superseded November 5, 2026: with no prospective
+    window, the holdout run ends in August 2026 and there is no buffer.
 - **1.0, "Preconditions":** a measure may be revised and frozen again after
   stage 1. TM4 makes the prospective start wait for the last revision, and
   keeps C1 and C2 at their stage-1 definitions.
 - **1.1(e) and (f), the August 2026 cut:** read literally with 4.2, it leaves
   every prospective cluster unavailable. TM7 cuts prospective clusters at each
-  checkpoint's last final month instead (ADR 0037).
+  checkpoint's last final month instead (ADR 0037). Moot since November 5,
+  2026: there are no prospective clusters, and the cut stays at August 2026.
 - **1.0 and 3.7, text at `t_e`:** both say a text reaches the models in `t_e`.
   ADR 0036, as amended and accepted, uses `information_month`. This section
   follows the ADR (7.1, ME8). The plan edit is pending on another branch.
@@ -2919,26 +2961,26 @@ these two tests.
 
 | ID | Choice | Recommendation | Changes fixed text | ADR |
 |---|---|---|---|---|
-| TM1 | Development months, 2026 text | January 2019 – April 2022 only, for choices made by a score; simulation-format examples before May 2022; 3.7's rule for every text written in 2026 | No (addition; stricter than 3.7) | — |
-| TM2 | Data vintage and checks | One vintage at stage 3 for every score; China by hand with sha256; structure-only check script at stage 3 (EIA China row, tanker coverage, January–February with a window rule, series break) | No (additions) | — |
-| TM3 | Sub-periods | Every sub-period reported with its count, comparisons and intervals (1.6); under four months labeled | No | — |
-| TM4 | Prospective start; re-freezes | First month after the measure freeze (stage 1 or the last 1.0 re-freeze, whichever is later); restart after a later revision; C1 and C2 frozen at stage 1, revised versions secondary | Yes, 4.1–4.2 | 0037, 0038 |
-| TM5 | Events after July 2026 | Fixed inclusion rule with no flow trigger; `t_e` from the event's own date, text from the page's month; deadline before the final by-origin bulletin; "late", "recorded ahead"; same rule for buffer months, never scored | No (addition) | 0037 |
-| TM6 | Freeze | Stage 1 design and comparator; re-freezes before any run; stage 2 every judgment before any run; stage 3 data and checks by rule after the runs | No (stricter than 6a step 6) | — |
-| TM7 | Prospective runs and windows | All conditions, both modes, five runs; adapters re-anchored first if short; cut at each checkpoint's last final month | Yes, the August 2026 cut in 1.1(e), (f) for prospective clusters | 0037 |
-| ME1 | Measure hierarchy | C1, C2 confirmatory, retrospective only, by Holm's procedure (97.5%, then 95%); report opens with the free-running main result; 1.1(e), 1.3(a), 1.3(c) primary descriptive | Yes, 1.6 interval rule | 0038 |
-| ME2 | Pooling 1.1(b) | Mean over remaining commodity-months; crude on the official three-source split; estimate-based crude secondary | Yes, 1.1(b) crude sources in C1 and C2 | 0038, 0039 |
-| ME3 | Event pools | Per cluster, per event group, the single primary pool, then Hormuz and other | No | — |
-| ME4 | Pre-windows in excluded months | Sensitivity without six clusters (T6 ×2, S7, H1 US ×2, mixed IR); four under ME9's other reading | No | — |
-| ME5 | Modes and runs | Five runs per condition and mode; mode per measure as listed | No | — |
-| ME6 | Swap panel | Seed 1, country adapters, free-running | No | — |
-| ME7 | Other-origins crude | Merged official link always; series listed at stage 1; estimate case (merged link in shares only) or fallback (merged link everywhere) by rule; S7's analog on the same construction | Yes, decision (b), 1.7 and 1.6's analog link under the fallback | 0039 |
-| ME8 | Text or rule after window start | Windows stay at `t_e` (ADR 0036); T6 ×2 and R9 labeled, sensitivity without them; H1's three restricted-link clusters labeled (rule from March, owner decision), shown as a further line; lag shown with 1.1(f) | No | — |
-| ME9 | T2's excluded links | Category reading (2.1, including IR→CN crude), recorded at stage 1 | Picks one of two readings of 6(a) step 5 and 3.4 | — |
-| BA1 | Primary comparator | Best 1.6 candidate per series (seasonal only for soybeans and wheat) on January 2019 – April 2022, from a Comtrade download, frozen at stage 1; no fallback | No (addition) | 0038 |
-| BA2 | Formula gaps | Cut at zero; zero denominator → no change; same exclusions | No | — |
-| BA3 | Forecast baseline | Base rate from the initiator's six-interaction history | No (addition) | — |
-| BA4 | Analogy coverage | Four clean clusters; S7's analog per ME7 | No | — |
-| SS1 | Minimum months | 12 for a confirmatory comparison; same sign without pipeline gas, for favorable and unfavorable results; 1.1(e) descriptive | No (addition) | 0038 |
-| SS2 | Prospective checkpoints | Six months descriptive; from 12, C1 and C2 secondary with SS3's procedure at 95%; never confirmatory; snapshot rule for `gpt-6-luna` | No | 0037 |
-| SS3 | Bootstrap for C1, C2 | Circular blocks of three, same months both sides, runs resampled, 10,000 replicates, empty replicates redrawn; for every version of C1 and C2; 1.4(b) applied to C2 | Yes, 1.6 procedure for these comparisons | 0038 |
+| TM1 | Development months, 2026 text | **Accepted November 5, 2026.** January 2019 – April 2022 only, for choices made by a score; simulation-format examples before May 2022; 3.7's rule for every text written in 2026 | No (addition; stricter than 3.7) | — |
+| TM2 | Data vintage and checks | **Accepted November 5, 2026.** One vintage at stage 3 for every score; China by hand with sha256; structure-only check script at stage 3 (EIA China row, tanker coverage, January–February with a window rule, series break) | No (additions) | — |
+| TM3 | Sub-periods | **Accepted November 5, 2026.** Every sub-period reported with its count, comparisons and intervals (1.6); under four months labeled | No | — |
+| TM4 | Prospective start; re-freezes | Prospective start dropped November 5, 2026 (ADR 0037 rejected); C1 and C2 frozen at stage 1, revised versions secondary (accepted November 5, 2026, ADR 0038) | Yes, 4.1–4.2 (settled: prospective window dropped) | 0038 |
+| TM5 | Events after July 2026 | **Dropped November 5, 2026 (ADR 0037 rejected).** Fixed inclusion rule with no flow trigger; `t_e` from the event's own date, text from the page's month; deadline before the final by-origin bulletin; "late", "recorded ahead"; same rule for buffer months, never scored | No (addition) | 0037 |
+| TM6 | Freeze | **Accepted November 5, 2026.** Stage 1 design and comparator; re-freezes before any run; stage 2 every judgment before any run; stage 3 data and checks by rule after the runs | No (stricter than 6a step 6) | — |
+| TM7 | Prospective runs and windows | **Dropped November 5, 2026 (ADR 0037 rejected).** All conditions, both modes, five runs; adapters re-anchored first if short; cut at each checkpoint's last final month | Yes, the August 2026 cut in 1.1(e), (f) for prospective clusters | 0037 |
+| ME1 | Measure hierarchy | **Accepted November 5, 2026 (ADR 0038).** C1, C2 confirmatory, retrospective only, by Holm's procedure (97.5%, then 95%); report opens with the free-running main result; 1.1(e), 1.3(a), 1.3(c) primary descriptive | Yes, 1.6 interval rule | 0038 |
+| ME2 | Pooling 1.1(b) | **Accepted November 5, 2026 (ADRs 0038, 0039).** Mean over remaining commodity-months; crude on the official three-source split; estimate-based crude secondary | Yes, 1.1(b) crude sources in C1 and C2 | 0038, 0039 |
+| ME3 | Event pools | **Accepted November 5, 2026.** Per cluster, per event group, the single primary pool, then Hormuz and other | No | — |
+| ME4 | Pre-windows in excluded months | **Accepted November 5, 2026.** Sensitivity without six clusters (T6 ×2, S7, H1 US ×2, mixed IR); four under ME9's other reading | No | — |
+| ME5 | Modes and runs | **Accepted November 5, 2026.** Five runs per condition and mode; mode per measure as listed | No | — |
+| ME6 | Swap panel | **Accepted November 5, 2026.** Seed 1, country adapters, free-running | No | — |
+| ME7 | Other-origins crude | **Accepted November 5, 2026 (ADR 0039); no Kpler at Stetson, UANI only.** Merged official link always; series listed at stage 1; estimate case (merged link in shares only) or fallback (merged link everywhere) by rule; S7's analog on the same construction | Yes, decision (b), 1.7 and 1.6's analog link under the fallback | 0039 |
+| ME8 | Text or rule after window start | **Accepted November 5, 2026.** Windows stay at `t_e` (ADR 0036); T6 ×2 and R9 labeled, sensitivity without them; H1's three restricted-link clusters labeled (rule from March, owner decision), shown as a further line; lag shown with 1.1(f) | No | — |
+| ME9 | T2's excluded links | **Accepted November 5, 2026.** Category reading (2.1, including IR→CN crude), recorded at stage 1 | Picks one of two readings of 6(a) step 5 and 3.4 | — |
+| BA1 | Primary comparator | **Accepted November 5, 2026 (ADR 0038).** Best 1.6 candidate per series (seasonal only for soybeans and wheat) on January 2019 – April 2022, from a Comtrade download, frozen at stage 1; no fallback | No (addition) | 0038 |
+| BA2 | Formula gaps | **Accepted November 5, 2026.** Cut at zero; zero denominator → no change; same exclusions | No | — |
+| BA3 | Forecast baseline | **Accepted November 5, 2026.** Base rate from the initiator's six-interaction history | No (addition) | — |
+| BA4 | Analogy coverage | Four clean clusters; S7's analog per ME7 (accepted November 5, 2026 with ADR 0039) | No | — |
+| SS1 | Minimum months | **Accepted November 5, 2026 (ADR 0038).** 12 for a confirmatory comparison; same sign without pipeline gas, for favorable and unfavorable results; 1.1(e) descriptive | No (addition) | 0038 |
+| SS2 | Prospective checkpoints | **Dropped November 5, 2026 (ADR 0037 rejected).** Six months descriptive; from 12, C1 and C2 secondary with SS3's procedure at 95%; never confirmatory; snapshot rule for `gpt-6-luna` | No | 0037 |
+| SS3 | Bootstrap for C1, C2 | **Accepted November 5, 2026 (ADR 0038).** Circular blocks of three, same months both sides, runs resampled, 10,000 replicates, empty replicates redrawn; for every version of C1 and C2; 1.4(b) applied to C2 | Yes, 1.6 procedure for these comparisons | 0038 |

@@ -2,7 +2,9 @@
 
 **Date:** November 3, 2026; revised November 3 and November 4 after two
 independent reviews.
-**Status:** Proposed, for the owner's decision. Changes how holdout plan
+**Status:** Accepted (owner decision, November 5, 2026). Item 2's crude
+shares use the merged other-origins link of ADR 0039, accepted the same day.
+Changes how holdout plan
 Section 1.6's "beats a baseline" rule and its bootstrap apply to two
 comparisons, and which sources China's crude shares use in them (1.1b). Details
 are in the plan's Section 7 (TM4, ME1, ME2, BA1, SS1, SS3).
@@ -25,7 +27,8 @@ pooled with official-data scores without that label, and carry two values.
 ## Decision
 
 1. **Confirmatory comparisons: two, on the retrospective test window, frozen
-   at stage 1.** Prospective months are never confirmatory (ADR 0037). Both
+   at stage 1.** There are no prospective months (ADR 0037, rejected November
+   5, 2026). Both
    comparisons use China's import-share error (1.1b), pooled as in item 2, in
    re-anchored mode, with intervals by the bootstrap of item 5:
    - **C1:** country adapters against the primary comparator (item 3).
@@ -76,8 +79,8 @@ pooled with official-data scores without that label, and carry two values.
      full-pool result of item 1, and the same sign without pipeline gas.
      Otherwise the report says the result rests on pipeline gas and makes no
      confirmatory claim.
-   - Comparisons on fewer than 12 months (one commodity, one sub-period,
-     prospective months) are descriptive.
+   - Comparisons on fewer than 12 months (one commodity, one sub-period)
+     are descriptive.
 5. **Bootstrap for C1 and C2.**
    - **Blocks.** Circular blocks over the 20 test months. Each replicate draws
      seven blocks of three consecutive months, each starting at a month chosen
@@ -97,7 +100,7 @@ pooled with official-data scores without that label, and carry two values.
      reported as "not distinguishing", whatever the interval (plan 1.4b).
    - **Scope.** The same procedure, at 95%, serves every secondary version of
      C1 and C2: without pipeline gas, per commodity, per sub-period,
-     free-running C2 and prospective. Other comparisons keep 1.6's months-only
+     and free-running C2. Other comparisons keep 1.6's months-only
      procedure with 2,000 resamples, on the same circular blocks.
 6. **Report order.**
    1. The main result, as plan 1.6 fixes it: realism (1.1) in free-running

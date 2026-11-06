@@ -1,8 +1,14 @@
 # More than one action per round
 
 **Date:** November 3, 2026; revised November 4 after an independent review of
-PR #52. **Status:** Proposed. Waiting for the owner's decision; no engine code
-is written until then. Proposal B4 in the
+PR #52. **Status:** Accepted (owner decision, November 5, 2026): Option 2b
+with every recommended value in [Parameters to choose](#parameters-to-choose),
+including that 2b meets holdout plan 1.0's precondition. The new-run default
+stays open, as the table says: the owner decides it after test-world runs. No
+engine code is written yet. The documents listed under
+[Consequences](#consequences) (`AGENTS.md`, `GLOSSARY.md`, ADRs 0004, 0005 and
+0032) are updated with the engine version that implements it, so that they
+keep describing the implemented rules until then. Proposal B4 in the
 [world rulebook](../reports/Sovereign_Agents_World_Rules.html). The owner's
 Milestone 6 roadmap (a claude.ai artifact, not a repository file) lists it as
 "Write an ADR for more than one action per round, then build it". Numbered 0040
