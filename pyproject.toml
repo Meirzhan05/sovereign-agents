@@ -14,7 +14,10 @@ dependencies = [
 dev = ["pytest>=8,<10", "mypy>=1.18,<2", "ruff>=0.13,<1"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "corpus/tests", "probes/tests", "tradeflows/tests", "holdout_scoring/tests"]
+testpaths = [
+  "tests", "corpus/tests", "probes/tests", "tradeflows/tests", "holdout_scoring/tests",
+  "baseline_forecasts/tests",
+]
 pythonpath = ["."]
 
 [tool.mypy]

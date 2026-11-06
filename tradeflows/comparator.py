@@ -77,6 +77,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from baseline_forecasts import (
+    NO_CHANGE_LAGS,
+    SEASONAL_LAGS,
+    TREND_LAGS,
+    lagged,
+    no_change_forecast,
+    seasonal_forecast,
+    trend_forecast,
+)
 from corpus import data_root
 from tradeflows import sources as src
 from tradeflows.snapshot import (
@@ -468,48 +477,29 @@ def build_series(
 # --- candidates --------------------------------------------------------------------
 
 
-def _history(
+def _by_lag(
     flow: Mapping[str, float | None], period: str, lags: Sequence[int]
-) -> list[float] | None:
+) -> dict[int, float] | None:
+    """``R(t-k)`` for each lag, or None when an input month is missing (unavailable)."""
     index = month_index(period)
-    values = []
-    for lag in lags:
-        value = flow.get(month_name(index - lag))
-        if value is None:
-            return None
-        values.append(value)
-    return values
+    return lagged(lambda lag: flow.get(month_name(index - lag)), lags)
 
 
 def no_change(flow: Mapping[str, float | None], period: str) -> float | None:
-    history = _history(flow, period, [1])
-    return None if history is None else history[0]
+    by_lag = _by_lag(flow, period, NO_CHANGE_LAGS)
+    return None if by_lag is None else no_change_forecast(by_lag)
 
 
 def trend(flow: Mapping[str, float | None], period: str) -> float | None:
     """Least-squares line through R(t-12) ... R(t-1), extended to t, cut at zero."""
-    history = _history(flow, period, range(12, 0, -1))
-    if history is None:
-        return None
-    n = len(history)
-    xs = range(1, n + 1)
-    mean_x = sum(xs) / n
-    mean_y = sum(history) / n
-    slope = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, history)) / sum(
-        (x - mean_x) ** 2 for x in xs
-    )
-    return max(0.0, mean_y + slope * (n + 1 - mean_x))
+    by_lag = _by_lag(flow, period, TREND_LAGS)
+    return None if by_lag is None else trend_forecast(by_lag)
 
 
 def seasonal(flow: Mapping[str, float | None], period: str) -> float | None:
     """R(t-12) x sum R(t-3..t-1) / sum R(t-15..t-13); no change on a zero denominator."""
-    history = _history(flow, period, [12, 3, 2, 1, 15, 14, 13])
-    if history is None:
-        return None
-    year_ago, recent, earlier = history[0], sum(history[1:4]), sum(history[4:7])
-    if earlier == 0:
-        return no_change(flow, period)
-    return year_ago * recent / earlier
+    by_lag = _by_lag(flow, period, SEASONAL_LAGS)
+    return None if by_lag is None else seasonal_forecast(by_lag)
 
 
 FORECASTS: dict[str, Callable[[Mapping[str, float | None], str], float | None]] = {

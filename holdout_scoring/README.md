@@ -166,7 +166,7 @@ counts in its pool but is not averaged. Every id must be in `clusters.csv`.
 | Module | Rule |
 |---|---|
 | `shares.py` | 1.1(b) share error in percentage points; remaining cells; ME2 pool (sum over cells / cells); crude on the three-source split. A crude cell averages over three sources and the others over four, so the same total share distance weighs 4/3 as much in a crude cell |
-| `baselines.py` | no change, trend (cut at zero), seasonal (zero denominator → no change) |
+| `baselines.py` | no change, trend (cut at zero), seasonal (zero denominator → no change); the arithmetic is `baseline_forecasts/`, shared with the stage-1 comparator and frozen with it |
 | `bootstrap.py` | SS3: circular blocks of three, shared month draws, runs resampled, empty replicates redrawn and counted; 1.6's months-only version (2,000 replicates by default) |
 | `confirmatory.py` | re-anchored C1 and C2, Holm (97.5% then 95%), 12-month minimum, sign condition without pipeline gas, 1.4(b) for C2; secondary versions per series, sub-period and series × sub-period with TM3's label; free-running C2 as a secondary result |
 | `forecasts.py` | BA3 base rate from the six-interaction history; Brier and log scores |
@@ -216,6 +216,12 @@ owner can confirm or change it before stage 1 closes.
     on time (the three H1 clusters); T6 and R9, whose text is already late,
     are counted once, under "text after window start". This gives plan ME8's
     counts (11, 7, 8, 5).
+12. **Seasonal needs `R(t−12)` even when it falls back to no change.** When the
+    year-earlier three months sum to zero, seasonal equals no change (BA2), but
+    `R(t−12)` must still be present, or the cell is refused. This is what the
+    stage-1 comparator did (it marked such a month unavailable); the two
+    modules share `baseline_forecasts/` and a test checks they need the same
+    input months.
 
 ## Not built
 

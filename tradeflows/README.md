@@ -476,7 +476,10 @@ drift).
 
 `tradeflows/comparator.py` chooses and freezes the baseline that C1 compares the
 country adapters with (holdout plan 7.3 BA1 and BA2; ADR 0038 item 3). Its docstring
-states the rules. The result is no change for all five of China's series
+states the rules. The baseline arithmetic lives in `baseline_forecasts/`, which the
+holdout scorer imports too; it is frozen with the record, and its tests pin exact
+outputs of the stage-1 code, so a change to a formula fails them even without the
+snapshot. The result is no change for all five of China's series
 ([record](../docs/research/probe-results/2026-11-05-primary-comparator.md)).
 
 ```bash
