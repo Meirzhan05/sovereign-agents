@@ -83,6 +83,7 @@ from sovereign_agents.trace import (
     StaleRunError,
     encode_trace,
     ensure_not_ahead_of_disk,
+    read_limit,
     read_trace_bytes,
     resolve_runs_dir,
     run_lock,
@@ -492,8 +493,11 @@ with st.sidebar:
 
             def load_uploaded() -> None:
                 assert uploaded_run is not None
-                if uploaded_run.size > MAX_TRACE_BYTES:
-                    raise ValueError("Run exceeds the 25 MB import limit.")
+                if uploaded_run.size > read_limit():
+                    raise ValueError(
+                        f"Run exceeds the {read_limit() // 1_000_000} MB import limit "
+                        f"({MAX_TRACE_BYTES // 1_000_000} MB before version 10)."
+                    )
                 raw = uploaded_run.getvalue()
                 text = raw.decode("utf-8")
                 st.session_state["episode"] = load_live_replay(text)
@@ -531,8 +535,9 @@ with st.sidebar:
     # Shown under the folded settings, so a disabled Initialize always has a visible reason.
     settings_error: str | None = None
     with settings:
-        # Version 8 stays the new-run default; version 9 is an explicit choice
-        # (ADRs 0032 and 0033). Making 9 the default is an owner decision.
+        # Version 8 stays the new-run default; version 9 (ADRs 0032 and 0033)
+        # and version 10 (ADR 0040) are explicit choices. Changing the default
+        # is an owner decision.
         world_version = st.selectbox(
             "World",
             list(NEW_RUN_CONFIG_VERSIONS),
@@ -541,6 +546,7 @@ with st.sidebar:
             format_func=lambda value: {
                 8: "Current world (version 8)",
                 9: "Real-shaped world with storage limits (version 9)",
+                10: "Real-shaped world with commodity phases (version 10)",
             }[value],
         )
         configuration_upload = st.file_uploader("Economic configuration JSON", type=["json"])

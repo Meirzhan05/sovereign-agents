@@ -15,8 +15,8 @@ from typing import Any
 from .episode import EpisodeController
 from .trace import read_trace_text
 
-# Rules a new run may use: version 8 (default) and the selectable version 9.
-CURRENT_RULES = frozenset({("M4", 8), ("M4", 9)})
+# Rules a new run may use: version 8 (default) and the selectable versions 9 and 10.
+CURRENT_RULES = frozenset({("M4", 8), ("M4", 9), ("M4", 10)})
 
 
 def summarize_recording(path: Path) -> dict[str, Any] | None:

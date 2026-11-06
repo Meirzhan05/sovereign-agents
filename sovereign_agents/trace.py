@@ -19,7 +19,28 @@ if sys.platform == "win32":  # pragma: no cover - the owner's platform is POSIX
 else:
     import fcntl
 
+# Versions 1-9 keep the 25 MB limit.
 MAX_TRACE_BYTES = 25_000_000
+# Version 10 (ADR 0040) records about four times the requests per round, and a
+# 26-round run with five commodities and maximum-length model text is projected
+# at about 210 MB; 320 MB adds about half again. STATUS.md has the arithmetic.
+MAX_PHASE_TRACE_BYTES = 320_000_000
+_PHASE_SCHEMA_VERSIONS = (10,)
+
+
+def trace_limit(schema_version: Any) -> int:
+    """Size limit of a recording of this schema version (read at call time)."""
+    return MAX_PHASE_TRACE_BYTES if schema_version in _PHASE_SCHEMA_VERSIONS else MAX_TRACE_BYTES
+
+
+def read_limit() -> int:
+    """Readers cannot know a file's version before parsing it, so they accept the
+    largest limit; validation then applies the recording's own limit."""
+    return max(MAX_TRACE_BYTES, MAX_PHASE_TRACE_BYTES)
+
+
+def limit_message(limit: int) -> str:
+    return f"trace is missing or exceeds the {limit // 1_000_000} MB limit"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -62,10 +83,11 @@ def read_trace_bytes(path: Path) -> bytes:
     bounded file from an oversized one without loading an attacker-controlled
     recording into memory.
     """
+    bound = read_limit()
     with Path(path).open("rb") as handle:
-        raw = handle.read(MAX_TRACE_BYTES + 1)
-    if len(raw) > MAX_TRACE_BYTES:
-        raise ValueError("trace is missing or exceeds the 25 MB limit")
+        raw = handle.read(bound + 1)
+    if len(raw) > bound:
+        raise ValueError(limit_message(bound))
     return raw
 
 
@@ -81,12 +103,18 @@ class TraceStore:
         self.directory = Path(directory)
 
     def save(self, run_id: str, snapshot: dict[str, Any]) -> Path:
-        return self.save_encoded(run_id, encode_trace(snapshot))
+        return self.save_encoded(
+            run_id, encode_trace(snapshot), limit=trace_limit(snapshot.get("schema_version"))
+        )
 
-    def save_encoded(self, run_id: str, encoded: str) -> Path:
-        """Atomically write an already encoded snapshot within the size limit."""
-        if len(encoded.encode("utf-8")) > MAX_TRACE_BYTES:
-            raise ValueError("trace is missing or exceeds the 25 MB limit")
+    def save_encoded(self, run_id: str, encoded: str, *, limit: int | None = None) -> Path:
+        """Atomically write an already encoded snapshot within the size limit.
+
+        ``limit`` defaults to the version 1-9 limit; version 10 passes its own.
+        """
+        limit = MAX_TRACE_BYTES if limit is None else limit
+        if len(encoded.encode("utf-8")) > limit:
+            raise ValueError(limit_message(limit))
         self.directory.mkdir(parents=True, exist_ok=True)
         path = self.directory / f"{run_id}.json"
         fd, temporary_name = tempfile.mkstemp(

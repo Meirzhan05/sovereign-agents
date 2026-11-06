@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from . import trace as trace_limits
 from .config import (
     EpisodeConfig,
     M1CountryConfig,
@@ -23,6 +24,7 @@ from .config import (
     M4EpisodeConfig,
     M4FullNotebookEpisodeConfig,
     M4NotebookEpisodeConfig,
+    M4PhasesEpisodeConfig,
     M4WorldEpisodeConfig,
     config_from_dict,
     validate_reproducible_external_events,
@@ -49,13 +51,22 @@ from .providers import (
 )
 from .recovery import automatic_retry_delay, validate_provider_diagnostics
 from .trace import MAX_TRACE_BYTES, TraceStore, encode_trace, read_trace_text
-from .versions import M4_PROMPT_KEYS, NOTEBOOK_SCHEMA_VERSIONS, PROMPT_VERSIONS
+from .versions import (
+    M4_PROMPT_KEYS,
+    NOTEBOOK_SCHEMA_VERSIONS,
+    PHASE_SCHEMA_VERSIONS,
+    PROMPT_VERSIONS,
+)
 
 # Room kept in the trace for a dispatched request's response before the request
 # is sent, so that its paid result can still be checkpointed under the limit.
 CHECKPOINT_RESPONSE_RESERVE_BYTES = 1_000_000
 CHECKPOINT_FAILURE_MESSAGE = (
     "The run checkpoint could not be saved within the 25 MB trace limit. "
+    "No further model request is sent; earlier saved progress and spending are preserved."
+)
+PHASE_CHECKPOINT_FAILURE_MESSAGE = (
+    "The run checkpoint could not be saved within the 320 MB version 10 trace limit. "
     "No further model request is sent; earlier saved progress and spending are preserved."
 )
 UNSAVABLE_TEXT_MESSAGE = (
@@ -74,6 +85,34 @@ _MALFORMED_TRACE_ERRORS = (
     OverflowError,
     RecursionError,
     AssertionError,
+)
+
+# Version 10 (ADR 0040) observation text. Earlier versions keep their own.
+SKIPPED_SLOT_EXPLANATION = "Engine skip: the slot's only legal action was HOLD; no request was sent."
+PHASE_ROUND_PROTOCOL = (
+    "production once; one phase per commodity in the round's phase order, then a domestic phase; "
+    "in a commodity phase countries take slots in passes in the phase's country order, and an "
+    "offer earns another slot in the next pass while HOLD ends the country's phase; responses "
+    "settle immediately; then consumption"
+)
+PHASE_OFFER_LIMIT = "at most one offer per partner per commodity per round"
+PHASE_ROUND_TRIP_RULE = (
+    "after a settled trade with a partner in a commodity this round, neither country may start "
+    "a trade on the opposite side with the other in that commodity this round"
+)
+PHASE_HISTORY_SCOPE = (
+    "commodity slots and their responses: last six own interactions in the slot's commodity, "
+    "plus own interactions earlier this round in other commodities; domestic slot: last six "
+    "own interactions overall"
+)
+COMMODITY_SLOT_OBJECTIVE = (
+    "Choose one offer in this commodity or HOLD. Evaluate trades by expected immediate payoff "
+    "relative to HOLD using the exact forecasts. An offer earns another slot in this commodity "
+    "in the next pass; HOLD ends your turns in this commodity this round."
+)
+DOMESTIC_SLOT_OBJECTIVE = (
+    "Choose one domestic investment or HOLD. Evaluate investment over the remaining finite "
+    "episode horizon; it no longer replaces a trade."
 )
 
 
@@ -117,8 +156,11 @@ class EpisodeController:
         self.has_notebooks = isinstance(self.config, M4NotebookEpisodeConfig)
         self.has_round_feedback = isinstance(self.config, M4FullNotebookEpisodeConfig)
         self.has_world_rules = isinstance(self.config, M4WorldEpisodeConfig)
+        # ADR 0040: commodity phases replace the single primary turn (version 10).
+        self.has_phases = isinstance(self.config, M4PhasesEpisodeConfig)
         self.schema_version = (
-            9 if self.has_world_rules
+            10 if self.has_phases
+            else 9 if self.has_world_rules
             else 8 if self.has_round_feedback else 7 if self.has_notebooks
             else 6 if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing"
             else 5 if self.is_m4
@@ -210,6 +252,9 @@ class EpisodeController:
         self._turn_index = 0
         self._turn_order: list[str] = []
         self._current_turn: dict[str, Any] | None = None
+        # Version 10: the slot being run, rebuilt from the recorded turns.
+        self._slot: Any | None = None
+        self._reset_phase_caches()
         self._budget_snapshot: dict[str, Any] = {}
         self._request_country: str | None = None
         self._progress_callback: Callable[[dict[str, Any]], None] | None = None
@@ -427,7 +472,25 @@ class EpisodeController:
         value["metrics"] = metrics
         return value
 
-    def _snapshot_without_metrics(self) -> dict[str, Any]:
+    def _encoded_snapshot(self) -> str:
+        """Encode the snapshot ``snapshot()`` would return, without copying state.
+
+        Checkpoints only read the state, so they encode a view of it. The bytes
+        are the same; skipping the two deep copies matters for long version 10
+        runs, whose checkpoints otherwise cost time proportional to the trace.
+        """
+        view = self._snapshot_without_metrics(copy=False)
+        metrics: dict[str, Any] = {}
+        try:
+            from .evaluation import measure
+
+            metrics = measure(view)
+        except (ImportError, AttributeError):
+            metrics = {}
+        return encode_trace({**view, "metrics": metrics})
+
+    def _snapshot_without_metrics(self, *, copy: bool = True) -> dict[str, Any]:
+        clone: Callable[[Any], Any] = deepcopy if copy else (lambda value: value)
         budget = (
             self.ledger.snapshot()
             if self.ledger is not None and hasattr(self.ledger, "snapshot")
@@ -441,26 +504,27 @@ class EpisodeController:
             "source_mode": self.source_mode,
             "mode": self.mode,
             "model_id": getattr(self.adapter, "model_id", None),
-            "metadata": deepcopy(self.trace_metadata),
+            "metadata": clone(self.trace_metadata),
             "config": self.config.as_dict(),
-            "countries": deepcopy(self.countries),
-            "histories": deepcopy(self.histories),
+            "countries": clone(self.countries),
+            "histories": clone(self.histories),
             "round": self.round,
             "stage": self.stage,
             "status": self.status,
-            "error": deepcopy(self.error),
-            "turns": deepcopy(self.turns),
-            "rounds": deepcopy(self.rounds),
-            "requests": deepcopy(self.requests),
-            "events": deepcopy(self.events),
-            "pending": deepcopy(self.pending),
-            "budget": deepcopy(budget),
+            "error": clone(self.error),
+            "turns": clone(self.turns),
+            "rounds": clone(self.rounds),
+            "requests": clone(self.requests),
+            "events": clone(self.events),
+            "pending": clone(self.pending),
+            "budget": clone(budget),
             "turn_order": list(self._turn_order),
+            **({"slot_sequence": self._slot_sequence()} if self.has_phases else {}),
             "operation_ids": sorted(self._seen_operations),
             **({
-                "notebooks": deepcopy(self.notebooks),
-                "notebook_revisions": deepcopy(self.notebook_revisions),
-                "notebook_queue": deepcopy(self.notebook_queue),
+                "notebooks": clone(self.notebooks),
+                "notebook_revisions": clone(self.notebook_revisions),
+                "notebook_queue": clone(self.notebook_queue),
             } if self.has_notebooks else {}),
             **({"economic_rounds_completed": len(self.rounds),
                 "notebook_rounds_completed": sum(event["type"] == "round_feedback_completed" for event in self.events)}
@@ -567,7 +631,14 @@ class EpisodeController:
         return self.snapshot()
 
     def _set_checkpoint_error(self) -> None:
-        self._set_error(ModelFailure(CHECKPOINT_FAILURE_MESSAGE, model="engine", category="engine"))
+        self._set_error(ModelFailure(self._checkpoint_failure_message(), model="engine", category="engine"))
+
+    def _trace_limit(self) -> int:
+        """This run's trace size limit: 25 MB, or the version 10 limit."""
+        return trace_limits.MAX_PHASE_TRACE_BYTES if self.has_phases else MAX_TRACE_BYTES
+
+    def _checkpoint_failure_message(self) -> str:
+        return PHASE_CHECKPOINT_FAILURE_MESSAGE if self.has_phases else CHECKPOINT_FAILURE_MESSAGE
 
     def _persist_final_checkpoint(self) -> None:
         """Save the operation's final state; a failed save becomes an error state."""
@@ -577,7 +648,7 @@ class EpisodeController:
             if self.status != "error":
                 self._set_checkpoint_error()
             elif self.error is not None:
-                self.error["message"] = CHECKPOINT_FAILURE_MESSAGE
+                self.error["message"] = self._checkpoint_failure_message()
         except UnicodeEncodeError:
             # Text outside the model results (a configuration field) cannot be encoded.
             # Nothing was saved; keep the engine error already shown, or add one.
@@ -638,6 +709,17 @@ class EpisodeController:
             return True
         if not self.is_m1 or not self._round_started:
             return False
+        if self.has_phases:
+            target = self._phase_interruption_target()
+            if target is None:
+                return False
+            self.stage, self._request_country, self._current_turn = target
+            self._failed_request_recorded = False
+            self._set_error(
+                ModelFailure(INTERRUPTION_MESSAGE, model="engine", category="interruption"),
+                interrupted=True,
+            )
+            return True
         if self._current_turn is None and self._turn_index < len(self._turn_order):
             # A turn-boundary interruption resumes at the next actor's first stage.
             self._current_turn = self._new_turn(self._turn_order[self._turn_index])
@@ -688,6 +770,43 @@ class EpisodeController:
             interrupted=True,
         )
         return True
+
+    def _phase_interruption_target(self) -> tuple[str, str, dict[str, Any]] | None:
+        """Version 10: the next model stage to flag, without changing state when none.
+
+        Returns ``(stage, country, current_turn)`` and enters the slot. A slot
+        that would be skipped has no model stage, so an interruption before it
+        records nothing and leaves the controller unchanged.
+        """
+        slot = self._next_slot()
+        current = self._current_turn
+        if slot is None or (current is not None and current.get("slot_id") != slot.slot_id):
+            return None
+        if current is None:
+            current = self._new_slot_turn(slot)
+        target: tuple[str, str] | None
+        if not current.get("forecast_committed"):
+            offers = current["offers"] or self._turn_menu(current)
+            if not any(action != "HOLD" for action in offers):
+                return None
+            current = {**current, "offers": offers}
+            target = ("select" if current["phase"] == "domestic" else "forecast"), current["actor"]
+        elif current.get("choice") is None:
+            target = "select", current["actor"]
+        else:
+            action = current["choice"]["action_id"]
+            if (
+                action == "HOLD"
+                or current["offers"][action].get("kind") == "investment"
+                or current.get("executed") is not None
+            ):
+                return None
+            if (current.get("response") or {}).get("decision") == "COUNTER":
+                target = "respond", current["actor"]
+            else:
+                target = "respond", current["offers"][action]["partner"]
+        self._enter_slot(slot)
+        return target[0], target[1], current
 
     def _save_if_valid(self) -> bool:
         """Persist the current snapshot only when it validates as a recording."""
@@ -1219,8 +1338,9 @@ class EpisodeController:
 
     @classmethod
     def _validated_snapshot_unchecked(cls, text: str) -> dict[str, Any]:
-        if not isinstance(text, str) or len(text.encode("utf-8")) > MAX_TRACE_BYTES:
-            raise ValueError("trace is missing or exceeds the 25 MB limit")
+        size = len(text.encode("utf-8")) if isinstance(text, str) else None
+        if size is None or size > trace_limits.read_limit():
+            raise ValueError(trace_limits.limit_message(trace_limits.read_limit()))
 
         def reject_constant(value: str) -> None:
             raise ValueError(f"invalid numeric constant {value}")
@@ -1229,6 +1349,11 @@ class EpisodeController:
             snapshot = json.loads(text, parse_constant=reject_constant)
         except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
             raise ValueError("trace is not valid JSON") from exc
+        # Each version keeps its own limit: 25 MB for versions 1-9.
+        version = snapshot.get("schema_version") if isinstance(snapshot, dict) else None
+        limit = trace_limits.MAX_PHASE_TRACE_BYTES if version in PHASE_SCHEMA_VERSIONS else MAX_TRACE_BYTES
+        if size > limit:
+            raise ValueError(trace_limits.limit_message(limit))
         if _ESCAPED_SURROGATE.search(text):
             # An escaped lone surrogate parses, but the recording could never be saved
             # or downloaded. A valid escaped pair decodes to one character and passes.
@@ -1236,6 +1361,16 @@ class EpisodeController:
                 encode_trace(snapshot).encode("utf-8")
             except (TypeError, ValueError) as exc:
                 raise ValueError("trace contains text that cannot be saved") from exc
+        if isinstance(snapshot, dict) and snapshot.get("schema_version") in PHASE_SCHEMA_VERSIONS:
+            validate_snapshot_policy(snapshot)
+            from .phases_trace import validate_phases_snapshot
+
+            validated = validate_phases_snapshot(snapshot)
+            if validated.get("source_mode") == "live":
+                phases_config = config_from_dict(validated["config"])
+                assert isinstance(phases_config, M4PhasesEpisodeConfig)
+                validate_reproducible_external_events(phases_config)
+            return cls._validate_provider_provenance(validated)
         if isinstance(snapshot, dict) and snapshot.get("schema_version") in NOTEBOOK_SCHEMA_VERSIONS:
             validate_snapshot_policy(snapshot)
             from .notebook_trace import validate_notebook_snapshot
@@ -1556,6 +1691,7 @@ class EpisodeController:
         self.status = snapshot.get("status", "ready")
         self.error = deepcopy(snapshot.get("error"))
         self.turns = deepcopy(snapshot.get("turns", []))
+        self._reset_phase_caches()
         self.rounds = deepcopy(snapshot.get("rounds", []))
         self.requests = deepcopy(snapshot.get("requests", []))
         self.events = deepcopy(snapshot.get("events", []))
@@ -1622,7 +1758,9 @@ class EpisodeController:
             return
         if not self._round_started:
             self._start_round()
-        while self._turn_index < len(self._turn_order):
+        if self.has_phases:
+            self._run_phase_slots()
+        while not self.has_phases and self._turn_index < len(self._turn_order):
             actor = self._turn_order[self._turn_index]
             if self._current_turn is None or self._current_turn.get("actor") != actor:
                 self._current_turn = self._new_turn(actor)
@@ -1738,6 +1876,15 @@ class EpisodeController:
         self._turn_order = order[offset:] + order[:offset]
         self._round_started = True
         self._turn_index = 0
+        if self.has_phases:
+            from .phases import phase_order
+
+            assert isinstance(self.config, M4PhasesEpisodeConfig)
+            self.events.append(
+                {"type": "production", "round": self.round, "order": list(self._turn_order),
+                 "phase_order": phase_order(self.config, self.round)}
+            )
+            return
         self.events.append(
             {"type": "production", "round": self.round, "order": list(self._turn_order)}
         )
@@ -1819,13 +1966,267 @@ class EpisodeController:
             ),
         }
 
+    # Version 10 commodity phases (ADR 0040) ---------------------------------
+
+    def _round_turns(self) -> list[dict[str, Any]]:
+        """Completed turns of the current round, in order."""
+        index = len(self.turns)
+        while index > 0 and self.turns[index - 1]["round"] == self.round:
+            index -= 1
+        return self.turns[index:]
+
+    def _reset_phase_caches(self) -> None:
+        """Derived version 10 lookups; rebuilt lazily from ``self.turns``."""
+        # (round, completed slots this round, last slot ID) -> next slot.
+        self._slot_cache: dict[tuple[int, int, str | None], Any] = {}
+        # (country, commodity) -> indices of its trade turns in ``self.turns``.
+        self._history_index: dict[tuple[str, str], list[int]] = {}
+        self._history_indexed = 0
+
+    def _next_slot(self) -> Any:
+        from .phases import next_slot
+
+        assert isinstance(self.config, M4PhasesEpisodeConfig)
+        done = self._round_turns()
+        key = (self.round, len(done), done[-1]["slot_id"] if done else None)
+        if key not in self._slot_cache:
+            if len(self._slot_cache) > 64:
+                self._slot_cache.clear()
+            self._slot_cache[key] = next_slot(self.config, self.round, done)
+        return self._slot_cache[key]
+
+    def _enter_slot(self, slot: Any) -> None:
+        self._slot = slot
+        self._turn_order = list(slot.country_order)
+
+    def _slot_sequence(self) -> list[str]:
+        """Slot IDs of the current round: completed slots, then the pending one."""
+        if not self._round_started:
+            return []
+        sequence = [turn["slot_id"] for turn in self._round_turns()]
+        if self._current_turn is not None and self._current_turn.get("slot_id") not in sequence:
+            sequence.append(self._current_turn["slot_id"])
+        return sequence
+
+    def _new_slot_turn(self, slot: Any) -> dict[str, Any]:
+        return {
+            **self._new_turn(slot.actor),
+            "slot_id": slot.slot_id,
+            "phase": slot.phase,
+            "phase_index": slot.phase_index,
+            "pass": slot.pass_number,
+            "skipped": None,
+        }
+
+    def _slot_event_fields(self, turn: dict[str, Any]) -> dict[str, Any]:
+        return {"slot_id": turn["slot_id"]} if self.has_phases else {}
+
+    def _turn_menu(self, turn: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        """The legal menu of a turn; version 10 restricts it to the slot."""
+        offers = self._legal_offers(turn["actor"])
+        if not self.has_phases:
+            return offers
+        from .phases import DOMESTIC_PHASE, domestic_menu, slot_menu
+
+        if turn["phase"] == DOMESTIC_PHASE:
+            return domestic_menu(offers)
+        return slot_menu(turn["actor"], turn["phase"], offers, self._round_turns())
+
+    def _skip_slot(self, turn: dict[str, Any]) -> bool:
+        """Record a slot whose only legal action is HOLD as skipped (no request)."""
+        from .phases import DOMESTIC_PHASE, SKIP_NO_AFFORDABLE_INVESTMENT, SKIP_NO_LEGAL_TRADE
+
+        if any(action != "HOLD" for action in turn["offers"]):
+            return False
+        reason = (
+            SKIP_NO_AFFORDABLE_INVESTMENT if turn["phase"] == DOMESTIC_PHASE else SKIP_NO_LEGAL_TRADE
+        )
+        turn.update(
+            skipped=reason,
+            forecasts={},
+            forecast_committed=True,
+            choice={"action_id": "HOLD", "explanation": SKIPPED_SLOT_EXPLANATION,
+                    **({"message": ""} if self.is_m3 else {})},
+            response={"decision": "HOLD", "explanation": "No offer was made."},
+            executed=False,
+            comparator=None,
+            chosen_probability=None,
+            after=deepcopy(self.countries),
+        )
+        self.events.append({"type": "slot_skipped", "round": self.round, "actor": turn["actor"],
+                            "slot_id": turn["slot_id"], "reason": reason})
+        self.stage = "ready"
+        self._notify_progress()
+        return True
+
+    def _run_phase_slots(self) -> None:
+        """Run the round's remaining slots, revising notebooks at each phase end."""
+        while (slot := self._next_slot()) is not None:
+            self._enter_slot(slot)
+            if self._current_turn is None or self._current_turn.get("slot_id") != slot.slot_id:
+                self._current_turn = self._new_slot_turn(slot)
+            self._run_turn(self._current_turn)
+            self.turns.append(deepcopy(self._current_turn))
+            self._append_histories(self._current_turn)
+            following = self._next_slot()
+            if self.has_notebooks and (following is None or following.phase != slot.phase):
+                self.notebook_queue = self._phase_end_queue(slot)
+            self._current_turn = None
+            self._turn_index += 1
+            self._persist_checkpoint()
+            self._revise_pending_notebooks()
+
+    def _phase_end_queue(self, slot: Any) -> list[dict[str, Any]]:
+        """ADR 0040: one revision per participant at the end of each phase."""
+        from .phases import phase_participants
+
+        phase_turns = [turn for turn in self._round_turns() if turn["phase"] == slot.phase]
+        queue = []
+        for code in phase_participants(phase_turns, slot.country_order):
+            evidence_id = f"phase-end:{self.round}:{slot.phase}:{code}"
+            trigger = {"evidence_id": evidence_id, "kind": "phase_end", "round": self.round,
+                       "actor": code, "action_id": "PHASE_END", "phase": slot.phase}
+            queue.append({"country": code, "trigger": trigger,
+                          "operation_id": f"notebook:{evidence_id}:{code}"})
+        return queue
+
+    def _observation_history(self, country: str) -> list[dict[str, Any]]:
+        """History shown in an economic request.
+
+        Version 10 commodity slots show the country's last six interactions in
+        the slot's commodity (ADR 0040); every other request shows the last six
+        overall, as before.
+        """
+        slot = self._slot
+        if not self.has_phases or slot is None or slot.domestic:
+            return self.histories[country]
+        from .m3_inputs import histories_from_turns
+
+        for index in range(self._history_indexed, len(self.turns)):
+            terms = self._initiated_terms(self.turns[index])
+            if terms is not None:
+                for code in (self.turns[index]["actor"], terms["partner"]):
+                    self._history_index.setdefault((code, terms["resource"]), []).append(index)
+        self._history_indexed = len(self.turns)
+        selected = self._history_index.get((country, slot.phase), [])[-self.config.max_history:]
+        codes = list(self.countries)
+        return [
+            histories_from_turns([self.turns[index]], codes, self.config.max_history)[country][0]
+            for index in selected
+        ]
+
+    def _recent_histories(self) -> dict[str, list[dict[str, Any]]]:
+        """``m3_inputs.histories_from_turns`` over all turns, built from the end.
+
+        Each country keeps its last ``max_history`` entries, so scanning back
+        until every country is full gives the same result in time independent
+        of the run's length (version 10 has many slots per round).
+        """
+        from .m3_inputs import histories_from_turns
+
+        codes = list(self.countries)
+        limit = self.config.max_history
+        collected: dict[str, list[dict[str, Any]]] = {code: [] for code in codes}
+        for turn in reversed(self.turns):
+            if all(len(entries) >= limit for entries in collected.values()):
+                break
+            for code, entries in histories_from_turns([turn], codes, limit).items():
+                if entries and len(collected[code]) < limit:
+                    collected[code].append(entries[0])
+        return {code: list(reversed(entries)) for code, entries in collected.items()}
+
+    @staticmethod
+    def _initiated_terms(turn: dict[str, Any]) -> dict[str, Any] | None:
+        from .phases import initiated_offer
+
+        return initiated_offer(turn)
+
+    def _same_round_interactions(self, country: str, commodity: str) -> list[dict[str, Any]]:
+        """Own interactions earlier this round in other commodities, compact (ADR 0040)."""
+        result = []
+        for turn in self._round_turns():
+            terms = self._initiated_terms(turn)
+            if terms is None or terms["resource"] == commodity:
+                continue
+            initiator, partner = turn["actor"], terms["partner"]
+            if country not in (initiator, partner):
+                continue
+            # The last terms the country saw: settled terms, else a counter, else the offer.
+            if turn.get("executed") is True and turn.get("final_offer"):
+                used, shown = turn["final_offer"], "settled"
+            elif turn.get("counter_offer"):
+                used, shown = turn["counter_offer"], "counter_offer"
+            else:
+                used, shown = terms, "original_offer"
+            buyer = initiator if terms["direction"] == "BUY" else partner
+            result.append({
+                "commodity": terms["resource"],
+                "partner": partner if country == initiator else initiator,
+                "role": "initiator" if country == initiator else "recipient",
+                "side": "buyer" if buyer == country else "seller",
+                "quantity": used["quantity"],
+                "unit_price": used["unit_price"],
+                "payment": used["payment"],
+                "terms": shown,
+                "executed": turn.get("executed") is True,
+            })
+        return result
+
+    def _decorate_slot_observation(
+        self, value: dict[str, Any], country: str, stage: str
+    ) -> dict[str, Any]:
+        """Add the version 10 slot, history-scope and protocol fields to an observation."""
+        slot = self._slot
+        if not self.has_phases or slot is None:
+            return value
+        value["turn"] = {
+            "round": self.round,
+            "phase": slot.phase,
+            "phase_number": slot.phase_index + 1,
+            "phase_order": [*slot.phase_order, "domestic"],
+            "country_order": list(slot.country_order),
+            "position": slot.country_order.index(slot.actor) + 1,
+            "actor": slot.actor,
+        }
+        if country == slot.actor:
+            # The pass number tells how many offers the slot's actor already made
+            # in this commodity, so only the actor sees it (and the slot ID).
+            value["turn"].update(**{"pass": slot.pass_number, "slot_id": slot.slot_id})
+        rules = value["rules"]
+        rules["action_policy"] = "commodity_phases"
+        rules["round_protocol"] = PHASE_ROUND_PROTOCOL
+        rules["offer_limit"] = PHASE_OFFER_LIMIT
+        rules["round_trip_rule"] = PHASE_ROUND_TRIP_RULE
+        rules["history_scope"] = PHASE_HISTORY_SCOPE
+        if slot.domestic:
+            if stage == "select":
+                value["objective"] = DOMESTIC_SLOT_OBJECTIVE
+                value["investment_objective"]["action_budget"] = (
+                    "one investment in the domestic slot; trade offers use the commodity phases"
+                )
+            return value
+        value["same_round_interactions"] = self._same_round_interactions(country, slot.phase)
+        if stage == "select":
+            value["objective"] = COMMODITY_SLOT_OBJECTIVE
+            value.pop("investment_objective", None)
+        return value
+
     def _run_turn(self, turn: dict[str, Any]) -> None:
         actor = turn["actor"]
-        legal = turn["offers"] if turn.get("forecast_committed") else self._legal_offers(actor)
+        legal = turn["offers"] if turn.get("forecast_committed") else self._turn_menu(turn)
         turn["offers"] = legal
         from .m2_rules import trade_actions
 
         trade_menu = trade_actions(legal)
+        if self.has_phases and not turn.get("forecast_committed") and self._skip_slot(turn):
+            return
+        domestic = self.has_phases and turn.get("phase") == "domestic"
+        if domestic and not turn.get("forecast_committed", False):
+            # ADR 0040: the domestic slot has no forecast and no comparator.
+            turn["forecasts"] = {}
+            turn["forecast_committed"] = True
+            self._persist_checkpoint()
+            self._notify_progress()
         if not turn.get("forecast_committed", False):
             self.stage = "forecast"
             self._notify_progress()
@@ -1851,7 +2252,8 @@ class EpisodeController:
             turn["forecast_committed"] = True
             if any(action != "HOLD" for action in trade_menu):
                 self.events.append(
-                    {"type": "forecast_committed", "round": self.round, "actor": actor}
+                    {"type": "forecast_committed", "round": self.round, "actor": actor,
+                     **self._slot_event_fields(turn)}
                 )
             self._persist_checkpoint()
             self._notify_progress()
@@ -1869,7 +2271,7 @@ class EpisodeController:
             chosen = choice["action_id"]
             turn["comparator"] = (
                 None
-                if legal[chosen].get("kind") == "investment"
+                if legal[chosen].get("kind") == "investment" or domestic
                 else selection_reference(trade_menu, turn["forecasts"], chosen)
             )
             turn["chosen_probability"] = turn["forecasts"].get(chosen)
@@ -1987,7 +2389,7 @@ class EpisodeController:
                 self.config,
                 recipient,
                 self.countries[recipient],
-                self.histories[recipient],
+                self._observation_history(recipient),
                 self.round,
                 self._turn_index,
                 self._turn_order,
@@ -2000,6 +2402,7 @@ class EpisodeController:
                 counter_offers=turn.get("counter_offers"),
                 prior_messages=turn.get("messages"),
             )
+            observation = self._decorate_slot_observation(observation, recipient, "respond")
             result, response = self._validated_stage(
                 "respond",
                 recipient,
@@ -2070,7 +2473,7 @@ class EpisodeController:
             self.config,
             initiator,
             self.countries[initiator],
-            self.histories[initiator],
+            self._observation_history(initiator),
             self.round,
             self._turn_index,
             self._turn_order,
@@ -2083,6 +2486,7 @@ class EpisodeController:
             counter_offer=counter,
             prior_messages=turn.get("messages"),
         )
+        observation = self._decorate_slot_observation(observation, initiator, "respond")
         result, final_response = self._validated_stage(
             "respond",
             initiator,
@@ -2332,17 +2736,17 @@ class EpisodeController:
             from .m3_inputs import base_observation
             assert isinstance(self.config, M3EpisodeConfig)
 
-            return self._apply_observation_policy(base_observation(
+            return self._apply_observation_policy(self._decorate_slot_observation(base_observation(
                 self.config,
                 actor,
                 self.countries[actor],
-                self.histories[actor],
+                self._observation_history(actor),
                 self.round,
                 self._turn_index,
                 self._turn_order,
                 stage,
                 extra,
-            ))
+            ), actor, stage))
         if isinstance(self.config, M2EpisodeConfig):
             from .m2_inputs import base_observation as development_observation
 
@@ -2504,6 +2908,10 @@ class EpisodeController:
                         "automatic_retry": automatic_retry,
                         **({"operation_id": self.notebook_queue[0]["operation_id"]}
                            if stage == "revise_notebook" else {}),
+                        # Version 10: economic dispatches name their slot (ADR 0040).
+                        **({"slot_id": self._current_turn["slot_id"]}
+                           if self.has_phases and stage != "revise_notebook"
+                           and self._current_turn is not None else {}),
                     },
                 )
         except ModelFailure as failure:
@@ -2656,8 +3064,8 @@ class EpisodeController:
             encode_trace({"observation": observation, "schema": schema}).encode("utf-8")
         )
         projected = self._checkpoint_bytes + record_bytes + CHECKPOINT_RESPONSE_RESERVE_BYTES
-        if projected > MAX_TRACE_BYTES:
-            raise ModelFailure(CHECKPOINT_FAILURE_MESSAGE, model="engine", category="engine")
+        if projected > self._trace_limit():
+            raise ModelFailure(self._checkpoint_failure_message(), model="engine", category="engine")
 
     @classmethod
     def _preflight_failure(cls, failure: Exception) -> ModelFailure:
@@ -2855,6 +3263,9 @@ class EpisodeController:
         )
 
     def _append_histories(self, turn: dict[str, Any]) -> None:
+        if self.has_phases:
+            self.histories = self._recent_histories()
+            return
         if self.is_m3:
             from .m3_inputs import histories_from_turns
 
@@ -2957,6 +3368,7 @@ class EpisodeController:
         self._round_started = False
         self._turn_index = 0
         self._turn_order = []
+        self._slot = None
         self.pending = None
         if self.round > self.config.rounds and not self.has_round_feedback:
             self.status = "complete"
@@ -3039,9 +3451,9 @@ class EpisodeController:
             return
         self.trace_dir.mkdir(parents=True, exist_ok=True)
         self._recompute_pending()
-        encoded = encode_trace(self.snapshot())
+        encoded = self._encoded_snapshot()
         try:
-            TraceStore(self.trace_dir).save_encoded(self.run_id, encoded)
+            TraceStore(self.trace_dir).save_encoded(self.run_id, encoded, limit=self._trace_limit())
         except UnicodeEncodeError:
             raise  # unsaveable text is not a size failure; do not report it as one
         except ValueError as exc:

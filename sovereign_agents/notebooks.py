@@ -94,14 +94,18 @@ def revision_participants(turn: dict[str, Any]) -> list[str]:
 
 
 def recent_evidence(turns: list[dict[str, Any]], country: str) -> list[dict[str, Any]]:
-    result = []
-    for index, turn in enumerate(turns):
+    """The country's last six interactions, oldest first (scanned from the end)."""
+    result: list[dict[str, Any]] = []
+    for index in range(len(turns) - 1, -1, -1):
+        if len(result) == 6:
+            break
+        turn = turns[index]
         trigger = interaction_trigger(turn, index)
         if trigger is None or country not in revision_participants(turn):
             continue
         entry = histories_from_turns([turn], list(turn["before"]), 6)[country][0]
         result.append({"evidence_id": trigger["evidence_id"], "interaction": entry})
-    return result[-6:]
+    return list(reversed(result))
 
 
 def revision_observation(
@@ -124,7 +128,11 @@ def revision_observation(
         own_evidence = deepcopy(state.get("condition_changes", []))
     current_id = f"own-facts:{country}:{trigger['evidence_id']}"
     inherited = [] if previous is None else previous["evidence_refs"]
-    available = sorted(set(inherited + [item["evidence_id"] for item in recent] + [current_id]))
+    # Version 10 (ADR 0040): a phase-end revision may also cite the phase it closes.
+    phase_end = [trigger["evidence_id"]] if trigger.get("kind") == "phase_end" else []
+    available = sorted(
+        set(inherited + [item["evidence_id"] for item in recent] + [current_id] + phase_end)
+    )
     # A later round-end stage can supply own observed facts through this seam.
     for fact in own_evidence or []:
         if fact["evidence_id"] not in available:

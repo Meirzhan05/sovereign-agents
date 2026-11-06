@@ -4,11 +4,13 @@
 PR #52. **Status:** Accepted (owner decision, November 5, 2026): Option 2b
 with every recommended value in [Parameters to choose](#parameters-to-choose),
 including that 2b meets holdout plan 1.0's precondition. The new-run default
-stays open, as the table says: the owner decides it after test-world runs. No
-engine code is written yet. The documents listed under
+stays open, as the table says: the owner decides it after test-world runs.
+**Implemented November 5, 2026** as configuration and trace-schema version 10
+(`M4PhasesEpisodeConfig`, `action_policy: "commodity_phases"`, prompt
+`m4-phases-2026-11-05`), selectable and not the default; see
+[Implementation](#implementation) and `STATUS.md`. The documents listed under
 [Consequences](#consequences) (`AGENTS.md`, `GLOSSARY.md`, ADRs 0004, 0005 and
-0032) are updated with the engine version that implements it, so that they
-keep describing the implemented rules until then. Proposal B4 in the
+0032) now describe version 10 next to the earlier rules. Proposal B4 in the
 [world rulebook](../reports/Sovereign_Agents_World_Rules.html). The owner's
 Milestone 6 roadmap (a claude.ai artifact, not a repository file) lists it as
 "Write an ADR for more than one action per round, then build it". Numbered 0040
@@ -570,6 +572,27 @@ and the revisions belong in the plan once the owner decides.
 | Market step | Left to the B2 ADR | — |
 | New-run default | Owner decides after test-world runs | — |
 
+**Amended (owner decision, November 6, 2026): one balanced cycle per
+commodity.** The counter `g = (r − 1) · m + p` above balances first movers and
+pairwise precedence only with commodities pooled. With two (or four)
+commodities each commodity sees only half of the eight cycle orders: with seed
+42 over 12 rounds only Russia and China ever move first in food, and some pairs
+precede each other 9:3 within one commodity. The owner chose ("Fix them all",
+PR #58 review) a counter per commodity that advances by one per round:
+`g(r, k) = (r − 1) + ⌊2n · i(k) / m⌋`, where `i(k)` is commodity `k`'s index
+in the seeded base phase order. Over every `2n` rounds (8 with four countries)
+each commodity's phases see every order once, so in each commodity every
+country moves first twice and every pair precedes each other equally often;
+pooled over commodities the same holds. The offset keeps commodities apart
+within a round. The review's suggested offset `2n · i(k)` is zero modulo the
+cycle length and would give every commodity the same order each round.
+Recordings made under the first implementation were test runs only.
+
+**Amended (owner decision, November 6, 2026): version 10 trace limit.** About
+four times the requests per round do not fit the 25 MB trace limit. Version 10
+recordings may reach 320 MB; versions 1-9 keep 25 MB. The arithmetic is in
+`STATUS.md`.
+
 ## Consequences
 
 - **Documents to update when this ADR is accepted.** Recorded versions keep
@@ -610,3 +633,59 @@ and the revisions belong in the plan once the owner decides.
   - secrecy across phases;
   - resume mid-phase and mid-pass without duplicate effects;
   - API-free replay of every older version.
+
+## Implementation
+
+Version 10 is built on the version 9 world (ADRs 0032 and 0033) and changes
+nothing else in it. Choices the ADR left to the implementation:
+
+- **Code.** `sovereign_agents/phases.py` holds the pure schedule rules (phase
+  and country orders, passes, slot menus, the round-trip rule); the engine
+  (`EpisodeController._run_phase_slots`) runs them; `phases_trace.py`
+  validates recordings.
+- **Country order.** One balanced cycle per commodity (see the amendment under
+  [Parameters to choose](#parameters-to-choose); `phases.cycle_position`).
+- **Seeds.** The country base order is the configuration seed's shuffle that
+  every version rotates. The commodity base order is a shuffle of the commodity
+  names in name order, seeded with `"commodity-phases:<seed>"`.
+- **Domestic order.** The domestic phase uses today's round rotation of the
+  country base order. Investments do not interact, so its order does not
+  affect outcomes.
+- **Skipped slots** record `skipped: "no_legal_trade"` or
+  `"no_affordable_investment"`, a HOLD choice with an engine explanation, no
+  forecast and no comparator, and a `slot_skipped` event. A country whose
+  remaining partners are all blocked or unaffordable gets a skipped slot; a
+  country that has offered to all three partners gets no further slot.
+- **Round trips.** The menu filter is applied to the initiator only, using its
+  own settled trades with that partner in that commodity that round. Counters
+  keep the original direction, so they cannot create a round trip.
+- **History.** Commodity slots and their responses show the last six own trade
+  interactions in the slot's commodity (investments excluded) and
+  `same_round_interactions`: commodity, partner, role, own side, final terms
+  and whether it settled. The domestic slot and notebooks show the last six
+  overall.
+- **Notebooks.** A phase-end trigger `phase-end:<round>:<phase>:<country>` for
+  each participant of a completed interaction in that phase, in the phase's
+  country order; the domestic phase counts investments. Round-end feedback is
+  unchanged.
+- **Size.** A version 10 trace may reach 320 MB (`trace.MAX_PHASE_TRACE_BYTES`);
+  readers accept that size and then apply each recording's own version limit.
+  Checkpoints encode a view of the state instead of two deep copies.
+- **Trace.** Each turn adds `slot_id`, `phase`, `phase_index`, `pass` and
+  `skipped`; the snapshot adds `slot_sequence` (this round's slot IDs) and
+  keeps `turn_order` as the current phase's country order. Version 10 ledger
+  reservations carry the slot ID.
+- **Validation.** `phases_trace.validate_phases_snapshot` replays the recorded
+  model results through the engine with no model access and accepts the
+  recording only if the replay reaches exactly the recorded state at one of
+  the engine's checkpoints. Preflight refusals and interruptions are replayed
+  at their recorded request index. Independent checks then confirm the slot
+  schedule, the per-partner limit, the round-trip rule, credit conservation
+  and non-negative balances. Versions 1-9 keep their own reconstructing
+  validators.
+- **Measures.** `measure()` labels the gap scope as the commodity-slot gap
+  and adds `phases`: slot counts, skips by reason, the cross-commodity split
+  (credits paid and received, units bought and sold, unmet need per round,
+  country and commodity) and an upper bound on re-exported units,
+  `min(bought, sold)`, which also counts a country selling its own stock.
+

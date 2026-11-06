@@ -11,6 +11,7 @@ from .config import (
     M4EpisodeConfig,
     M4FullNotebookEpisodeConfig,
     M4NotebookEpisodeConfig,
+    M4PhasesEpisodeConfig,
     M4WorldEpisodeConfig,
     config_from_dict,
 )
@@ -29,8 +30,11 @@ from .notebooks import (
     revision_participants,
     validate_notebook,
 )
-from .versions import M4_PROMPT_KEYS, PROMPT_VERSIONS, ROUND_FEEDBACK_SCHEMA_VERSIONS
+from .versions import M4_PROMPT_KEYS, PROMPT_VERSIONS
 from .world_rules import strip_world_observation
+
+# Schema 10 (ADR 0040) has its own validator, ``phases_trace``.
+_FULL_NOTEBOOK_VERSIONS = (8, 9)
 
 _ECONOMIC_STAGES = {"forecast", "select", "respond"}
 _ECONOMIC_EVENTS = {
@@ -1402,7 +1406,7 @@ def _validate_full_notebook_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]
 
     Schema 9 is schema 8 in the ADR 0032 world with ADR 0033 storage capacity.
     """
-    if not isinstance(snapshot, dict) or snapshot.get("schema_version") not in ROUND_FEEDBACK_SCHEMA_VERSIONS:
+    if not isinstance(snapshot, dict) or snapshot.get("schema_version") not in _FULL_NOTEBOOK_VERSIONS:
         _fail("M4 full notebook trace schema version is invalid")
     schema_version = snapshot["schema_version"]
     if type(schema_version) is not int:
@@ -1413,6 +1417,7 @@ def _validate_full_notebook_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]
     if (
         not isinstance(config, M4FullNotebookEpisodeConfig)
         or isinstance(config, M4WorldEpisodeConfig) != (schema_version == 9)
+        or isinstance(config, M4PhasesEpisodeConfig)
         or not _exact(config.as_dict(), raw_config)
     ):
         _fail("M4 full notebook trace configuration is invalid")
@@ -1545,7 +1550,7 @@ def _validate_full_notebook_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]
 
 def validate_notebook_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
     """Validate schema 7, 8 or 9 notebook traces."""
-    if isinstance(snapshot, dict) and snapshot.get("schema_version") in ROUND_FEEDBACK_SCHEMA_VERSIONS:
+    if isinstance(snapshot, dict) and snapshot.get("schema_version") in _FULL_NOTEBOOK_VERSIONS:
         try:
             return _validate_full_notebook_snapshot(snapshot)
         except ValueError:

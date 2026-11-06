@@ -13,7 +13,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 from zlib import error as ZlibError
 
 from .trace import encode_trace
-from .versions import M4_SCHEMA_VERSIONS
+from .versions import M4_SCHEMA_VERSIONS, WORLD_SCHEMA_VERSIONS
 
 # Only these codecs are decoded; a corrupt member of any other codec is never opened.
 _ACCEPTED_COMPRESSION = frozenset({ZIP_STORED, ZIP_DEFLATED})
@@ -360,7 +360,7 @@ def _render(
     writer.paragraph(
         "Simplified synthetic quantities; the countries are real. Generated interpretations "
         "require human review."
-        if source.get("schema_version") == 9
+        if source.get("schema_version") in WORLD_SCHEMA_VERSIONS
         else "Synthetic resource-trading world. Country names are case-study labels, not "
         "calibrated government models. Generated interpretations require human review."
     )
@@ -547,7 +547,7 @@ def _render(
     writer.heading("Final outcomes" if source["complete"] else "Partial outcomes", 2, "outcomes")
     if not source["complete"]:
         writer.data("Recorded stopping point; final results unavailable", facts["stopping_point"])
-    discards = source.get("schema_version") == 9
+    discards = source.get("schema_version") in WORLD_SCHEMA_VERSIONS
     writer.table(
         ["Country", "Needs met", "Consumed", "Shortfall"]
         + (["Discarded"] if discards else [])

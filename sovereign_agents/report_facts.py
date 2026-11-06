@@ -7,7 +7,12 @@ from statistics import fmean
 from typing import Any
 
 from .evaluation import measure
-from .versions import M4_SCHEMA_VERSIONS, ROUND_FEEDBACK_SCHEMA_VERSIONS
+from .versions import (
+    M4_SCHEMA_VERSIONS,
+    PHASE_SCHEMA_VERSIONS,
+    ROUND_FEEDBACK_SCHEMA_VERSIONS,
+    WORLD_SCHEMA_VERSIONS,
+)
 
 OBSERVATION_FIELDS = {
     "country",
@@ -112,6 +117,21 @@ def _build_facts(
                     states[country["code"]]["condition_changes"] = []
         return states
 
+    # Version 10 (ADR 0040): a country has several slots per round, so economic
+    # requests belong to a slot, not to (round, actor). The slot's actor sees its
+    # slot ID; a responder does not, and answers the slot selected just before.
+    request_slots: dict[int, str] = {}
+    if snapshot["schema_version"] in PHASE_SCHEMA_VERSIONS:
+        current_slot = None
+        for index, request in enumerate(original["requests"]):
+            observation = request.get("observation")
+            if not isinstance(observation, dict) or request["stage"] == "revise_notebook":
+                continue
+            slot = (observation.get("turn") or {}).get("slot_id")
+            current_slot = slot or current_slot
+            if current_slot is not None:
+                request_slots[index] = current_slot
+
     def observations(turn: dict[str, Any]) -> list[dict[str, Any]]:
         result = []
         for index, request in enumerate(original["requests"]):
@@ -121,13 +141,17 @@ def _build_facts(
             stage = request["stage"]
             if m4 and stage == "revise_notebook":
                 continue
-            actor = request.get("actor") or (
-                (observation.get("offer") or {}).get("initiator")
-                if stage == "respond"
-                else request["country"]
-            )
-            if actor != turn["actor"]:
-                continue
+            if "slot_id" in turn:
+                if request_slots.get(index) != turn["slot_id"]:
+                    continue
+            else:
+                actor = request.get("actor") or (
+                    (observation.get("offer") or {}).get("initiator")
+                    if stage == "respond"
+                    else request["country"]
+                )
+                if actor != turn["actor"]:
+                    continue
             result.append(
                 {
                     "country": request["country"],
@@ -471,7 +495,7 @@ def _build_facts(
                     else {"energy": outcome["shortfall"]},
                 }
                 # Version 9 storage capacity discards stock after consumption (ADR 0033).
-                discarded = outcome["discarded"] if snapshot["schema_version"] == 9 else None
+                discarded = outcome["discarded"] if snapshot["schema_version"] in WORLD_SCHEMA_VERSIONS else None
                 if discarded is not None:
                     consumption[code]["discarded"] = deepcopy(discarded)
                 if m1:
@@ -597,7 +621,7 @@ def _build_facts(
                         for resource in resources
                     }
                 }
-                if snapshot.get("schema_version") == 9
+                if snapshot.get("schema_version") in WORLD_SCHEMA_VERSIONS
                 else {}
             ),
             "reserves": deepcopy(state["reserves"]) if m1 else {"energy": state["energy"]},
@@ -636,7 +660,7 @@ def _build_facts(
         "payments": sum(turn["transfer"]["payment"] for turn in turns if turn["transfer"]),
         "per_country": per_country,
     }
-    if snapshot.get("schema_version") == 9:
+    if snapshot.get("schema_version") in WORLD_SCHEMA_VERSIONS:
         totals["discarded"] = {
             resource: sum(row["discarded"][resource] for row in per_country.values())
             for resource in resources
@@ -760,7 +784,7 @@ def _build_facts(
             facts["definitions"]["fulfillment"] = (
                 "Consumed units / actual required units, separately by resource, with equal food/energy weights. Changed needs alter the physical denominator; preference utility is separate."
             )
-        if snapshot["schema_version"] == 9:
+        if snapshot["schema_version"] in WORLD_SCHEMA_VERSIONS:
             facts["definitions"].update(
                 storage="Version 9 storage capacity is 3 x a country's current need per resource. At round end, after consumption, stock above capacity is discarded; trades may exceed capacity during the round.",
                 discarded="Units removed at round end by the storage rule, an explicit sink recorded per country, round and resource. Closing stock = opening stock + production +/- trades - consumption - discarded.",

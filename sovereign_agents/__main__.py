@@ -122,7 +122,8 @@ def main() -> int:
         "--config-version", type=int, choices=NEW_RUN_CONFIG_VERSIONS, default=None,
         help=(
             "Configuration version for a new run (default: "
-            f"{DEFAULT_NEW_RUN_CONFIG_VERSION}); 9 is the real-shaped world with storage capacity"
+            f"{DEFAULT_NEW_RUN_CONFIG_VERSION}); 9 is the real-shaped world with storage capacity; "
+            "10 adds commodity phases (ADR 0040)"
         ),
     )
     recorded = parser.add_mutually_exclusive_group()

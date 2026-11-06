@@ -738,7 +738,8 @@ def feed_html(snapshot: Snapshot, round_number: int) -> str:
 
 TURN_STEPS = (
     ("Forecast", "Each country rates how likely each possible offer is to go through."),
-    ("Choose", "It picks one offer, or invests at home, or holds."),
+    ("Choose", "It picks an offer, invests at home or holds. In version 10 it keeps "
+               "offering in each commodity, one partner at a time, until it holds."),
     ("Reply", "The partner accepts, rejects or counters once."),
     ("Settle", "The engine moves goods and credits. Unmet needs become shortages."),
 )

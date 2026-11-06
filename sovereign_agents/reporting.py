@@ -371,6 +371,7 @@ class ReportController:
                 7: "M4",
                 8: "M4",
                 9: "M4",
+                10: "M4",
             }[original["schema_version"]],
             "status": original["status"],
             "complete": original["status"] == "complete",

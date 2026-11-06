@@ -16,6 +16,7 @@ from .versions import (
     RESOURCE_SCHEMA_VERSIONS,
     ROUND_FEEDBACK_SCHEMA_VERSIONS,
     SUPPORTED_SCHEMA_VERSIONS,
+    WORLD_SCHEMA_VERSIONS,
 )
 
 Snapshot = dict[str, Any]
@@ -32,7 +33,7 @@ def render_config_preview(config: EpisodeConfig | M1EpisodeConfig) -> None:
         + (f" · {scenario} conditions" if scenario else "")
         + (
             ". Simplified synthetic quantities; the countries are real."
-            if configuration.get("version") == 9
+            if configuration.get("version") in WORLD_SCHEMA_VERSIONS
             else ". Synthetic numbers; country names are labels, not real statistics."
         )
     )
@@ -52,7 +53,13 @@ def render_config_preview(config: EpisodeConfig | M1EpisodeConfig) -> None:
             "**Private notebooks.** Each country keeps notes on its beliefs and plans, "
             "updated after trades, investments and each round’s results."
         )
-    if configuration.get("version") == 9:
+    if configuration.get("action_policy") == "commodity_phases":
+        rules.append(
+            "**Commodity phases.** Each round has one phase per commodity, then a domestic "
+            "phase. In a commodity phase a country can offer to each partner once; HOLD ends "
+            "its phase. Notebooks are revised once per phase a country took part in."
+        )
+    if configuration.get("version") in WORLD_SCHEMA_VERSIONS:
         rules.append(
             "**Storage.** At round end, after consumption, stock above "
             f"{configuration['storage_capacity_multiplier']} × current need is discarded."

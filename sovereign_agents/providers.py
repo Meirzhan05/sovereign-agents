@@ -16,6 +16,7 @@ from .versions import (
     NOTEBOOK_SCHEMA_VERSIONS,
     PROMPT_VERSIONS,
     SUPPORTED_SCHEMA_VERSIONS,
+    WORLD_SCHEMA_VERSIONS,
 )
 
 INSTRUCTIONS_TEMPLATES = {
@@ -49,6 +50,15 @@ NOTEBOOK_INSTRUCTION_SUFFIXES = {
 }
 # Version 9 keeps the version 8 notebook contract; its world changes live in observations.
 NOTEBOOK_INSTRUCTION_SUFFIXES[9] = NOTEBOOK_INSTRUCTION_SUFFIXES[8]
+# Version 10 (ADR 0040): commodity phases, and notebooks revised once per phase.
+NOTEBOOK_INSTRUCTION_SUFFIXES[10] = (
+    " Each round has one phase per commodity, then a domestic phase. In a commodity phase you may "
+    "make one offer to each partner; an offer earns another slot and HOLD ends your phase. "
+    "Revise a private strategy notebook only at revise_notebook stages, after each phase in which "
+    "you took part and after each own round-end consumption/shortage outcome. "
+    "Its beliefs and plans are nonbinding; current state and legal rules take precedence. "
+    "Use only supplied observable evidence IDs and at most 200 words across its prose."
+)
 # Version 9 only (prompt ``m4-world-2026-10-26``, rulebook E1): the instruction
 # matches the observation notice that the countries are real and only the
 # world's quantities, prices and rules are simplified. Versions 1-8 keep theirs.
@@ -85,7 +95,7 @@ def _instructions_template(rules: str, contract_version: int | None) -> str:
     )
     base = (
         WORLD_INSTRUCTIONS_TEMPLATE
-        if rules == "M4" and contract_version == 9
+        if rules == "M4" and contract_version in WORLD_SCHEMA_VERSIONS
         else INSTRUCTIONS_TEMPLATES[rules]
     )
     return base + suffix
@@ -172,7 +182,7 @@ class OpenAIAdapter:
             raise ValueError("unsupported economic rules version")
         self.rules_version = rules_version
         if contract_version is not None and (type(contract_version) is not int or contract_version not in M4_SCHEMA_VERSIONS or rules_version != "M4"):
-            raise ValueError("M4 contract version must be 5, 6, 7, 8 or 9")
+            raise ValueError("M4 contract version must be 5, 6, 7, 8, 9 or 10")
         self.contract_version = contract_version
         if require_speech is not None and type(require_speech) is not bool:
             raise ValueError("require_speech must be a boolean or None")
@@ -480,7 +490,8 @@ class OpenAIAdapter:
         schema_version = snapshot.get("schema_version", 1)
         if type(schema_version) is not int or schema_version not in SUPPORTED_SCHEMA_VERSIONS:
             raise ValueError("recording trace schema version is unsupported")
-        rules = {1: "v1", 2: "M1", 3: "M2", 4: "M3", 5: "M4", 6: "M4", 7: "M4", 8: "M4", 9: "M4"}[schema_version]
+        rules = {1: "v1", 2: "M1", 3: "M2", 4: "M3", 5: "M4", 6: "M4", 7: "M4", 8: "M4", 9: "M4",
+                 10: "M4"}[schema_version]
         config = snapshot.get("config")
         if rules != "v1":
             if (

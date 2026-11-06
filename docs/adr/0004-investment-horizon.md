@@ -40,6 +40,14 @@ legacy evidence retains its original constant-production and conserved-credit
 rules. M2 accounting reconstructs initial credits less investment costs and
 capacity plus matured projects, rather than weakening legacy validation.
 
+**Version 10 note (ADR 0040, November 5, 2026).** In configuration version 10
+an investment no longer uses the primary turn: it is chosen in the domestic
+slot, one per country after the round's commodity phases, so it no longer
+competes with trade. The domestic slot has no forecast and no selection gap;
+a country that cannot afford a project has its slot skipped. Versions 2-9 and
+their recordings keep the rule above. Investment counts are not comparable
+between version 10 and earlier versions.
+
 The trade-off is a narrower numerical diagnosis: investment decisions receive
 no official selection-gap score. That limitation is preferable to a number with
 an undeclared horizon. A future laboratory milestone can add a unified finite-

@@ -978,11 +978,47 @@ class M4WorldEpisodeConfig(M4FullNotebookEpisodeConfig):
         return cls(**{item.name: getattr(base, item.name) for item in fields(base)})
 
 
+# Version 10 (ADR 0040, Option 2b): the version 9 world with one phase per
+# commodity and a domestic phase each round. Version 9 keeps one primary turn.
+ACTION_POLICY_V10 = "commodity_phases"
+NOTEBOOK_POLICY_V10 = "phase-and-round-end-v1"
+
+
+@dataclass(frozen=True)
+class M4PhasesEpisodeConfig(M4WorldEpisodeConfig):
+    """Version 10: the version 9 world with commodity phases (ADR 0040).
+
+    A round runs one phase per traded commodity, then a domestic phase. In a
+    commodity phase a country makes offers until it holds, at most one per
+    partner; notebooks are revised once per participant at each phase end.
+    """
+
+    def as_dict(self) -> dict[str, Any]:
+        return {**super().as_dict(), "version": 10, "action_policy": ACTION_POLICY_V10,
+                "notebook_policy": NOTEBOOK_POLICY_V10}
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> "M4PhasesEpisodeConfig":
+        if (type(value.get("version")) is not int or value.get("version") != 10
+                or value.get("action_policy") != ACTION_POLICY_V10
+                or value.get("notebook_policy") != NOTEBOOK_POLICY_V10):
+            raise ValueError(
+                f"M4 commodity-phase configuration requires version 10, action_policy "
+                f"{ACTION_POLICY_V10} and notebook_policy {NOTEBOOK_POLICY_V10}"
+            )
+        base_value = {key: item for key, item in value.items() if key != "action_policy"}
+        base_value.update(version=9, notebook_policy="interaction-and-round-end-v1")
+        base = M4WorldEpisodeConfig.from_dict(base_value)
+        return cls(**{item.name: getattr(base, item.name) for item in fields(base)})
+
+
 def config_from_dict(value: dict[str, Any]) -> EpisodeConfig | M1EpisodeConfig:
     if not isinstance(value, dict):
         raise ValueError("configuration must be an object")
     _episode_limits(value.get("rounds", 12), value.get("seed", 42), value.get("max_history", 6))
     if "version" in value or "rules_version" in value:
+        if value.get("version") == 10:
+            return M4PhasesEpisodeConfig.from_dict(value)
         if value.get("version") == 9:
             return M4WorldEpisodeConfig.from_dict(value)
         if value.get("version") == 8:
@@ -1022,7 +1058,9 @@ def config_from_dict(value: dict[str, Any]) -> EpisodeConfig | M1EpisodeConfig:
 
 
 # Configuration versions a new run may use; version 8 stays the default.
-NEW_RUN_CONFIG_VERSIONS = (8, 9)
+# Version 10 (ADR 0040) is selectable; the owner decides its default status
+# after test-world runs.
+NEW_RUN_CONFIG_VERSIONS = (8, 9, 10)
 DEFAULT_NEW_RUN_CONFIG_VERSION = 8
 
 
@@ -1071,20 +1109,26 @@ def current_m4_config(
     The historical ``preset_config`` factory remains available for retained
     recordings and migration tests. New entry points use this single current
     M4 contract instead of exposing milestone choices. Version 8 is the
-    default; version 9 (the ADR 0032/0033 world) is an explicit selection, and
-    making it the default is an owner decision.
+    default; version 9 (the ADR 0032/0033 world) and version 10 (that world
+    with ADR 0040 commodity phases) are explicit selections, and making either
+    the default is an owner decision.
     """
     if scenario not in {"stable", "changing"}:
         raise ValueError("M4 scenario must be stable or changing")
     if type(version) is not int or version not in NEW_RUN_CONFIG_VERSIONS:
-        raise ValueError("new runs use configuration version 8 or 9")
+        raise ValueError("new runs use configuration version 8, 9 or 10")
     kwargs: dict[str, Any] = {
         "scenario": scenario,
         "rounds": rounds,
         "seed": seed,
         "event_seed": event_seed,
     }
-    return (M4WorldEpisodeConfig if version == 9 else M4FullNotebookEpisodeConfig)(**kwargs)
+    config_type: type[M4FullNotebookEpisodeConfig] = (
+        M4PhasesEpisodeConfig if version == 10
+        else M4WorldEpisodeConfig if version == 9
+        else M4FullNotebookEpisodeConfig
+    )
+    return config_type(**kwargs)
 
 
 def require_current_m4_config(value: EpisodeConfig | M1EpisodeConfig) -> M4FullNotebookEpisodeConfig:
@@ -1092,7 +1136,7 @@ def require_current_m4_config(value: EpisodeConfig | M1EpisodeConfig) -> M4FullN
     if (not isinstance(value, M4FullNotebookEpisodeConfig)
             or value.as_dict().get("version") not in NEW_RUN_CONFIG_VERSIONS):
         raise ValueError(
-            "new runs require a full current M4 configuration (version 8, or the selectable version 9)"
+            "new runs require a full current M4 configuration (version 8, or the selectable version 9 or 10)"
         )
     return value
 

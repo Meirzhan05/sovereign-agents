@@ -1,6 +1,9 @@
 [server]
 address = "127.0.0.1"
 headless = true
+# Version 10 recordings may reach 320 MB (sovereign_agents/trace.py); Streamlit's
+# default upload limit is 200 MB.
+maxUploadSize = 320
 
 [browser]
 gatherUsageStats = false

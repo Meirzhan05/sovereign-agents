@@ -224,8 +224,8 @@ Rules, columns and the snapshot layout: `tradeflows/README.md`. Sources and gaps
 
 New runs use full M4 configuration version 8 by default. Choose **Changing** or
 **Stable** under **Conditions**, or upload a complete current M4 JSON
-configuration. Version 9 (below) is selectable under **Advanced settings →
-World** or with `--config-version 9`; making it the default is an owner decision. There is no milestone preset selector. The [M1](examples/m1-default.json),
+configuration. Versions 9 and 10 (below) are selectable under **Advanced settings →
+World** or with `--config-version 9` or `10`; making either the default is an owner decision. There is no milestone preset selector. The [M1](examples/m1-default.json),
 [M2](examples/m2-default.json) and [M3](examples/m3-default.json) examples are
 historical reference configurations. Earlier recordings are replayed or resumed
 under their original rules.
@@ -235,7 +235,8 @@ recordings support replay and resume; start a fresh M4 episode with
 **Initialize new run** rather than resetting a historical milestone.
 
 The default economy uses quantities 1/3 and unit prices 2/4. Each country
-initiates one single-resource BUY/SELL/HOLD per round; immediate responses preserve the
+initiates one single-resource BUY/SELL/HOLD per round (versions 1-9; version 10
+has commodity phases, below); immediate responses preserve the
 recipient's primary turn. Sellers retain the traded resource's current domestic
 need. Trades conserve each resource and credits; only production and consumption
 create/remove resources (version 9 adds round-end storage discard as a third,
@@ -243,8 +244,8 @@ explicitly recorded sink). There is no outside market, borrowing or credit incom
 These are synthetic rules and profiles, not calibrated country statistics.
 
 The CLI uses `--conditions stable|changing`, defaulting to `changing`, and
-`--config-version 8|9`, defaulting to 8, or `--config` with a full current M4
-configuration (version 8 or 9). Explicit `--rounds` and `--seed`
+`--config-version 8|9|10`, defaulting to 8, or `--config` with a full current M4
+configuration (version 8, 9 or 10). Explicit `--rounds` and `--seed`
 override a new configuration; omitted flags preserve imported values. Replay and
 resume use their recorded configuration and reject new-run overrides. Configuration
 errors fail before provider setup. The offer menu permits at most 64 offers before
@@ -361,8 +362,9 @@ original contracts:
 | Interaction notebooks | 7 | 8 | `m4-notebooks-2026-10-11` |
 | Interaction and domestic feedback notebooks | 8 | 9 | `m4-full-notebooks-2026-10-11` |
 | Real-shaped world with storage capacity (selectable) | 9 | 10 | `m4-world-2026-10-26` |
+| Version 9 world with commodity phases (selectable) | 10 | 11 | `m4-phases-2026-11-05` |
 
-New-run entry points default to version 8 and accept the selectable version 9.
+New-run entry points default to version 8 and accept the selectable versions 9 and 10.
 
 ### Version 9: real-shaped world with storage capacity
 
@@ -390,6 +392,31 @@ not be reachable.
 ```bash
 uv run python -m sovereign_agents --config-version 9 --conditions stable --rounds 12 --allow-paid
 ```
+
+### Version 10: commodity phases (ADR 0040)
+
+Version 10 is version 9 with more than one action per round
+([ADR 0040](docs/adr/0040-more-than-one-action-per-round.md), Option 2b,
+`action_policy: "commodity_phases"`). A round runs one phase per commodity, in a
+seeded order rotated each round, then a domestic phase. In a commodity phase
+countries take slots in passes in a balanced rotating country order; a country
+that makes an offer gets another slot in the next pass and HOLD ends its phase,
+with at most one offer per partner per commodity per round. After a settled
+trade with a partner in a commodity, neither may start an opposite-side trade
+with the other in that commodity that round. Each slot forecasts and selects
+only that commodity's trades; the domestic slot chooses an investment or HOLD
+with no forecast. Slots with only HOLD are skipped without a request. Commodity
+slots show the last six interactions in that commodity plus the country's own
+earlier interactions that round; notebooks are revised once per participant at
+each phase end and at round end. The selection gap is the commodity-slot gap, a
+recorded deviation not comparable with versions 1-9.
+
+```bash
+uv run python -m sovereign_agents --config-version 10 --conditions stable --rounds 12 --allow-paid
+```
+
+A version 10 run sends about four times as many requests per round as version
+9 and its recordings are correspondingly larger (see `STATUS.md`).
 
 Recorded viewing, replay and resume preserve their declared version, including v1–M3 and M4 versions 5–7.
 Versions 5–7 never acquire round-end feedback during replay or resume.

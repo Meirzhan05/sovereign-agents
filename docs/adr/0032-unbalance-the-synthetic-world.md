@@ -86,6 +86,12 @@ needs two trades per round. Because a country initiates at most one trade per
 round, the second must come from a partner's offer. That makes the partner's
 behavior consequential.
 
+**Version 10 note (ADR 0040, November 5, 2026).** This argument holds for
+versions 1-9. In configuration version 10 a country may start one offer per
+partner per commodity each round, so it can fill a large gap itself and the
+partner-dependence argument weakens. The gap still exceeds what one offer can
+carry, and the version 10 fixture is this one unchanged.
+
 Observations currently say "Country names are case-study labels, not
 calibrated government models." ADR 0030 makes the countries country-specific
 models. Reword the notice to say that the quantities are simplified synthetic

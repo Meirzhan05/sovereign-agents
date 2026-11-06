@@ -9,7 +9,7 @@ from typing import Any, Callable
 
 from .m2_inputs import OBSERVATION_POLICY_KEY
 from .message_policy import MESSAGE_POLICY_KEY
-from .versions import PROMPT_VERSIONS
+from .versions import PHASE_SCHEMA_VERSIONS, PROMPT_VERSIONS, WORLD_SCHEMA_VERSIONS
 
 
 def measure(snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -35,6 +35,9 @@ def measure(snapshot: dict[str, Any]) -> dict[str, Any]:
                 "pending_count": sum(project["status"] == "pending" for project in projects),
                 "selection_gap_scope": "immediate trades only; investment gaps unavailable",
             }
+        if snapshot.get("schema_version") in PHASE_SCHEMA_VERSIONS:
+            result["development"]["selection_gap_scope"] = COMMODITY_SLOT_GAP_SCOPE
+            result["phases"] = _phase_diagnostics(snapshot)
         return result
     return _measure_v1(snapshot)
 
@@ -121,7 +124,7 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
     current_m4 = (
         snapshot["config"].get("rules_version") == "M4" and snapshot.get("schema_version", 0) >= 6
     )
-    world_rules = snapshot.get("schema_version") == 9
+    world_rules = snapshot.get("schema_version") in WORLD_SCHEMA_VERSIONS
 
     def needs_met_upper_bound(records: list[dict[str, Any]]) -> dict[str, float | None]:
         """ADR 0032 upper bound: world supply over world need, capped at 1, pooled like needs met.
@@ -352,10 +355,89 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
         result["upper_bound_basis"] = (
             "Upper bound on needs met: min(1, (world production + world opening stock) / "
             "world need) per round and resource; windows pool bounded units over total need. "
-            "It ignores the one-offer-per-round, 1-or-3-unit and seller-keeps-need trading rules, "
-            "so it may not be reachable. Compare needs met with this bound, not with 100%."
+            + (
+                "It ignores the one-offer-per-partner-per-commodity, 1-or-3-unit and "
+                "seller-keeps-need trading rules, "
+                if snapshot.get("schema_version") in PHASE_SCHEMA_VERSIONS
+                else "It ignores the one-offer-per-round, 1-or-3-unit and seller-keeps-need trading rules, "
+            )
+            + "so it may not be reachable. Compare needs met with this bound, not with 100%."
         )
     return result
+
+
+COMMODITY_SLOT_GAP_SCOPE = (
+    "commodity-slot gap (ADR 0040): each gap covers one commodity slot's partners and terms; "
+    "skipped and domestic slots have none; not comparable with versions 1-9"
+)
+
+
+def _phase_diagnostics(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Version 10 descriptive diagnostics (ADR 0040); not decision-quality scores.
+
+    Skipped slots are counted and excluded from forecast and gap measures. The
+    cross-commodity split gives, per completed round, country and commodity,
+    the credits paid and received in settled trades and the need left unmet at
+    round end. ``reexport_upper_bound`` is ``min(bought, sold)`` per country,
+    round and commodity: an upper bound on re-exported units, since a country
+    that bought and sold in one round may have sold its own stock.
+    """
+    turns = snapshot.get("turns", [])
+    skipped: dict[str, int] = {}
+    slots = {"trade": 0, "domestic": 0, "skipped": 0}
+    for turn in turns:
+        if turn.get("skipped"):
+            slots["skipped"] += 1
+            skipped[turn["skipped"]] = skipped.get(turn["skipped"], 0) + 1
+        elif turn.get("phase") == "domestic":
+            slots["domestic"] += 1
+        else:
+            slots["trade"] += 1
+    split = []
+    reexports = []
+    for record in snapshot.get("rounds", []):
+        number = record["round"]
+        flows: dict[tuple[str, str], dict[str, int]] = {}
+        for turn in turns:
+            choice = (turn.get("choice") or {}).get("action_id")
+            if turn["round"] != number or turn.get("executed") is not True or choice in (None, "HOLD"):
+                continue
+            terms = turn["offers"][choice]
+            if terms.get("kind") == "investment":
+                continue
+            final = turn.get("final_offer") or terms
+            buyer = turn["actor"] if terms["direction"] == "BUY" else terms["partner"]
+            seller = terms["partner"] if buyer == turn["actor"] else turn["actor"]
+            for code, paid, received, bought, sold in (
+                (buyer, final["payment"], 0, final["quantity"], 0),
+                (seller, 0, final["payment"], 0, final["quantity"]),
+            ):
+                entry = flows.setdefault(
+                    (code, final["resource"]),
+                    {"credits_paid": 0, "credits_received": 0, "bought": 0, "sold": 0},
+                )
+                entry["credits_paid"] += paid
+                entry["credits_received"] += received
+                entry["bought"] += bought
+                entry["sold"] += sold
+        for code, outcome in record["countries"].items():
+            for resource, unmet in outcome["shortfall"].items():
+                entry = flows.get(
+                    (code, resource),
+                    {"credits_paid": 0, "credits_received": 0, "bought": 0, "sold": 0},
+                )
+                split.append({"round": number, "country": code, "commodity": resource,
+                              **entry, "unmet_need": unmet})
+                if entry["bought"] and entry["sold"]:
+                    reexports.append({"round": number, "country": code, "commodity": resource,
+                                      "units_upper_bound": min(entry["bought"], entry["sold"])})
+    return {
+        "slot_counts": slots,
+        "skipped_by_reason": dict(sorted(skipped.items())),
+        "cross_commodity_split": split,
+        "reexport_upper_bound": reexports,
+        "basis": "Descriptive only. Skipped slots are excluded from forecast and gap measures.",
+    }
 
 
 def _adaptation_evidence(
