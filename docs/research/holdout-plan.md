@@ -864,9 +864,12 @@ were announced or expected in advance, which is the main leakage risk.
    found). Events after June 2025 (for example O2, S5, S6, R4–R7, T6) are
    therefore surprise relative to December 2024, not necessarily relative to
    everything this model read. The crawl search for these signals in 2024 pretraining pages
-   (`probes/event_scan.py --rules anticipation`) started on the server on
-   November 3. Details:
-   `docs/research/probe-results/2026-11-03-anticipated-events.md`.
+   (`probes/event_scan.py --rules anticipation`, six Common Crawl topic
+   groups) finished November 5. S7's, R7's, R9's and R1's signals are in
+   those groups' 2024 pages. T7's 100% pledge and the E3 letter were not
+   found there. No label changes. Details:
+   `docs/research/probe-results/2026-11-03-anticipated-events.md` and
+   `2026-11-05-anticipation-search.md`.
 6. **Effective cutoff (Dated Data).** Cheng et al., *Dated Data: Tracing
    Knowledge Cutoffs in Large Language Models* (arXiv:2403.12958) show that a
    model's effective cutoff can differ from its stated one, because Common
