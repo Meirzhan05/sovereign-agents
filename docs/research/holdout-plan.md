@@ -844,6 +844,15 @@ were announced or expected in advance, which is the main leakage risk.
    anticipated. The other matches were unrelated uses of the terms. A wording
    with none of the rule terms is still missed. Details:
    `docs/research/probe-results/2026-11-02-event-scan-and-full-phrase-scan.md`.
+
+   **Phrases for the uncovered events (November 6, 2026).** `phrases-v2.json`
+   adds 69 phrases for T3, T9, S4, S6, S9, R4, R5, O2–O4 and H2–H4.
+   `pretraining_scan.py` scanned all 128,852 Dolmino and Longmino shards,
+   dated and undated, with no failures. Only 19 documents matched: 18 older
+   uses of the generic `Memorandum of Understanding with Iran` and one
+   Nigerian `547,000 barrels per day`. All were read; none describes a holdout
+   event. T3 and S9 are still not found. Details:
+   `docs/research/probe-results/2026-11-06-stem-heavy-advance-signals.md`.
 4. **Country corpora.** Before training, every country and neutral document
    must have a provenance date no later than December 31, 2024. Scan each
    corpus for the phrases in 3.5. One leaked document would let that country
@@ -872,10 +881,17 @@ were announced or expected in advance, which is the main leakage risk.
    scored trade route in the test. **Scope:** the labels measure public
    signals up to December 31, 2024. The model also saw pages crawled from
    March to June 2025 (the STEM-Heavy Crawl, step 3), and advance signals in
-   those pages were searched for only two later events (R3 and S4, not
-   found). Events after June 2025 (for example O2, S5, S6, R4–R7, T6) are
-   therefore surprise relative to December 2024, not necessarily relative to
-   everything this model read. The crawl search for these signals in 2024 pretraining pages
+   those pages were searched on November 6 for all 26 later events
+   (`event_scan.py --rules advance-2025`, 25 signal rule sets built from the
+   January–June 2025 public record; all 6,423,651 documents; re-run November 7
+   with corrected rules, no new match). Of 48 matching pages (38 in the
+   re-run), two carry a 2025 signal: an OPEC+ acceleration headline (O2,
+   already known) and the trade court's May 28 IEEPA ruling (T8, partial).
+   The labels stay relative to December 2024. A separate
+   "anticipated by what the model read in 2025" field is proposed for the
+   owner. Details:
+   `docs/research/probe-results/2026-11-06-stem-heavy-advance-signals.md`.
+   The crawl search for these signals in 2024 pretraining pages
    (`probes/event_scan.py --rules anticipation`, six Common Crawl topic
    groups) finished November 5. S7's, R7's, R9's and R1's signals are in
    those groups' 2024 pages. T7's 100% pledge and the E3 letter were not
@@ -1746,21 +1762,22 @@ Consequences:
   2025.
 - Only four clean clusters have a historical analog.
 - "Surprise" is relative to December 2024 (3.3, step 5, "Scope"). The model
-  also read pages crawled from March to June 2025, which were searched for
-  advance signals of only R3 and S4. So T6, T9, H1 and H3 are surprise
-  relative to December 2024, not necessarily relative to everything the model
-  read.
+  also read pages crawled from March to June 2025. A November 6 search of
+  those pages found no 2025 signal for T6, T9, H1 or H3 (only O2's and T8's;
+  3.3, step 5). These four have no signal in what the scans found the model
+  read, within the scans' limits.
 
 **The list is not frozen.** The known-events list is fixed only at stage 2
 (TM6), and the scans behind it have gaps (3.3, step 3):
 - 480 of Dolmino's phrase matches were counted but not read;
-- the phrase list has no phrase specific to T3, T9, S6, S9, R4, O2–O4 or
-  H2–H4;
-- the rule-based search covered the STEM-Heavy Crawl only.
+- the v2 phrases for T3, T9, S6, S9, R4, O2–O4 and H2–H4 (November 6)
+  found no description of these events (their 19 matches were older or
+  unrelated uses), but they are exact strings;
+- the rule-based searches covered the STEM-Heavy Crawl only.
 
-Of the clean clusters, T9 and H3 (on two links) rest on events with no
-specific phrase. Any of the 14 could still be removed, and every count in this
-section would then fall.
+Of the clean clusters, T9 and H3 (on two links) had no specific phrase until
+November 6. Their v2 phrases found nothing. Any of the 14 could still be
+removed, and every count in this section would then fall.
 
 **When the models learn of each event (ADR 0036).** For 11 of the 14, the first
 event's text reaches the models in its `t_e`. Three are later:

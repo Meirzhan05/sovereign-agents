@@ -29,6 +29,11 @@ folder groups, for example the six topics of plan 3.1:
     python event_scan.py run --rules anticipation --months 2024-01 2024-12 \\
         --shards shards.json --folder-prefix common_crawl-politics- ... \\
         --results results-anticipation/ --workers 4
+
+``--rules advance-2025`` does the same for the events after June 2025 on the
+STEM-Heavy Crawl (crawled March to June 2025): what their actors announced,
+scheduled, proposed or threatened from January to June 2025, plus the narrow 2024
+signals of those events (``ADVANCE_2025_EVENTS`` names the events of each signal).
 """
 
 from __future__ import annotations
@@ -177,7 +182,162 @@ SIGNAL_EVENTS: dict[str, list[str]] = {
     "hormuz-closure": ["H1", "H3", "H4"],
     "iran-blockade": ["H2", "H4"],
 }
-RULE_SETS = {"events": RULES, "anticipation": ANTICIPATION_RULES}
+# Advance signals from January to June 2025 for the events after June 2025 (holdout
+# plan 3.3, step 5, applied to the STEM-Heavy Crawl, crawled March to June 2025), with
+# the narrow 2024 signals of the same events. Built from the wording in
+# docs/research/probe-results/2026-11-05-advance-signals-2025-sources-*.md.
+OPEC = r"\bopec"
+IRAN = r"\biran"
+SNAP = r"snap-?\s?back"
+JORGENSEN = r"(?<!juul )(?<!juul-)j[oø]rgensen"
+RU_ENERGY = r"russian (?:gas|energy|fossil|lng|liquefied)"
+ADVANCE_2025_RULES: dict[str, list[list[str]]] = {
+    "us-china-talks": [[r"mechanism to continue discussions", r"econom|trade"],
+                       [r"more fulsome agreement", CHINA],
+                       [r"bessent", r"fentanyl", CHINA],
+                       [CHINA, r"soybeans?", r"purchas|\bbuy", r"trade (?:deal|agreement)"]],
+    "xi-invitation": [[r"invited the first lady and me"],
+                      [r"\bxi\b", r"invit", r"visit (?:to )?(?:china|beijing)", r"trump"]],
+    "iran-secondary-tariffs": [[r"secondary tariffs?", IRAN],
+                               [r"all purchases of iranian oil", r"must stop"],
+                               [r"not be allowed to do business with the united states", IRAN],
+                               [r"secondary sanctions", IRAN, r"\boil\b|petrochemical",
+                                r"\bbuy|purchas"],
+                               [r"(?:imports?|importing) venezuelan oil", r"\b25" + PCT],
+                               [r"if you buy (?:oil )?from iran"],
+                               [r"tariffs on every product", r"100 percent"]],
+    "ieepa-court-section-122": [[r"section 122", r"150 days|150-day", r"tariff|\bieepa\b"],
+                                [r"section 122", r"navarro|greer|white house"],
+                                [r"court of international trade",
+                                 r"\bieepa\b|international emergency economic powers",
+                                 r"vacat|unlawful|enjoin|struck down|strikes down|illegal"],
+                                [r"v\.o\.s\. selections"],
+                                [r"judicial coup", TARIFF]],
+    "snapback-2025": [[r"little choice for the e3"],
+                      [SNAP + r" mechanism", r"before its expiry"],
+                      [SNAP, r"if necessary",
+                       r"\buk\b|united kingdom|britain|british|\be3\b|france|germany"],
+                      [r"reapply all (?:the )?sanctions"],
+                      [r"barrot", r"security council", r"sanction", IRAN],
+                      [SNAP, IRAN, r"\be3\b|france|britain|germany|united kingdom",
+                       r"october|deadline|expir"],
+                      [r"falconer", SNAP]],
+    "eu-iran-sanctions-restore": [[r"reapply all (?:the )?sanctions", r"european market"],
+                                  [SNAP, r"\beu sanctions|european (?:union )?sanctions", IRAN],
+                                  [r"reimpos|reinstat|restor", r"\beu\b|european union", IRAN,
+                                   SNAP]],
+    "teapot-campaign": [[r"any refinery, company,? or broker"],
+                        [r"places itself at serious risk", IRAN],
+                        [r"teapot", r"iranian (?:oil|crude)", r"treasury|ofac|sanction|designat"],
+                        [r"primary economic lifeline", r"teapot"],
+                        [r"luqing|shengxing|xinhai", r"teapot|refiner"],
+                        [r"stop harboring iranian petroleum|\bship act\b", IRAN]],
+    "hengli": [[r"hengli", IRAN + r"|sanction"],
+               [r"refiner(?:y|ies)", r"iranian oil", r"serious risk"]],
+    "iran-tanker-interdiction": [[r"stop and inspect", r"iranian", r"tankers?"],
+                                 [r"proliferation security initiative", IRAN, r"\boil\b|tankers?"],
+                                 [r"malacca", r"inspect", r"iranian"],
+                                 [r"impound illicit iranian oil"],
+                                 [r"blockade", IRAN, r"\boil\b|\btankers?\b|\bports?\b"]],
+    "us-iran-talks": [[r"very big meeting on saturday", IRAN],
+                      [r"dealing with them directly", IRAN],
+                      [r"direct talks", IRAN, r"trump"],
+                      [r"witkoff", IRAN, r"talks|deal|negotiat"],
+                      [r"\bomani?\b|\bmuscat\b", IRAN, r"talks",
+                       r"united states|\bu\.s\.|(?-i:\bUS\b)|washington"]],
+    "eu-price-cap-lower": [[r"now is the time to further increase the impact of our sanctions"],
+                           [r"(?:lower(?:s|ed|ing)?|reduc(?:e|es|ed|ing)|cut(?:s|ting)?) the (?:g7 )?(?:oil )?price cap",
+                            r"russia"],
+                           [r"price cap", r"\$\s?(?:50|45) (?:per|a) barrel|\b(?:50|45) dollars"
+                            r"|\$60 to \$45|60 dollars to 45", r"russia|\boil\b"],
+                           [r"price cap", r"dynamic|automatic|floating", r"russian (?:crude|oil)"],
+                           [r"dombrovskis|von der leyen", r"price cap",
+                            r"18th|eighteenth|sanctions package"]],
+    "eu-18th-package": [[r"(?:18th|eighteenth) (?:sanctions )?package|18th round of sanctions"],
+                        [r"18th|eighteenth", r"sanctions package|package of sanctions", r"russia"]],
+    "nord-stream-sanctions": [[r"nord stream", r"18th|eighteenth|sanctions package|transaction ban",
+                               r"price cap|shadow fleet|sanction"]],
+    "uk-shadow-fleet": [[r"up to 100 (?:oil )?tankers", r"shadow fleet"],
+                        [r"destroy his shadow fleet"],
+                        [r"largest ever sanctions package", r"shadow fleet"],
+                        [r"\buk\b|britain|british|foreign secretary|lammy|starmer", r"shadow fleet",
+                         r"sanction", r"tankers?|vessels?"]],
+    "russian-oil-majors": [[r"bessent", r"sanction",
+                            r"oil majors|russian oil (?:sector|companies|producers)"],
+                           [r"rosneft|lukoil", r"sanction", r"consider|weigh|could|should|next|threat"],
+                           [r"gazprom neft", r"surgutneftegas", r"sanction"]],
+    "russia-secondary-tariffs": [[r"secondary tariffs?",
+                                  r"russian oil|oil (?:coming )?(?:out of|from) russia"],
+                                 [r"\b100\s?(?:percent|%) on board", r"sanction"],
+                                 [r"levels that would bring the russian federation to the table"],
+                                 [r"sanctioning russia act|graham|blumenthal",
+                                  r"\b500" + PCT, r"russia"]],
+    "russian-gas-roadmap": [[r"pipeline and lng", r"new contracts", r"russia"],
+                            [r"spot contracts", r"end of 2025", r"russia|\blng\b"],
+                            [r"roadmap", r"russian (?:gas|energy|fossil)", r"2027"],
+                            [r"stop all (?:remaining )?imports of russian gas"],
+                            [r"legislative proposals?", r"russian (?:gas|energy)|roadmap",
+                             r"next month|\bjune\b"],
+                            [r"phase[- ]out|\bban\b", r"russian (?:gas|lng)",
+                             r"regulation|legislative|proposal", r"2027"],
+                            [r"completely cut off its energy ties"
+                             r"|end (?:its|the eu'?s?) dependency on russian energy"],
+                            [JORGENSEN, RU_ENERGY]],
+    "maritime-services-ban": [[r"maritime (?:services|transport)", r"\bban\b", r"russian (?:oil|crude)"],
+                              [r"lng terminal", r"services", r"\bban\b", r"russia"]],
+    "cap-suspend-hormuz": [[r"price cap", r"suspen|freez", r"hormuz"],
+                           [r"(?:21st|twenty-first) (?:sanctions )?package", r"russia|sanction"]],
+    "opec-411-pace": [[r"\b411(?:\s?thousand|,000|\s000|\s?kb/?d|\s?k\b)", OPEC + r"|eight (?:participating )?countries"],
+                      [r"2\.2 million (?:barrels|b/d|bpd)", r"unwind|unwound|return",
+                       r"end of october|by october|by november|\bq4\b|fourth quarter"],
+                      [r"gradual and flexible return", r"2\.2 million"],
+                      [OPEC, r"accelerat|fast-track|speed up|faster", r"output|production",
+                       r"hikes?|increases?"]],
+    "opec-pause-2025": [[r"(?:may|could) be paused or reversed", r"market conditions"],
+                        [OPEC, r"\bpaus|\bhalt|suspend", r"increases?|hikes?|increments?", r"2026"],
+                        [r"1\.65 million", r"voluntary|cuts?", r"end of 2026|december 2026"],
+                        [OPEC, r"first quarter of 2026|\bq1 2026|\b1q26"]],
+    "uae-leave-opec": [[r"\buae\b|united arab emirates|emirat|abu dhabi",
+                        r"leav|exit|quit|withdraw", OPEC]],
+    "us-strike-threat-iran": [[r"bombing the likes of which"],
+                              [r"trump", IRAN, r"bomb|military action|strike", r"\bdeal\b"]],
+    "hormuz-closure": [[r"parliament|majlis|lawmakers", r"\bclos", r"hormuz"],
+                       [r"hormuz", r"\bclos|\bblock(?:s|ed|ing|ade)?\b|\bshut(?:s|ting)?\b", IRAN + r"|irgc"]],
+    "east-west-pipeline": [[r"east-west pipeline|petroline", r"attack|strike", r"saudi"],
+                           [r"strikes? resum", IRAN],
+                           [r"ceasefire|truce", IRAN, r"collaps|resum|broke"]],
+}
+ADVANCE_2025_EVENTS: dict[str, list[str]] = {
+    "us-china-talks": ["T6", "T9"],
+    "xi-invitation": ["T9"],
+    "iran-secondary-tariffs": ["T7"],
+    "ieepa-court-section-122": ["T8"],
+    "snapback-2025": ["S4", "S5", "S6"],
+    "eu-iran-sanctions-restore": ["S5"],
+    "teapot-campaign": ["S7", "S8"],
+    "hengli": ["S8"],
+    "iran-tanker-interdiction": ["H2", "H4"],
+    "us-iran-talks": ["H3"],
+    "eu-price-cap-lower": ["R3", "R8", "R11"],
+    "eu-18th-package": ["R3"],
+    "nord-stream-sanctions": ["R3"],
+    "uk-shadow-fleet": ["R4"],
+    "russian-oil-majors": ["R5", "R6", "R7"],
+    "russia-secondary-tariffs": ["R6"],
+    "russian-gas-roadmap": ["R7", "R9"],
+    "maritime-services-ban": ["R10"],
+    "cap-suspend-hormuz": ["R11"],
+    "opec-411-pace": ["O2"],
+    "opec-pause-2025": ["O3", "O4"],
+    "uae-leave-opec": ["O5"],
+    "us-strike-threat-iran": ["H1", "H4"],
+    "hormuz-closure": ["H1", "H3", "H4"],
+    "east-west-pipeline": ["H4"],
+}
+RULE_SETS = {"events": RULES, "anticipation": ANTICIPATION_RULES,
+             "advance-2025": ADVANCE_2025_RULES}
+# Rule sets keyed by signal, with the events each signal foreshadows.
+SIGNAL_SETS = {"anticipation": SIGNAL_EVENTS, "advance-2025": ADVANCE_2025_EVENTS}
 
 
 def compile_rules(rules: dict[str, list[list[str]]]) -> dict[str, list[list[re.Pattern[str]]]]:
@@ -374,8 +534,8 @@ def summarize(results: Path) -> dict[str, Any]:
                          for event, counts in sorted(event_months.items())},
         "hits": hits,
     }
-    if rule_set == "anticipation":
-        summary["signal_events"] = SIGNAL_EVENTS
+    if rule_set in SIGNAL_SETS:
+        summary["signal_events"] = SIGNAL_SETS[rule_set]
     return summary
 
 
