@@ -888,8 +888,9 @@ were announced or expected in advance, which is the main leakage risk.
    re-run), two carry a 2025 signal: an OPEC+ acceleration headline (O2,
    already known) and the trade court's May 28 IEEPA ruling (T8, partial).
    The labels stay relative to December 2024. A separate
-   "anticipated by what the model read in 2025" field is proposed for the
-   owner. Details:
+   "anticipated by what the model read in 2025" field was proposed; the
+   owner kept it on file without adopting it (November 7), so it is not part
+   of the labels or the report. Details:
    `docs/research/probe-results/2026-11-06-stem-heavy-advance-signals.md`.
    The crawl search for these signals in 2024 pretraining pages
    (`probes/event_scan.py --rules anticipation`, six Common Crawl topic
