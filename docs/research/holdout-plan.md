@@ -826,12 +826,25 @@ were announced or expected in advance, which is the main leakage risk.
    a document dated after December 2024; the rest are undated
    (model-generated, reused or PDF sets). Every recorded event-specific phrase
    hit was read. The scanner kept at most 50 hits per shard, so 480 of
-   Dolmino's 24,922 phrase matches were counted but not recorded or read
-   (Longmino recorded all 10,981). In the STEM-Heavy Crawl, the event hits
+   Dolmino's 24,922 phrase matches were counted but not recorded
+   (Longmino recorded all 10,981). On November 7 an uncapped re-scan of the
+   19 FLAN shards holding them recorded all 480. They were read by group,
+   with each distinct context around the phrase read once. They are `strait
+   of hormuz` (285, Wikipedia geography), `busan` (179: 169 the city, 10
+   substrings), `liberation day` (10, national holidays and a film plot) and
+   `maximum pressure campaign` (6, a 2018 article on North Korea). None
+   describes a holdout event. Every phrase-v1 match in both midtraining mixes
+   is now recorded, and every match on an event-specific phrase has been
+   read. The other recorded hits outside the STEM-Heavy Crawl (23,436 in
+   Dolmino, 10,544 in Longmino, on generic phrases such as `busan`, `strait
+   of hormuz` and `snapback`) were not read one by one
+   (`docs/research/probe-results/2026-11-07-dolmino-480-phrase-matches.md`).
+   In the STEM-Heavy Crawl, the event hits
    describe the February and April 2025 US–China tariffs (T2 and the T4
    cluster, already known by criterion 1); no recorded hit names any other
-   holdout event. In the undated folders no recorded hit describes a holdout
-   event, but only for events the phrase list covers. It has no phrase
+   holdout event. In the undated folders no recorded hit on an
+   event-specific phrase, and none of the 480, describes a holdout event, but
+   only for events the phrase list covers. It has no phrase
    specific to T3, T9, S6, S9, R4, O2–O4 or H2–H4. S4 has only the generic
    `snapback`, and R5 shares its Rosneft and Lukoil phrases with R6 (3.5). The
    rule-based search below covered the STEM-Heavy Crawl only, not the undated
@@ -1783,11 +1796,16 @@ Consequences:
 
 **The list is not frozen.** The known-events list is fixed only at stage 2
 (TM6), and the scans behind it have gaps (3.3, step 3):
-- 480 of Dolmino's phrase matches were counted but not read;
 - the v2 phrases for T3, T9, S6, S9, R4, O2–O4 and H2–H4 (November 6)
   found no description of these events (their 19 matches were older or
   unrelated uses), but they are exact strings;
 - the rule-based searches covered the STEM-Heavy Crawl only.
+
+The 480 Dolmino phrase matches counted but not recorded on November 1 are no
+longer a gap: they were recorded and read (by group) on November 7, and none
+describes a holdout event (3.3, step 3). The generic-phrase hits recorded
+outside the STEM-Heavy Crawl were not read one by one; only the
+event-specific ones were.
 
 Of the clean clusters, T9 and H3 (on two links) had no specific phrase until
 November 6. Their v2 phrases found nothing. Any of the 14 could still be
