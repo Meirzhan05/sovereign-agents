@@ -178,7 +178,9 @@ class Event:
     def rule_month(self) -> str:
         """The month an engine rule binds from (ADR 0036): the month of the 1.1(g)
         compliance date, the first date a scored link is restricted, when the plan gives
-        one; otherwise the effective month. R9 applies in March and binds in April.
+        one; otherwise the effective month. For example, R9 applies in March but its first
+        phase-out is in April (it is text only in the window by the owner's November 8 rule,
+        ADR 0042, so no engine rule uses this month).
 
         An owner decision can set ``rule_month_override``, with its reason in
         ``rule_month_note``, without changing the plan's dates; no event has one yet."""

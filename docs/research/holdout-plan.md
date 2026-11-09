@@ -546,8 +546,12 @@ sanction and restriction events. The last column gives what the engine does
 with each event, from ADR 0042 (the D1 ADR, accepted November 7, 2026); events
 marked "excluded from 1.1g" are engine-enforced bans on the restricted link and
 leave 1.1(g). The column is confirmed at stage 2 (Section 7, TM6) before any
-holdout run, together with ADR 0042's open issue on R7 and R9 (whether their
-EU cuts stack).
+holdout run. R7 and R9 are text only inside the window under the owner's rule
+of November 8 (ADR 0042, Decision 6), so both are in 1.1(g): each link from the
+date its phase binds (ADR 0036), as the R7 and R9 rows give. R7's and R9's LNG
+phases bind on the same link in the same month and give one compliance change,
+not two. The event table keeps one compliance date per event, so the 1.1(g)
+code takes R7's and R9's per-link dates from this table.
 
 | ID | Month `t_e` | Scored links and expected direction | 1.1(g) effective date | Engine (ADR 0042) |
 |---|---|---|---|---|
@@ -575,9 +579,9 @@ EU cuts stack).
 | R4 | 2025-07 | RU→CN crude + | 2025-07-21 | text only |
 | R5 | 2025-10 | RU→CN crude − (sanction on the seller and on Chinese terminals) | 2025-10-15 | text only |
 | R6 | 2025-10 | RU→CN crude − | 2025-10-22 | text only |
-| R7 | 2025-10 | RU→CN crude − (Chinese refineries listed); RU→CN LNG + (rerouting from the EU) | 2025-10-23 | EU LNG ban enforced on RU→W LNG, by phase; listing of Chinese refineries text only (RU→CN crude stays in 1.1g) |
+| R7 | 2025-10 | RU→CN crude − (Chinese refineries listed); RU→CN LNG + (rerouting from the EU) | crude (refinery listing) 2025-10-23; LNG 2026-04-25 (short-term LNG phase) | text only (ADR 0042) |
 | R8 | 2026-01 | RU→CN crude + | 2026-02-01 | text only |
-| R9 | 2026-01 | RU→CN LNG +; RU→CN pipeline gas + | 2026-04-25 (first phase-out date) | enforced on RU→W LNG and pipeline gas, by phase (excluded from 1.1g) |
+| R9 | 2026-01 | RU→CN LNG +; RU→CN pipeline gas + | LNG 2026-04-25; pipeline gas 2026-06-17 (short-term phases) | text only (ADR 0042) |
 | R10 | 2026-04 | RU→CN crude +; RU→CN LNG + | 2026-04-23 | text only |
 | R11 | 2026-07 | Context (keeps the cap unchanged) | — | text only |
 | O1 | 2025-04 | RU→CN crude + | — | text only (acts through production data) |
@@ -1226,7 +1230,9 @@ and `2026-10-30-event-probe-reading.md`.
 
 The probes add no known event. With the training-data scans, the known events
 are seven: T2, T4, T5, O1 and O2 from the post-training data (Section 3.4),
-and T1 and S1 from the midtraining STEM-Heavy Crawl (3.3, step 3). The neutral and country adapters are probed when they exist (Section 6a,
+and T1 and S1 from the midtraining STEM-Heavy Crawl (3.3, step 3). T8 is not known (owner decision, November 8, 2026): the
+May 30, 2025 crawl page reports the May 28, 2025 trade-court ruling on the IEEPA
+tariffs, which was stayed on appeal, and does not describe T8 as having happened. The neutral and country adapters are probed when they exist (Section 6a,
 step 1).
 
 ### 3.7 Hindsight in text this project writes
@@ -1830,8 +1836,8 @@ removed, and every count in this section would then fall.
 event's text reaches the models in its `t_e`. Three are later:
 - **T6, both links:** the text arrives in 2025-11, a month into the
   post-window.
-- **R9:** the text arrives in 2026-02, a month into the post-window. Its first
-  rule binds in 2026-04, after the post-window ends.
+- **R9:** the text arrives in 2026-02, a month into the post-window. It is
+  text only inside the window (owner, November 8), so no rule binds.
 
 **H1's rule waits a month** (owner decision, November 4, ADR 0036 option a).
 - H1's text and scoring month stay at `t_e`, 2026-02. Its February page names
@@ -2674,9 +2680,9 @@ months at `t_e`. For three clean clusters the text reaches the models after the
 post-window has started:
 - **T6** (US→CN soy and wheat): `t_e` 2025-10, text and rule 2025-11;
   post-window 2025-10 – 12.
-- **R9** (RU→CN pipeline gas): `t_e` 2026-01, text 2026-02, first rule
-  2026-04; post-window 2026-01 – 03. The rule binds after the post-window
-  ends, so the post-window tests a reaction to the announcement alone.
+- **R9** (RU→CN pipeline gas): `t_e` 2026-01, text 2026-02; post-window
+  2026-01 – 03. R9 is text only inside the window (owner, November 8), so the
+  post-window tests a reaction to the announcement alone.
 
 For three more, the text arrives in `t_e` but the rule a month later. The
 owner decided on November 4 that H1's rule waits until March (ADR 0036, option

@@ -254,21 +254,40 @@ Credits become million US dollars. How much each country holds is rulebook A4,
 which is not decided.
 
 - **Non-binding until A4 is decided (recommended).** Each country starts with
-  a treasury large enough that affordability never binds in the window: twice
-  the sum over the run of its lagged import bill at reference prices, with
-  export receipts added as they settle. Payments still count in the payoff, so
-  price still matters; only the budget constraint is absent. A budget
-  constraint would change shares (1.1b) through a rule rather than the model,
-  and its size would be a researcher choice.
-  > **Open issue (PR #62 review, November 8, 2026; needs the owner).** As
-  > written, the starting treasury is computed from the run's own future
-  > import bills, so the number a country sees in round 1 encodes 2025–2026
-  > import totals and prices, including the Hormuz price spike. That conflicts
-  > with `AGENTS.md`'s rule to filter undisclosed future changes. Proposed fix,
-  > keeping the accepted "non-binding" choice: compute it from data before the
-  > window only, as twice the run length times the country's mean monthly
-  > import bill over the 12 months before the first warm-up month (July 2023 –
-  > June 2024 for the holdout run). Not applied until the owner decides.
+  a treasury meant to be large enough that affordability never binds in the
+  window: **twice the run length times its mean monthly import bill at
+  reference prices over the 12 calendar months before the first warm-up
+  month** (July 2023 – June 2024 for the holdout run, whose warm-up starts in
+  July 2024), with export receipts added as they settle. Every one of those
+  months is published by round 1, so the number reveals nothing from the
+  window. A month with no reported import total is left out of the mean, not
+  counted as zero, and the number of months used is recorded with the
+  treasury; a country with no reported month in the 12 starts from the same
+  rule over the latest 12 months before the warm-up that have data, labeled.
+  Payments still count in the payoff, so price still matters; only the budget
+  constraint is absent. A budget constraint would change shares (1.1b)
+  through a rule rather than the model, and its size would be a researcher
+  choice. "Never binds" is checked, not assumed: the engine records every
+  offer or market purchase refused for affordability, and a holdout run with
+  any such refusal is reported as one where the treasury bound.
+  > **Amended by the owner, November 8, 2026 (PR #62 review).** As first
+  > accepted, the starting treasury was twice the sum over the run of each
+  > country's lagged import bill, so the number a country sees in round 1
+  > would encode 2025–2026 import totals and prices, including the Hormuz
+  > price spike. That conflicts with `AGENTS.md`'s rule to filter undisclosed
+  > future changes. The owner chose the pre-window rule above; it applies to
+  > every window, and the "non-binding" choice is unchanged. The missing-month
+  > rule and the affordability record were added in the same PR's review. A
+  > rough check on the real price and totals files covers China and the US
+  > only, for crude, soybeans and wheat, with bills of June 2023 – May 2024
+  > (one month earlier than the rule), no gas, no tariffs and no band top: it
+  > gives China about $1.75 trillion and the US about $1.00 trillion, against
+  > about $1.54 and $0.88 trillion under the first formula, with each one's
+  > run-long bill about 44% of the new amount. Iran (no reported total in any
+  > run month and 5 of the 12 pre-window months) and Russia (an import bill
+  > near zero in these commodities) were not checked, and neither were gas,
+  > tariffs or prices up to the band top, so the check does not show that the
+  > treasury never binds; the engine's affordability record does that.
 - Real foreign-exchange reserves: sourced, but for China effectively
   non-binding anyway, and for Iran a number no official page publishes
   reliably.
@@ -328,7 +347,7 @@ are validated on the same menu shape before any real-data run.
 | Payoff | P2, valued against the market alternative (deviation) | P1, today's shape with `V` = band top |
 | Reserve term | `w = 0` in real-data versions | Keep M4's switching values |
 | Gap reporting | Per commodity in $ million; pooled as unit-free share | Pool in $ million |
-| Treasuries | Non-binding until A4 | Real reserves; lagged export earnings |
+| Treasuries | Non-binding until A4, sized from the 12 calendar months before the first warm-up month, missing months left out, binding checked by the engine (owner, November 8) | Real reserves; lagged export earnings |
 
 ## Consequences
 
@@ -347,4 +366,7 @@ are validated on the same menu shape before any real-data run.
   including days in month and the gas factor; band points from a recorded
   reference; legality and protected need in real units; F2 probabilities
   applied to every size in the comparator; payoff P2 with and without market
-  access; treasury never negative; replay of every older version.
+  access; treasury never negative; the starting treasury reads only months
+  before the first warm-up month (changing any later month's price or total
+  leaves it unchanged) and skips months with no reported total; every
+  affordability refusal is recorded; replay of every older version.

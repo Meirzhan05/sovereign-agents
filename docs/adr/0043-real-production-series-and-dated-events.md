@@ -125,12 +125,14 @@ round-end feedback.
   decisions themselves are text only (ADR 0042). The test is where Russia's
   agent sends the extra barrels: China, the market, or nowhere (storage, then
   discards). RU→CN's expected `+` is then an allocation result.
-- **The EU gas ban (R9; also R7 for LNG).** Russia's market sell limit for gas
-  falls at each phase date (ADR 0042). Its sell amount still follows the real
-  series. If Russia's agent cannot place the gas, the stock fills storage (ADR
-  0045) and the excess is discarded, which is reported. If the real export
-  total fell, the simulated supply falls with it, whatever Russia's agent sold
-  to China.
+- **The EU gas ban (R9; also R7 for LNG).** Russia's sell amount follows the
+  real series either way: if the real export total fell, the simulated supply
+  falls with it, whatever Russia's agent sold to China, and gas it cannot place
+  fills storage (ADR 0045), then the excess is discarded, which is reported.
+  Inside the holdout window both bans are text only (owner, November 8, 2026;
+  ADR 0042), so the market stays open to Russia's gas. Only if a sourced share
+  ever makes them enforced would Russia's market sell limit for gas fall at
+  each phase date (ADR 0042).
 - **The 2026 Hormuz closure (H1, H2, H3, H4).** The Gulf producers are in `W`,
   so the shock arrives through the market's supply limit and the lagged
   price (ADRs 0041, 0042). Iran's sell amount follows its estimated exports;

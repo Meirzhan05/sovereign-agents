@@ -152,7 +152,8 @@ its market order. That is the country's own state, so it is shown from
 ADR 0036 rule 6 guarantees the text came no later.
 
 A country does not see rules that change only other countries' options (for
-example Russia's market limit under R9, from China's side), except through the
+example the market's limit on China's crude supply under H1, from Russia's
+side), except through the
 public text and its own interactions. No magnitude computed from data is shown
 as a number other than the country's own limit.
 
