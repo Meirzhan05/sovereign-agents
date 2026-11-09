@@ -1,0 +1,40 @@
+# Memory and speed probes: a few optimizer steps per setting (16 windows per step).
+base = "trial-base.toml"
+
+[[runs]]
+name = "probe-lora-r16-len2048"
+set = { "cpt.max_steps" = 6, "corpus.max_val_tokens" = 20000 }
+
+[[runs]]
+name = "probe-lora-r64-len2048"
+set = { "cpt.max_steps" = 6, "corpus.max_val_tokens" = 20000, "lora.r" = 64, "lora.alpha" = 128 }
+
+[[runs]]
+name = "probe-lora-r16-len4096"
+set = { "cpt.max_steps" = 4, "corpus.max_val_tokens" = 20000, "cpt.max_length" = 4096, "cpt.grad_accum" = 8 }
+
+[[runs]]
+name = "probe-lora-r16-len8192"
+set = { "cpt.max_steps" = 3, "corpus.max_val_tokens" = 20000, "cpt.max_length" = 8192, "cpt.grad_accum" = 4 }
+
+[[runs]]
+name = "probe-lora-r16-len2048-bs2"
+set = { "cpt.max_steps" = 6, "corpus.max_val_tokens" = 20000, "cpt.per_device_batch_size" = 2, "cpt.grad_accum" = 8 }
+
+[[runs]]
+name = "probe-qlora-r16-len2048"
+set = { "cpt.max_steps" = 6, "corpus.max_val_tokens" = 20000, "lora.method" = "qlora" }
+
+[[runs]]
+name = "probe-lora-r16-sft"
+set = { "cpt.max_steps" = 2, "corpus.max_val_tokens" = 20000, "corpus.qa_template_pairs" = 200, "sft.enabled" = true, "sft.max_length" = 1024, "sft.learning_rate" = 1e-4, "sft.max_steps" = 6, "sft.grad_accum" = 16 }
+
+# Long windows: whether bf16 LoRA still fits a 16,384-token example (the serving
+# context; recorded simulation prompts reach about 10,500 tokens).
+[[runs]]
+name = "probe-lora-r16-len16384"
+set = { "cpt.max_steps" = 2, "corpus.max_val_tokens" = 20000, "cpt.max_length" = 16384, "cpt.grad_accum" = 2 }
+
+[[runs]]
+name = "probe-qlora-r16-len16384"
+set = { "cpt.max_steps" = 2, "corpus.max_val_tokens" = 20000, "cpt.max_length" = 16384, "cpt.grad_accum" = 2, "lora.method" = "qlora" }

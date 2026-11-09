@@ -1,0 +1,37 @@
+# Base settings for the November 5, 2026 recipe trial (docs/research/probe-results/
+# 2026-11-05-training-recipe-trial.md). The grid files override single keys.
+# Pooled sample of all four countries from the existing phase1-v4 build (with the
+# terms_unclear news, the build the adapters train on, ADR 0035); not the final corpus.
+
+[run]
+name = "base"
+output_dir = "~/sovereign-agents-data/training/trial-2026-11-05"
+seed = 1234
+adapter = "trial-pooled"
+
+[corpus]
+dir = "~/sovereign-agents-data/corpus/phase1-v4-with-terms-unclear"
+countries = ["china", "united_states", "russia", "iran"]
+val_fraction = 0.05
+max_train_tokens = 250000
+max_val_tokens = 50000
+
+[lora]
+method = "lora"
+r = 16
+alpha = 32
+dropout = 0.05
+target_modules = "all-linear"
+
+[cpt]
+max_length = 2048
+learning_rate = 1e-4
+passes = 1.0
+per_device_batch_size = 1
+grad_accum = 16
+warmup_ratio = 0.03
+lr_scheduler = "cosine"
+evals_per_pass = 4
+
+[options]
+gradient_checkpointing = true

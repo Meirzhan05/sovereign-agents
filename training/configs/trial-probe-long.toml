@@ -1,0 +1,20 @@
+# Long-window probes after the 16,384-token SDPA runs ran out of memory (LoRA and
+# QLoRA alike). Simulation-format examples are not in the first run; these bound
+# what a later run with long examples would need.
+base = "trial-base.toml"
+
+[[runs]]
+name = "probe-lora-r16-len12288"
+set = { "cpt.max_steps" = 2, "corpus.max_val_tokens" = 20000, "cpt.max_length" = 12288, "cpt.grad_accum" = 2 }
+
+[[runs]]
+name = "probe-qlora-r16-len12288"
+set = { "cpt.max_steps" = 2, "corpus.max_val_tokens" = 20000, "cpt.max_length" = 12288, "cpt.grad_accum" = 2, "lora.method" = "qlora" }
+
+[[runs]]
+name = "probe-lora-r16-len16384-flex"
+set = { "cpt.max_steps" = 2, "corpus.max_val_tokens" = 20000, "cpt.max_length" = 16384, "cpt.grad_accum" = 2, "options.attention" = "flex_attention" }
+
+[[runs]]
+name = "probe-lora-r16-len2048-flex"
+set = { "cpt.max_steps" = 6, "corpus.max_val_tokens" = 20000, "options.attention" = "flex_attention" }

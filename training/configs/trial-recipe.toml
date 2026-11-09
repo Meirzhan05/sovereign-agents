@@ -1,0 +1,56 @@
+# Recipe sweep, chosen only by validation loss on held-out documents (all dated
+# 2024 or earlier; holdout plan TM1). Never by a simulation or baseline score.
+# Stage A: learning rate x rank at one pass (alpha = 2 x rank throughout).
+# Stage B (added after stage A): the best stage-A pair at more passes.
+base = "trial-base.toml"
+
+[[runs]]
+name = "A-r16-lr5e-5"
+set = { "lora.r" = 16, "lora.alpha" = 32, "cpt.learning_rate" = 5e-5 }
+
+[[runs]]
+name = "A-r16-lr1e-4"
+set = { "lora.r" = 16, "lora.alpha" = 32, "cpt.learning_rate" = 1e-4 }
+
+[[runs]]
+name = "A-r16-lr2e-4"
+set = { "lora.r" = 16, "lora.alpha" = 32, "cpt.learning_rate" = 2e-4 }
+
+[[runs]]
+name = "A-r16-lr4e-4"
+set = { "lora.r" = 16, "lora.alpha" = 32, "cpt.learning_rate" = 4e-4 }
+
+[[runs]]
+name = "A-r64-lr5e-5"
+set = { "lora.r" = 64, "lora.alpha" = 128, "cpt.learning_rate" = 5e-5 }
+
+[[runs]]
+name = "A-r64-lr1e-4"
+set = { "lora.r" = 64, "lora.alpha" = 128, "cpt.learning_rate" = 1e-4 }
+
+[[runs]]
+name = "A-r64-lr2e-4"
+set = { "lora.r" = 64, "lora.alpha" = 128, "cpt.learning_rate" = 2e-4 }
+
+[[runs]]
+name = "A-r64-lr4e-4"
+set = { "lora.r" = 64, "lora.alpha" = 128, "cpt.learning_rate" = 4e-4 }
+
+# Stage B. Stage A's best pair (r64, 4e-4: validation loss 2.2907) sits on the
+# edge of the grid in both directions, so stage B first extends the edge (a higher
+# learning rate, a higher rank), then tries more passes over the same sample.
+[[runs]]
+name = "B-r64-lr8e-4"
+set = { "lora.r" = 64, "lora.alpha" = 128, "cpt.learning_rate" = 8e-4 }
+
+[[runs]]
+name = "B-r128-lr4e-4"
+set = { "lora.r" = 128, "lora.alpha" = 256, "cpt.learning_rate" = 4e-4 }
+
+[[runs]]
+name = "B-r64-lr4e-4-p2"
+set = { "lora.r" = 64, "lora.alpha" = 128, "cpt.learning_rate" = 4e-4, "cpt.passes" = 2 }
+
+[[runs]]
+name = "B-r64-lr4e-4-p3"
+set = { "lora.r" = 64, "lora.alpha" = 128, "cpt.learning_rate" = 4e-4, "cpt.passes" = 3 }
