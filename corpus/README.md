@@ -187,7 +187,14 @@ training, with robots.txt respected, but their license statements conflict or ar
 missing, so the build leaves them out unless `--include-terms-unclear` is given. The
 owner chose to train on them (ADR 0035); adapters trained on them are not released. No ACLED data and no RFE/RL content is used.
 
-### Step the owner must do
+### UN General Debate Corpus (in the build since November 5, 2026)
+
+The archive was downloaded on November 5, 2026 through the Dataverse guestbook (filled
+in with the owner's approval) and is on the Stetson server at
+`~/sovereign-agents-data/raw/ungdc_v14/` with a `download.json` record and SHA-256
+`55077dcc…f8e5`. The first real build read 312 speeches of the four countries, kept 283
+(1.20 million words), dropped 25 Republic of China speeches from before 1972 and 4 from
+2025. The original instructions follow, for a fresh machine.
 
 **UN General Debate Corpus v14.** Open <https://doi.org/10.7910/DVN/0TJX8Y>, choose
 Access Dataset → Download for `UNGDC_1946-2025.tar.gz` (71 MB), fill in the Dataverse
@@ -266,9 +273,162 @@ Not used: RFE/RL (forbids AI training; not Iranian government text) and the Pers
 datasets (Khamenei speeches, pn_summary), which are not English. The 7th Development
 Plan has no official English version.
 
+## Training corpora (phase1-v6, November 8, 2026)
+
+`corpus.training` turns a cleaned build into what the five adapters train on: the four
+country corpora and the neutral control, each the same size, each with a 10% holdout.
+It runs on the Stetson server, where the build lives:
+
+```bash
+uv run python -m corpus.build --include-terms-unclear --out ~/sovereign-agents-data/corpus/phase1-v4-with-terms-unclear-ungdc
+```
+
+```bash
+uv run python -m corpus.download wikipedia_en_20231101
+```
+
+```bash
+uv run --group corpus python -m corpus.training --tokenizer <Olmo-3-7B-Instruct snapshot>/tokenizer.json
+```
+
+The `corpus` dependency group adds `tokenizers` for exact Olmo 3 token counts. The base
+must be a phase1-v4 build with `terms_unclear` text and every source built
+(`--allow-unbuilt <source>` lets a named source be missing). Output:
+
+```
+~/sovereign-agents-data/corpus/phase1-v6/
+  <corpus>.train.jsonl  <corpus>.holdout.jsonl   corpus: china, united_states, russia, iran, neutral
+  sources/<corpus>.md      one-page source record per corpus (copies in corpus/phase1_v6/)
+  dropped.jsonl            every country document left out, and every neutral article the
+                           screen or the cap left out, with its reason (neutral articles that
+                           fail the pool filters are counted, not listed)
+  screen_log.jsonl         every holdout-event screen hit, dropped or not
+  manifest.json            settings, seed, tokenizer hash, base build hashes, hashes of the
+                           phrase files and probes/event_scan.py, file SHA-256s
+  balance.md / balance.json
+```
+
+The manifest's `code_dirty` is true when any input of the screen or the selection has
+uncommitted changes: `corpus/`, `probes/event_scan.py`, `docs/research/probe-set/`,
+`tradeflows/holdout_events.json`, `pyproject.toml` or `uv.lock`.
+
+Steps, in order (`corpus/training.py`):
+
+1. **Holdout-event screen** (`corpus/screen.py`), on title, own text and other speakers'
+   text.
+   - **Phrases.** A decisive phrase of the plan 3.5 lists drops the document. The lists
+     are `docs/research/probe-set/phrases-v1.json` and `phrases-v2.json`: 119 decisive
+     phrases. Their 16 generic phrases are counted only. Matching ignores case, runs of
+     whitespace and quote style, and reads `Executive Order No. 14195`, `E.O. 14195` and
+     `EO 14195` alike.
+   - **Scheduled events.** A document is dropped when one of the 159 rules of
+     `probes/event_scan.py` matches with a date after 2024 in the same 300-character
+     window. The rules cover the events themselves, their 2024 signals and their
+     January–June 2025 signals; the events are those of `tradeflows/holdout_events.json`.
+   - **What counts as a later date.** A year after 2024 written as `2025`, `FY2025`,
+     `FY25`, `2024-25` or `2024/25`, or a Solar Hijri year from 1404 on (1404 begins on
+     21 March 2025). In a document that may date from after June 2024, relative words
+     count too: "next year", "president-elect", "incoming Trump administration",
+     "second term", "returns to the White House", "January 20" and similar.
+   - **Coarse dates.** A year- or month-precision date counts at the end of its interval,
+     so a September 2024 General Debate speech dated 2024-01-01 counts as late 2024.
+   - **History stays.** A rule without such a date is history and stays: 2019
+     "maximum pressure", a 2012 threat to close Hormuz.
+   - **A blanket rule was rejected.** A rule against any later year was measured: it
+     would drop 15% of Russia's on-topic words, mostly 2030 targets and development
+     plans, none of them holdout events.
+   - **Limit.** A page misdated to an earlier year that describes a holdout event without
+     any date is caught only if it uses a listed phrase.
+2. **Topics:** keep a document tagged trade, energy, diplomacy or economy.
+3. **Tokens:** Olmo 3 tokens of `text` (no special tokens). Other speakers' text stays in
+   the records but is not training text and is not counted.
+4. **Balance:** every corpus is capped at the smallest country's total. Larger countries
+   keep a seeded random sample of whole documents: SHA-256 of seed, purpose and id
+   orders them, and a document is added while it fits. The seed is still
+   `sovereign-agents-phase1-v5`, so a document that stays in a pool keeps its place.
+5. **Neutral corpus** (`corpus/neutral.py`):
+   - **Source.** English Wikipedia as dumped on 1 November 2023 (Hugging Face
+     `wikimedia/wikipedia`, `20231101.en`; parquet files 10, 20 and 30, checked against
+     their published SHA-256s; CC BY-SA 4.0).
+   - **Eligible articles.** English, 10 or more words, carrying one of the four kept
+     topic tags, and passing the same screen.
+   - **No country names.** The article must name none of the four countries by keyword:
+     the countries, their people and former names, capitals, main cities and regions,
+     US states, China's dynasties and parties, their main leaders of the last century,
+     and `US`, `U.S.`, `U. S.` and `Xi`. A keyword list cannot rule out every passage
+     about the four, but it leaves out the articles that name them.
+   - **Topic shares are not matched.** Only the tags are matched. In phase1-v6,
+     diplomacy is 88% of China's tokens but 30% of the neutral corpus's, and trade is 21%
+     of the neutral corpus against 50% of Russia's. Whether to match the shares is open
+     for the owner.
+   - **Cleaning and sampling.** Reference sections are cut. The same seeded sample fills
+     the same cap.
+6. **Holdout:** a second seeded order puts 10% of each corpus's tokens (never more) in
+   `<corpus>.holdout.jsonl`.
+7. **License check** (the build stops if it fails): no ACLED or RFE/RL source, URL or
+   license; a known license class on every document; `terms_unclear` only from Tehran
+   Times and Mehr; nothing dated after the cutoff.
+
+The owner confirmed three choices on November 5, 2026:
+- the neutral corpus uses the four topic tags and excludes articles that name the countries;
+- only the country's own `text` is training text;
+- documents with a decisive phrase are dropped even when their dates show older uses.
+
+Built November 8, 2026 on the server.
+- **Code:** commit 233c14b, clean tree.
+- **Seed:** `sovereign-agents-phase1-v5`.
+- **Base:** `phase1-v4-with-terms-unclear-ungdc`, the ADR 0035 opt-in build plus the UN
+  General Debate Corpus.
+- **Full table:** [`phase1_v6/balance.md`](phase1_v6/balance.md).
+
+| Corpus | Holdout-event drops | Off-topic drops | Tokens after both | Kept tokens | Kept share | Train / holdout tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| China | 30 | 22,142 | 4,681,400 | 4,681,400 | 100.0% | 4,213,270 / 468,130 |
+| United States | 21 | 10,231 | 28,748,484 | 4,681,394 | 16.3% | 4,213,257 / 468,137 |
+| Russia | 55 | 30,403 | 35,264,804 | 4,681,383 | 13.3% | 4,213,254 / 468,129 |
+| Iran | 60 | 7,685 | 6,640,637 | 4,681,380 | 70.5% | 4,213,257 / 468,123 |
+| Neutral (Wikipedia) | 5 | 437,936 | 10,549,960 | 4,681,396 | 44.4% | 4,213,271 / 468,125 |
+
+- **Same country corpora as phase1-v5.** The eight country train and holdout files are
+  byte-for-byte those of phase1-v5. The wider screen dropped two more Iran documents.
+  Both are Mehr reports from August–September 2020 on the US attempt to activate the
+  snapback, matched by the phrases-v2 phrase "activation of the snapback". Neither was
+  in Iran's sample. No new scheduled-event hit appeared: no FY, year-range, Solar Hijri,
+  coarse-date or 2025-signal match.
+- **China is the smallest after the topic filter** and keeps everything: most of its
+  Foreign Ministry answers are too short to carry two topic keywords, so 22,142 of its
+  36,755 documents (2.48 million words) are off topic.
+- **What the screen dropped:** 166 country documents and 5 Wikipedia articles.
+  - **Scheduled-event check (seven, as in phase1-v5):**
+    - Trump's pledged fentanyl tariff on China, in two Foreign Ministry briefings
+      (November 26 and December 19, 2024; T2);
+    - a Mehr report of December 9, 2024 on China's teapot refiners buying sanctioned
+      Iranian oil, next to a reference to the months ahead (S2);
+    - REPowerEU's 2027 phase-out of Russian gas, in two 2022 texts (R7, R9, R10);
+    - two 2019 White House texts naming a National Security Presidential Memorandum next
+      to a 2025 goal (S1's rule; not about S1).
+  - **Phrase hits** are older uses of the listed words: "Liberation Day" of Cuba or
+    Korea, "Busan", "maximum pressure campaign" against North Korea and Iran in
+    2018–2020, "$47.6 million", the 2020 snapback attempt. The plan's rule drops them
+    anyway.
+  - **Cost:** under 0.6% of any country's words; Iran loses the most, 37,447 of
+    7,122,278 (0.53%).
+  - **Generic hits kept:** `strait of hormuz` 227, `snapback` 94, `memorandum of
+    understanding with iran` 3.
+- **Iran** keeps 70.5% of its on-topic tokens. Of what it keeps, Tehran Times is 51%,
+  Mehr 40%, General Debate speeches 4.3% and Security Council speeches 4.5%.
+- **The neutral pool** is 9,513 articles (10.5 million tokens) from 468,864 read; 19,972
+  on-topic articles were left out for naming one of the four countries, 1,814 more than
+  with phase1-v5's shorter list.
+
+**phase1-v5 (November 5, commit bcb79c4) is superseded.** Its country corpora are
+identical to phase1-v6's. Its neutral corpus came from the shorter country-name list
+and a screen without phrases-v2, the 2025 signal rules, the wider date forms and
+date precision. The copies in `corpus/phase1_v5/` are kept for the record.
+
 ## Not yet in phase 1
 
-- The neutral control corpus (generic pre-2025 English of the same size).
 - 2024 Kremlin and mid.ru texts (the Comai datasets end in 2023), the GWU Putin 2024
   speeches, State Department briefings and the American Presidency Project.
-- Exact Olmo token counts and the decision on topic filtering and balancing.
+- The question-and-answer pairs built from these corpora (plan 3.7: each from one dated
+  source document, every number, date and name checked against it, then the phrase scan).

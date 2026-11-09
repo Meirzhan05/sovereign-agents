@@ -1,0 +1,303 @@
+{
+  "training_version": "phase1-v5",
+  "cutoff": "2024-12-31",
+  "built_at": "2026-11-06T03:48:23+00:00",
+  "code_commit": "bcb79c43d5321771e4a5d6454a286093107d3952",
+  "code_dirty": false,
+  "settings": {
+    "seed": "sovereign-agents-phase1-v5",
+    "holdout_share": 0.1,
+    "kept_topics": [
+      "trade",
+      "energy",
+      "diplomacy",
+      "economy"
+    ],
+    "min_words": 10,
+    "balance_unit": "olmo3_tokens",
+    "target_tokens_per_corpus": 4681400,
+    "smallest_country": "china",
+    "training_text": "the record's `text` field (other speakers are not counted)"
+  },
+  "tokenizer": {
+    "name": "allenai/Olmo-3-7B-Instruct tokenizer.json",
+    "unit": "olmo3_tokens",
+    "path": "/home/<user>/.cache/huggingface/hub/models--allenai--Olmo-3-7B-Instruct/snapshots/6e5971d9eba42665f5bd5a0fcf047f299ce1dccc/tokenizer.json",
+    "sha256": "7738a25c46a6043a0e2e605138851baa450269ce9d800af6ca9bf6192e45510c",
+    "special_tokens": false
+  },
+  "base_build": {
+    "path": "/home/<user>/sovereign-agents-data/corpus/phase1-v4-with-terms-unclear-ungdc",
+    "manifest": {
+      "corpus_version": "phase1-v4",
+      "cutoff": "2024-12-31",
+      "min_words": 10,
+      "near_dedup": true,
+      "excluded_license_classes": [],
+      "terms_unclear_included": true,
+      "built_at": "2026-11-06T03:42:54+00:00",
+      "code_commit": "bcb79c43d5321771e4a5d6454a286093107d3952",
+      "code_dirty": false,
+      "sources": {
+        "ungdc_v14": "built",
+        "unsc_debates_v6": "built",
+        "kremlin_en_comai2024": "built",
+        "mid_en_comai2024": "built",
+        "cmfa_presscon_v6": "built",
+        "govinfo_cpd": "built",
+        "miller_center_speeches": "built",
+        "tehran_times": "built",
+        "mehr_news_en": "built"
+      }
+    },
+    "sha256": {
+      "manifest.json": "62f55d6f539cb8f3a81f613d5c50deb67b0cc6562f3f88eba34f083772114492",
+      "china.jsonl": "ed994fce5ebeb26ff68aa267d9ec64ee1f6c425341412575e2cc6bd92361ffae",
+      "united_states.jsonl": "cb9c7c84f5bc816f6c0d0f4771857da3208679180344cef7e2d34cc1a27d0cb8",
+      "russia.jsonl": "29febd455ec03318ef9f76d227910cff8885d1c28628f5ade4f7fab68147a571",
+      "iran.jsonl": "82dd159306512e52abf40668f9df052e9fba7fd9f80366c8ebe7baea95c519d2"
+    }
+  },
+  "neutral_source": {
+    "name": "wikipedia_en_20231101",
+    "title": "English Wikipedia, dump of 1 November 2023 (wikimedia/wikipedia, 20231101.en)",
+    "landing_url": "https://huggingface.co/datasets/wikimedia/wikipedia",
+    "version": "20231101.en",
+    "snapshot": "2023-11-01",
+    "license": "CC BY-SA 4.0 (and GFDL) \u2014 Wikipedia article text",
+    "license_class": "share_alike",
+    "license_url": "https://en.wikipedia.org/wiki/Wikipedia:Copyrights",
+    "citation": "Wikimedia Foundation. Wikimedia Downloads, English Wikipedia dump of 2023-11-01, as packaged in the Hugging Face dataset wikimedia/wikipedia (config 20231101.en).",
+    "notes": [
+      "Three of the 41 parquet files (10, 20 and 30), chosen to spread across article ids; the pool is every article in them that passes the filters.",
+      "ShareAlike: derived text or adapters released later must respect CC BY-SA.",
+      "Wikipedia is in Olmo 3's pretraining mix, so the control adds subject matter the base model has seen rather than new facts."
+    ],
+    "files": {
+      "train-00010-of-00041.parquet": {
+        "bytes": 233604795,
+        "sha256": "cd8b4e9ee2506ba5f47d552c56e2a7569402a6814d9fa171c0e995e56859e51b",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00010-of-00041.parquet"
+      },
+      "train-00020-of-00041.parquet": {
+        "bytes": 225141733,
+        "sha256": "79ee06627f4ba2fec056fcd23c077a29238bbcbacc3187e8d1a0b47e663e9c7a",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00020-of-00041.parquet"
+      },
+      "train-00030-of-00041.parquet": {
+        "bytes": 203945186,
+        "sha256": "1de329963a4aaed0c40d820a564487dc98ef113c8ca6b88b11d495d6a4b98774",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00030-of-00041.parquet"
+      }
+    }
+  },
+  "screen": {
+    "phrases_file": "docs/research/probe-set/phrases-v1.json",
+    "phrases_sha256": "2e36f087f7330bd70030d181de9cb13a7da34e0469e0e20b5edd26db3719f0fd",
+    "decisive_phrases": 63,
+    "generic_phrases": [
+      "24 percentage points",
+      "price cap coalition",
+      "snapback",
+      "strait of hormuz"
+    ],
+    "rules": 66,
+    "window_chars": 300,
+    "future_year": "\\b20(?:2[5-9]|[3-9]\\d)\\b",
+    "future_relative": "next year|early next year|coming year|president[- ]elect|incoming administration|inaugurat\\w*|takes office|january 20(?:th)?\\b|\\b20 january|first day in office",
+    "relative_from": "2024-07-01",
+    "events_file": "tradeflows/holdout_events.json",
+    "events_sha256": "b27eee59000d1997a96ac4a5e3ec3041ea0a35645173de260b9287461402d933",
+    "events_table_version": "holdout-events-5",
+    "events_without_rule": [],
+    "generic_hits": {
+      "china": {
+        "snapback": 10,
+        "strait of hormuz": 5
+      },
+      "united_states": {
+        "snapback": 12,
+        "strait of hormuz": 14
+      },
+      "russia": {
+        "snapback": 10,
+        "strait of hormuz": 13
+      },
+      "iran": {
+        "snapback": 62,
+        "strait of hormuz": 194
+      },
+      "neutral": {}
+    }
+  },
+  "license_check": "passed: no ACLED or RFE/RL; known license classes; terms_unclear only from ['mehr_news_en', 'tehran_times']; nothing dated after 2024-12-31",
+  "pending_sources": {},
+  "counts": {
+    "china": {
+      "base_documents": 36755,
+      "base_words": 6353449,
+      "dropped_holdout_event": 30,
+      "dropped_holdout_event_words": 7125,
+      "dropped_off_topic": 22142,
+      "dropped_off_topic_words": 2483017,
+      "pool_documents": 14583,
+      "pool_tokens": 4681400,
+      "selected_documents": 14583,
+      "selected_tokens": 4681400,
+      "holdout_documents": 1421,
+      "holdout_tokens": 468130,
+      "train_documents": 13162,
+      "train_tokens": 4213270
+    },
+    "united_states": {
+      "base_documents": 21563,
+      "base_words": 28668443,
+      "dropped_holdout_event": 21,
+      "dropped_holdout_event_words": 93999,
+      "dropped_off_topic": 10231,
+      "dropped_off_topic_words": 5660681,
+      "pool_documents": 11311,
+      "pool_tokens": 28748484,
+      "selected_documents": 1850,
+      "selected_tokens": 4681394,
+      "dropped_balance_cap": 9461,
+      "dropped_balance_cap_tokens": 24067090,
+      "holdout_documents": 177,
+      "holdout_tokens": 468137,
+      "train_documents": 1673,
+      "train_tokens": 4213257
+    },
+    "russia": {
+      "base_documents": 63800,
+      "base_words": 35763832,
+      "dropped_holdout_event": 55,
+      "dropped_holdout_event_words": 168723,
+      "dropped_off_topic": 30403,
+      "dropped_off_topic_words": 6410697,
+      "pool_documents": 33342,
+      "pool_tokens": 35264804,
+      "selected_documents": 4324,
+      "selected_tokens": 4681383,
+      "dropped_balance_cap": 29018,
+      "dropped_balance_cap_tokens": 30583421,
+      "holdout_documents": 507,
+      "holdout_tokens": 468129,
+      "train_documents": 3817,
+      "train_tokens": 4213254
+    },
+    "iran": {
+      "base_documents": 22860,
+      "base_words": 7122278,
+      "dropped_holdout_event": 58,
+      "dropped_holdout_event_words": 36590,
+      "dropped_off_topic": 7686,
+      "dropped_off_topic_words": 1847374,
+      "pool_documents": 15116,
+      "pool_tokens": 6641373,
+      "selected_documents": 10661,
+      "selected_tokens": 4681380,
+      "dropped_balance_cap": 4455,
+      "dropped_balance_cap_tokens": 1959993,
+      "holdout_documents": 1002,
+      "holdout_tokens": 468123,
+      "train_documents": 9659,
+      "train_tokens": 4213257
+    },
+    "neutral": {
+      "read": 468864,
+      "dropped_names_a_country": 18158,
+      "dropped_off_topic": 437936,
+      "passed_filters": 11331,
+      "dropped_too_short": 1431,
+      "dropped_not_english": 8,
+      "dropped_holdout_event": 10,
+      "dropped_holdout_event_words": 8594,
+      "pool_documents": 11321,
+      "pool_tokens": 12890128,
+      "selected_documents": 4189,
+      "selected_tokens": 4681390,
+      "holdout_documents": 414,
+      "holdout_tokens": 468125,
+      "train_documents": 3775,
+      "train_tokens": 4213265
+    }
+  },
+  "files": {
+    "balance.json": {
+      "bytes": 12066,
+      "sha256": "315b8b6d0061bd4f23b18d11eb3a9ce67d56b9da0223ece744a18f644aee47d4"
+    },
+    "balance.md": {
+      "bytes": 2468,
+      "sha256": "80d0d6b5b3652f2d23414fd7840fe3317d9358b17ddecdecf897858d78325c7a"
+    },
+    "china.holdout.jsonl": {
+      "bytes": 4062968,
+      "sha256": "5cadcc17129a70489aa3d4c83332a44e4d35fc46a727c47eee27ab290ab73749"
+    },
+    "china.train.jsonl": {
+      "bytes": 36961689,
+      "sha256": "f436b5c1ea5920052b11ed0895e608861b15859486ff9ec9369d1b207c4b731f"
+    },
+    "dropped.jsonl": {
+      "bytes": 21828740,
+      "sha256": "3cc09da4611405f204e9a9d2c2409edbaf6e1ce715dfd84158dc13dd31ad0444"
+    },
+    "iran.holdout.jsonl": {
+      "bytes": 3578297,
+      "sha256": "7fd2ba83613c604be3883fe33d655d59cdcf6eabab41b21d4d364547e470b5d4"
+    },
+    "iran.train.jsonl": {
+      "bytes": 33022878,
+      "sha256": "96ceb8b69b61549efa5e87ee5a156b27811886f0f13f4cfe091907a46030d699"
+    },
+    "neutral.holdout.jsonl": {
+      "bytes": 2411381,
+      "sha256": "0496d5a1851514c988d5158aa8e48db7e3f1f8c1f0c966dced1028927f8ed348"
+    },
+    "neutral.train.jsonl": {
+      "bytes": 21862846,
+      "sha256": "afdbabab40bd025eb05004f569b13f3f3cc5d177e078e8e97ea1d118a69f4cc7"
+    },
+    "russia.holdout.jsonl": {
+      "bytes": 3034786,
+      "sha256": "bce20e08cbb7d895875034836a0267bbc3f9b1fed66db35e332f8111b195115d"
+    },
+    "russia.train.jsonl": {
+      "bytes": 26284930,
+      "sha256": "115521f5eb207181d842fe1ea0e692ccf05efc2e245f2f79c59424bcc75d3f0f"
+    },
+    "screen_log.jsonl": {
+      "bytes": 310187,
+      "sha256": "f117a97cc8919b1980c0b6f775a2a3540f0e6187f6eafc486f349ff022da0297"
+    },
+    "sources/china.md": {
+      "bytes": 2222,
+      "sha256": "298dd0b174eb674e2b96fff7e904661efcab1fa59cc2443b76dd5a5f38959241"
+    },
+    "sources/iran.md": {
+      "bytes": 3188,
+      "sha256": "dcb06e36b4adac56c639382f5f814c545b9674a0ffc6d946da52c9d6ecf29d54"
+    },
+    "sources/neutral.md": {
+      "bytes": 2414,
+      "sha256": "748ce4fbaaf8b2e2c6273db6e08c8232c38e77e94f5cb3491c92d4c786169cff"
+    },
+    "sources/russia.md": {
+      "bytes": 2487,
+      "sha256": "299f5986e729bd5269cfde18911bdd48c469af6156dc23c2fe31c7e1b45bbb36"
+    },
+    "sources/united_states.md": {
+      "bytes": 2367,
+      "sha256": "d0fb172f216fe8d3e03a39be51a02e6a181d6416c9162e2f35eb518ec93806db"
+    },
+    "united_states.holdout.jsonl": {
+      "bytes": 2514276,
+      "sha256": "b073a3c294a7462c3ccd9a189efa4f910c06f1ff52c8e58651c4618c5d47914b"
+    },
+    "united_states.train.jsonl": {
+      "bytes": 22822638,
+      "sha256": "981b5b7474d7e877749af30f049a7a90eee78b3961c70214bc9bee210966b466"
+    }
+  }
+}

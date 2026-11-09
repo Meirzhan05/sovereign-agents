@@ -3,6 +3,7 @@
     uv run python -m corpus.download            # the ready-made dataset files
     uv run python -m corpus.download govinfo_cpd                 # hours; resumes
     uv run python -m corpus.download tehran_times mehr_news_en   # hours; resumes
+    uv run python -m corpus.download wikipedia_en_20231101       # neutral pool, 660 MB
 
 Each source goes into its own folder. Files that already exist are not fetched again.
 Archives are unpacked into an ``extracted`` folder beside them.
@@ -11,12 +12,14 @@ Archives are unpacked into an ``extracted`` folder beside them.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import shutil
 import tarfile
 import urllib.request
 from pathlib import Path
 
 from corpus import raw_dir
+from corpus.neutral import WIKIPEDIA
 from corpus.sources import govinfo, newsroom
 
 DATAVERSE = "https://dataverse.harvard.edu/api/access/datafile/"
@@ -92,6 +95,25 @@ def download_files(name: str, root: Path) -> None:
         extract(folder / ARCHIVES[name])
 
 
+def download_neutral(root: Path) -> None:
+    """The neutral pool's parquet files, each checked against its published SHA-256."""
+    folder = WIKIPEDIA.raw_path(root)
+    folder.mkdir(parents=True, exist_ok=True)
+    for filename, expected in WIKIPEDIA.files.items():
+        target = folder / filename
+        if target.exists():
+            print(f"  have {WIKIPEDIA.name}/{filename}")
+        else:
+            print(f"  get  {WIKIPEDIA.name}/{filename}")
+            fetch(WIKIPEDIA.url_template.format(file=filename), target)
+        digest = hashlib.sha256()
+        with open(target, "rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(block)
+        if digest.hexdigest() != expected:
+            raise SystemExit(f"{target}: SHA-256 {digest.hexdigest()} is not {expected}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("sources", nargs="*", help="source folders to fetch (default: all automatic)")
@@ -112,6 +134,8 @@ def main(argv: list[str] | None = None) -> None:
             site = newsroom.SITES[name]
             count = newsroom.collect(site, args.raw / site.key, per_month=args.per_month, limit=args.limit)
             print(f"  fetched {count} new articles")
+        elif name == WIKIPEDIA.name:
+            download_neutral(args.raw)
         elif name == "ungdc_v14":
             print("  needs the Dataverse guestbook form; see corpus/README.md")
         else:
