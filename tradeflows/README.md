@@ -28,6 +28,9 @@ event table only. Raw snapshots and built trade tables stay outside git, under
 First slice: crude oil (HS 2709) among China, Russia and the United States, January
 to December 2024. Sources, coverage and gaps:
 [`docs/research/m5-crude-slice-sources.md`](../docs/research/m5-crude-slice-sources.md).
+The four-commodity tables (all five HS codes, Iran and the rest of the world,
+monthly from 2010, totals only from 2025) are described
+[below](#four-commodities); their files are under `four_commodities/`.
 
 ## Rerun
 
@@ -303,6 +306,213 @@ sha256, its edition and its path (`pinksheet_path`).
 - **Errors print without a traceback.** With no Pink Sheet saved, the build says to
   run `uv run python -m tradeflows.prices --download` or to pass `--pinksheet`. A
   corrupt or redefined Pink Sheet, or a bad trade snapshot, gets a one-line error.
+
+## Four commodities
+
+Milestone 6 needs real starting states, each country's monthly need (its total imports
+of the previous month) and history for the baselines. `tradeflows/commodities/` extends
+the crude slice to all four commodities and five HS codes: crude oil (2709), LNG
+(271111), pipeline gas (271121), soybeans (1201) and wheat (1001), among China, the
+US, Russia, Iran and the rest of the world, monthly from January 2010. Sources,
+coverage and gaps:
+[`docs/research/m6-four-commodity-sources.md`](../docs/research/m6-four-commodity-sources.md).
+
+```bash
+uv run python -m tradeflows.commodities.download
+```
+
+```bash
+uv run python -m tradeflows.commodities.build
+```
+
+```
+~/sovereign-agents-data/
+  raw/tradeflows/four_commodities/<snapshot date>/
+    comtrade/  monthly_YYYYMM.json (2010-01 to 2024-12), monthly_chn_exports_YYYYMM.json
+               (2017-10 to 2022-04), annual_YYYY.json (2010 to 2024),
+               totals_usa_YYYYMM.json (2025-01 to 2026-08, world totals only),
+               mirror_RUS_YYYY.json (2019 to 2024), mirror_IRN_YYYY.json (2010 to 2024),
+               availability_{M,A}_<ISO3>.json, partnerAreas.json, QuantityUnits.json
+    gacc/      index_monthly_YYYY.html, table14_YYYYMM.html (2025-01 to 2026-08)
+    jodi/      primary_YYYY.csv (2010 to 2015)
+    eia/       n9133us2.html, n9132us2.html, n9103us2.html, n9102us2.html (US gas totals)
+    psd/       availability_<commodity>.json, query_<commodity>.json (wheat, soybeans)
+    opec/      asb-2015.pdf, asb-2020.pdf, asb-2025.pdf (Annual Statistical Bulletin)
+    cer/       conversion-tables.html
+    unsd/      energy_statistics_yearbook_2023_table_ii.pdf
+  tradeflows/four_commodities/<snapshot date>/
+    by_origin_monthly.csv  totals_monthly.csv  summary.json  manifest.json
+```
+
+The download makes about 345 requests, two seconds apart, and needs no key. A file
+already saved is not fetched again. China's imports by origin for October 2017 to
+April 2022 are **not** downloaded here: the build reads them from the comparator
+snapshot (`raw/tradeflows/chn_imports_by_origin_201710_202204/2026-11-05/`, override
+with `--comparator`), checks each file against its sidecar and that snapshot's
+manifest, and records their hashes. The build reads the latest complete snapshot
+(`--snapshot` to choose), refuses any file that does not match its hash or is not in
+the manifest, and never touches the network.
+
+### Blindness to 2025–2026 flows by origin
+
+The holdout's scoring data are downloaded only after the runs (holdout plan TM6). So
+**no trade value split by partner is downloaded for any month from January 2025**:
+
+- Comtrade requests for 2025–2026 ask for the US's world total only
+  (`partnerCode=0`); `sources.check_comtrade_blind` refuses any other request naming
+  a 2025 or 2026 period, and `read_comtrade` refuses any 2025–2026 record whose
+  partner is not the world, at download and again at build.
+- China's 2025–2026 imports come from GACC's monthly bulletin **table (14) only**,
+  "Major Import Commodities in Quantity and Value": one total per commodity. The
+  index pages also list table (2), by country of origin, and table (16), by
+  selected countries; only the table (14) row's links are followed.
+- USDA PSD is queried for attributes 57 (Imports) and 88 (Exports) only.
+  `check_psd_blind` refuses attribute 84, "TY Imp. from U.S.": each country's
+  trade-year imports from the US, by origin. **USDA's bulk file
+  `psd_grains_pulses_csv.zip` carries that attribute for every grain in it, wheat
+  included, and as USDA's current release it very likely holds 2025/26: it must not be
+  downloaded** (one copy was, before this code existed; sources document, "Blindness").
+- JODI-Oil files are taken for 2010–2015 only, and hold country totals.
+- **Partner mirrors** (every reporter's records with Russia or Iran as the partner) are
+  requested for 2010–2024 only; `comtrade_mirror_url` refuses a later year.
+- **OPEC's Annual Statistical Bulletin** is taken in its 2015, 2020 and 2025 editions,
+  which end in 2024. `check_opec_blind` refuses any later edition: the 2026 edition
+  covers 2025, with OPEC members' crude exports by destination (its Table 5.1).
+- The build checks the snapshot again: Comtrade URLs and records, PSD bodies, OPEC
+  files (no edition after 2025, fetched from the bulletin URL) and GACC files (index
+  pages and table (14) only; each table page must read as table (14)).
+- A filed period counts as filed (a missing record read as a zero) only for the
+  reporters whose records were downloaded: from 2025 only the US's. China's own 2025
+  filings, once Comtrade lists them, cannot become zeros ahead of GACC.
+
+### The by-origin table
+
+`by_origin_monthly.csv`: one row per reporter (`CHN`, `USA`, `RUS`, `IRN`), partner
+(the other three, `WLD` for the reporter's world total, `ROW` for the rest of the
+world), flow, commodity and month, January 2010 to December 2024: 180 months × 5
+commodities × 4 reporters × 5 partners × 2 flows = 36,000 rows.
+
+| Column | Meaning |
+|---|---|
+| `period`, `reporter`, `partner`, `flow`, `commodity`, `hs_code` | as in the crude table; `commodity` is `crude_oil`, `lng`, `pipeline_gas`, `soybeans` or `wheat` |
+| `status` | `value`, `zero` or `missing` |
+| `method` | `monthly` (a Comtrade monthly record), `monthly_unit_value`, `eia`, `annual_spread`, `jodi`, `gacc`, `opec_asb`, `opec_asb_less_lng`, `partner_mirror`, `psd_spread` or `derived` (`ROW`); blank when missing |
+| `volume_t` (+`_label`) | metric tons |
+| `volume_bbl` (+`_label`) | barrels, crude only |
+| `volume_m3` (+`_label`) | cubic metres of natural gas at 15 °C and 101.325 kPa, LNG and pipeline gas only |
+| `value_usd` (+`_label`), `value_basis` | US dollars as recorded; `CIF`, `FOB` or `primary` (basis not stated) |
+| `record_of`, `source`, `source_file` | whose record supplied the numbers, which record, and the raw file (`comparator:` for the comparator snapshot) |
+| `other_record_of`, `other_status`, `other_volume_t`, `other_value_usd` | the record that lost the conflict rule (monthly rows) |
+| `note` | why a row is a zero, a mirror, a spread or missing |
+
+### The totals table
+
+`totals_monthly.csv`: each country's world total per flow, commodity and month,
+January 2010 to August 2026 (200 months × 5 × 4 × 2 = 8,000 rows). It is the `WLD`
+rows of the by-origin table to December 2024 (the same cells, resolved once), then
+totals only. Columns as above with `country` for `reporter` and no partner or
+`other_*` columns. The engine's need for round `t` is the country's imports of
+month `t − 1` (ADR 0031).
+
+### Rules
+
+1. **Monthly records, the importer's first**, as in the crude slice: a filed month
+   without a record is a zero, a record without a usable amount is unavailable (never
+   a zero), and a month neither country filed is missing, never 0. The losing record
+   stays in `other_*`.
+2. **US gas world totals** take EIA's monthly volume (million cubic feet, converted
+   to cubic metres, `reported`; tons `estimated`) with Comtrade's dollar value (method
+   `eia`): Comtrade's US gas weights understate the volume by half or more. Where
+   Comtrade has no record for a month EIA has gas in, the value is blank, not $0.
+   **Weights:** `netWgt`, else `qty` in kg, else `altQty` in kg (the crude slice's
+   `sources.net_kg`, shared): China's December 2018 LNG imports and its pipeline-gas
+   exports in 2022-11, 2024-03 and 2024-04 have their weight only in `altQty`.
+   **Repeated amounts:** a Comtrade monthly record whose amount repeats in three or
+   more months of the year (China's pipeline gas, 2018–2020) is labeled `estimated`.
+   **Omitted products:** where a country's filing omits a product (`OMITTED` in
+   `resolve.py`: Russia's pipeline gas, Iran's pipeline-gas exports and 2010 crude
+   exports, China's pipeline gas in two months), a filed period without a record is not
+   a zero; later steps may fill it, otherwise it is missing.
+3. **A monthly record with a value but no quantity** (every US record for 2010–2015,
+   and a few others) gets its tonnes or barrels from the same reporter's annual record
+   for that year: the month's value times the annual quantity per dollar, labeled
+   `estimated` (method `monthly_unit_value`). The value keeps its own label. Without
+   such an annual record the volume stays blank.
+4. **Fills, in this order, each labeled.** Where no monthly record answers:
+   - **World totals:** China's GACC table (14) from 2025 (`reported`); for crude, the
+     country's JODI-Oil total (`reported`, method `jodi`, no dollar value); the
+     country's annual Comtrade record (to 2024); then, for Russia and Iran, the two
+     fills below; for wheat and soybeans, USDA PSD's local marketing-year total.
+   - **OPEC's Annual Statistical Bulletin** (Russia and Iran, crude oil and pipeline
+     gas, 2010–2024): a year with no month resolved by the steps before, or whose
+     months all hold a dollar value but no volume, gets the bulletin's annual figure
+     spread evenly over its twelve months (`estimated`, method `opec_asb`; a kept value
+     is named in the note). Crude: 1,000 b/d × 1,000 × the days of the year, in
+     barrels. Gas: the bulletin's natural-gas exports or imports (million standard
+     cubic metres, pipeline gas and LNG together) minus the year's LNG (method
+     `opec_asb_less_lng`). For Russia the LNG is its own LNG world-total row of the
+     same flow when that row has a volume in every month, otherwise the LNG its
+     partners recorded; for Iran it is always the LNG its partners recorded, because
+     Iran's own LNG export records (up to 25 Mt a year) are contradicted by its
+     partners, who recorded at most 54 kt of LNG from Iran in a year (2019; under 1 kt
+     in every other year) (`LNG_FROM_MIRROR`). A negative difference is 0, with a note.
+     Where the LNG subtracted is the partners' record, a lower bound, the pipeline gas
+     is noted as an upper bound (Russia 2022–2024, Iran every year). The figures are
+     transcribed in `sources.OPEC_ASB` with table and page, and the build refuses a
+     bulletin whose sha256 differs from the one transcribed.
+   - **Partner mirror** (Russia and Iran, LNG only, 2010–2024): a year still open gets
+     the sum of every other reporter's annual records with that country, spread evenly
+     (`estimated`, method `partner_mirror`). It is a lower bound: countries that filed
+     nothing for the year are absent. Its value is the partners' own valuation, CIF
+     for their imports, so Russia's LNG exports are FOB to 2021 and CIF 2022–2024 (a
+     basis break, noted on each row). Group reporters (World, the EU) are refused, so
+     no member is counted twice. It is not used for crude or pipeline gas, whose
+     mirrors miss most of the trade (Turkey, Iraq and Belarus file no partner for gas;
+     China records Iranian crude under other origins).
+   - **Between two of the four:** the year's annual Comtrade record, the importer's
+     first.
+   - **Spreading.** An annual or marketing-year total minus the months already
+     resolved in that year is spread evenly over the months left, never below zero,
+     and labeled `estimated` (method `annual_spread` or `psd_spread`). A dollar value
+     is spread only when the total has one and every resolved month's value has the
+     same basis. Months of a marketing year that lie outside the table count as
+     unresolved, so a partial year gets the full year's monthly share. An annual
+     filing without a record for the partner is a zero. A month to December 2024 spread
+     from a marketing year that ends in 2025 is noted: its share comes from a total
+     that includes 2025 trade (a world total, not by origin; flagged for the owner).
+   - **China's wheat from 2025** is GACC's row "Wheat and wheat flour" (HS 1001 and
+     1101), against HS 1001 without flour to 2024; table (14) has no wheat-only row.
+     Each such row is noted as a definition break (flagged for the owner).
+   - **Marketing years** come from PSD's own data-availability endpoint for each
+     country and commodity, read from the snapshot: soybeans from October (China,
+     Iran) or September (Russia, the US); wheat from July (China, Russia), April (Iran)
+     or June (the US).
+5. **The rest of the world** (`ROW`) is the reporter's `WLD` row minus its three
+   bilateral rows, missing if any of them is. A negative difference becomes 0, labeled
+   `estimated`, with the raw difference in the note. A value is derived only when all
+   four values share one basis; otherwise it is blank. For China's crude this is the
+   "W including Iran" link of ADR 0039 only if China's `IRN` row is added back.
+6. **Labels**: `reported` (the row's own reporter, or its own JODI or GACC total),
+   `mirror` (the partner's record), `estimated` (converted, spread, flagged estimated
+   by the reporter, or clipped).
+7. **Conversion factors** (holdout plan 1.0; to be frozen at TM6 stage 2). Each
+   factor's source is saved in the snapshot and recorded in the build manifest.
+   - Crude: **7.32 barrels per metric ton**, UN Energy Statistics Yearbook 2023,
+     Table II (the crude slice's factor; biased low for light crudes, see
+     [World prices](#rules-1)).
+   - LNG and pipeline gas: **1 metric ton = 1,379.5 cubic metres of natural gas**,
+     the inverse of the Canada Energy Regulator's "1.0 cubic metre of natural gas =
+     7.2487 × 10⁻⁴ tonnes of LNG" (Energy conversion tables, LNG section; cubic metres
+     at 101.325 kPa and 15 °C). The page calls its LNG values approximations that vary
+     with feed gas composition. It is applied to pipeline gas too, which China and
+     Comtrade record in tons. The build reads the number from the saved page and stops
+     if the page no longer states it. Billion cubic metres (the plan's unit) are
+     `volume_m3 / 1e9`.
+   - Soybeans and wheat: tons, no conversion. GACC reports 10,000 tons and US$1,000;
+     PSD 1,000 tons; JODI thousand tons and thousand barrels.
+   - EIA's million cubic feet: × 10⁶ × **0.028317** cubic metres per cubic foot (Canada
+     Energy Regulator, volume section: 14.73 psia and 60 °F to 101.325 kPa and 15 °C).
+   - Dollars are never converted.
 
 ## The holdout event table
 

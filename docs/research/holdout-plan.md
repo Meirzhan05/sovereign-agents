@@ -2280,6 +2280,30 @@ come before any holdout run, which "before any score" does not ensure:
   is opened, and the scoring vintage is not downloaded, until the list is
   committed).
 
+**TM6 record: a download while choosing sources, November 5, 2026.** *Proposal
+for the owner; not decided.* While the sources of the four-commodity tables were being
+chosen (Milestone 6), before their code existed, a session downloaded USDA's bulk file
+`psd_grains_pulses_csv.zip` (the October 2026 release) to a scratch folder outside the
+project. One of its attributes is "TY Imp. from U.S.", each country's imports from the
+US by trade year, for the grains in the file, wheat among them. As USDA's current
+release it very likely holds 2025/26, and so by-origin values for test months on the
+scored US→CN wheat link. Only the file's attribute names were listed: no value of any
+attribute was printed or read, and the file was deleted. The same session downloaded
+USDA's October 2026 grain circular (PDF) and searched it for marketing-year notes. The
+matched text included a sentence on Russia's 2026/27 wheat exports to the Middle East
+and North Africa: a region, with no country or China figure; Russia→Iran wheat is
+unscored (1.7). It was deleted too. Details:
+`docs/research/m6-four-commodity-sources.md`, "Blindness". Stage 2's sentence "no
+by-origin value for a test month has been downloaded" is therefore not literally true
+for that file. Options:
+- (a) keep this record and read stage 2 as "...has been read"; nothing was read;
+- (b) also flag US→CN wheat in the results as exposed to this download;
+- (c) another rule.
+
+Since then the tables' code queries PSD for its Imports and Exports attributes only and
+refuses "TY Imp. from U.S.", and the README warns against the bulk file
+(`tradeflows/README.md`, "Blindness to 2025–2026 flows by origin").
+
 **TM7. Prospective runs and windows.** **Dropped (owner decision, November 5, 2026; ADR 0037 rejected).** The
 project has one semester, so there is no prospective window. The proposal
 below is kept as the record of what was considered.
