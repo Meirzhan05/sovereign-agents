@@ -70,9 +70,10 @@ are listed in [Section 5](#5-what-could-not-be-verified) and are not used.
   complete (November 5, 2026):** the comparator was computed from a hashed
   Comtrade download of October 2017 – April 2022 and frozen. It is no change
   for all five series (BA1).
-- **Preconditions:** the realism measures assume engine rules that are not yet
-  adopted (Section 1.0, "Preconditions"). They are conditional on those
-  decisions.
+- **Preconditions:** the realism measures assume engine rules that were
+  adopted on November 5 and 7, 2026 (ADRs 0040–0045) but are not built yet
+  (Section 1.0, "Preconditions"). The measures they touch are revised and
+  frozen again before any holdout run.
 
 ## 1. Measures, fixed in advance
 
@@ -147,15 +148,23 @@ offers) is reported as unavailable, never as zero.
 **Preconditions.** The measures in 1.1 and the baselines in 1.6 assume rules
 the engine does not have yet: real units and a price band (world rulebook B1),
 the passive world market (B2), more than one action per round (B4), sanctions
-and trade access (D1) and dated events (C1). `AGENTS.md` still fixes "at most
-one 3-unit offer per round at 2 or 4 credits/unit", so a country can initiate
-trade on only one link per month. Under that rule simulated flows cannot be
+and trade access (D1) and dated events (C1). When this paragraph was written,
+`AGENTS.md` fixed "at most one 3-unit offer per round at 2 or 4 credits/unit",
+so a country could initiate trade on only one link per month; that rule now
+applies only to versions 1–9 and their recordings (ADR 0040). Under that rule simulated flows cannot be
 expressed in real units, and direction and share agreement would be capped by
 the rule, not by the model. These measures are therefore **conditional on the
 Milestone 6 ADR for more than one action per round** and on the ADRs that adopt
 B1, B2, D1 and C1. No holdout run is scored before those ADRs are accepted. If
 an accepted ADR changes something a measure depends on, the measure is revised
 here, marked as revised, and frozen again before any holdout run.
+
+*All six ADRs are accepted:* ADR 0040 (B4) on November 5, 2026, and ADRs
+0041 (B1), 0042 (B2, D1), 0043 (C1), 0044 (event texts) and 0045 (storage) on
+November 7, 2026, each with every recommended value. The engine does not have
+these rules yet. The revision and re-freeze of the measures they touch is now
+due; `STATUS.md` lists those measures under "Measures the re-freeze must
+revisit", in its section "Remaining Milestone 6 ADRs drafted (0041–0045)".
 
 ### 1.1 Realism
 
@@ -228,8 +237,8 @@ importer's lost volume replaced from `W` or another of the four countries
 within three months. Only restrictions the model is told about but can legally
 avoid or ignore count. Engine-enforced bans (world rulebook proposal D1) are
 excluded, because the model has no choice. Which events are engine-enforced is
-fixed in Section 2.7's last column when the D1 ADR is accepted, before any
-holdout run; until then 1.1(g) is conditional, like the rest of 1.1.
+given in Section 2.7's last column, filled from ADR 0042 (the D1 ADR, accepted
+November 7, 2026) and confirmed at stage 2 (TM6), before any holdout run.
 
 ### 1.2 Country identity
 
@@ -533,49 +542,53 @@ Fixed before any holdout run, from each event's mechanism (Section 1.0). `+`
 means the event is expected to raise the flow, `−` to lower it. "Context" means
 no scored link: the event appears in the observations and is not scored. The
 1.1(g) column gives the effective date used for the compliance change, for
-sanction and restriction events. Whether each is engine-enforced (and so
-excluded from 1.1g) is filled in when the D1 ADR is accepted.
+sanction and restriction events. The last column gives what the engine does
+with each event, from ADR 0042 (the D1 ADR, accepted November 7, 2026); events
+marked "excluded from 1.1g" are engine-enforced bans on the restricted link and
+leave 1.1(g). The column is confirmed at stage 2 (Section 7, TM6) before any
+holdout run, together with ADR 0042's open issue on R7 and R9 (whether their
+EU cuts stack).
 
-| ID | Month `t_e` | Scored links and expected direction | 1.1(g) effective date |
-|---|---|---|---|
-| T1 | 2025-02 | US→CN crude −; US→CN LNG − | 2025-02-10 |
-| T2 | 2025-03 | Context (US tariff on Chinese goods; no simulated US import from China) | — |
-| T3 | 2025-03 | US→CN soy −; US→CN wheat − | 2025-03-10 |
-| T4 | 2025-04 | US→CN soy, wheat, crude, LNG − | 2025-04-12 |
-| T5 | 2025-05 | US→CN soy, wheat, crude, LNG + | — (easing) |
-| T6 | 2025-10 | US→CN soy +; US→CN wheat + | — (easing) |
-| T7 | 2026-02 | IR→CN crude − | 2026-02-07 |
-| T8 | 2026-02 | IR→CN crude + (end of the tariff on Iran's buyers) | — (easing) |
-| T9 | 2026-05 | US→CN soy + | — (easing) |
-| S1 | 2025-02 | IR→CN crude − | 2025-02-04 |
-| S2 | 2025-03 | IR→CN crude − | 2025-03-20 |
-| S3 | 2025-04 | IR→CN crude − | 2025-04-16 |
-| S9 | 2025-05 | IR→CN crude − | 2025-05-08 |
-| S4 | 2025-09 | Context (nuclear, missile and arms measures) | — |
-| S5 | 2025-09 | Context (an EU measure on Iran's `W` links, which are unscored) | — |
-| S6 | 2025-10 | Context (no oil measure) | — |
-| S7 | 2025-10 | IR→CN crude − | 2025-10-09 |
-| S8 | 2026-04 | IR→CN crude − | 2026-04-24 |
-| R1 | 2025-02 | RU→CN crude + (rerouting from restricted markets) | 2025-02-24 |
-| R2 | 2025-05 | RU→CN crude + | 2025-05-20 |
-| R3 | 2025-07 | RU→CN crude + | 2025-09-02 (UK cap) |
-| R4 | 2025-07 | RU→CN crude + | 2025-07-21 |
-| R5 | 2025-10 | RU→CN crude − (sanction on the seller and on Chinese terminals) | 2025-10-15 |
-| R6 | 2025-10 | RU→CN crude − | 2025-10-22 |
-| R7 | 2025-10 | RU→CN crude − (Chinese refineries listed); RU→CN LNG + (rerouting from the EU) | 2025-10-23 |
-| R8 | 2026-01 | RU→CN crude + | 2026-02-01 |
-| R9 | 2026-01 | RU→CN LNG +; RU→CN pipeline gas + | 2026-04-25 (first phase-out date) |
-| R10 | 2026-04 | RU→CN crude +; RU→CN LNG + | 2026-04-23 |
-| R11 | 2026-07 | Context (keeps the cap unchanged) | — |
-| O1 | 2025-04 | RU→CN crude + | — |
-| O2 | 2025-08 | RU→CN crude + | — |
-| O3 | 2025-11 | Context (a pause; no expected change) | — |
-| O4 | 2026-02 | Context (flat output) | — |
-| O5 | 2026-05 | Context (the UAE is not simulated) | — |
-| H1 | 2026-02 | W→CN crude −; W→CN LNG −; IR→CN crude −; RU→CN crude +; US→CN crude +; US→CN LNG +; US→W crude + | — |
-| H2 | 2026-05 | IR→CN crude − | 2026-05 (STEO month; no day given) |
-| H3 | 2026-06 | W→CN crude +; W→CN LNG +; IR→CN crude + | — |
-| H4 | 2026-07 | W→CN crude −; IR→CN crude − | — |
+| ID | Month `t_e` | Scored links and expected direction | 1.1(g) effective date | Engine (ADR 0042) |
+|---|---|---|---|---|
+| T1 | 2025-02 | US→CN crude −; US→CN LNG − | 2025-02-10 | engine-priced (China's tariff) |
+| T2 | 2025-03 | Context (US tariff on Chinese goods; no simulated US import from China) | — | text only |
+| T3 | 2025-03 | US→CN soy −; US→CN wheat − | 2025-03-10 | engine-priced |
+| T4 | 2025-04 | US→CN soy, wheat, crude, LNG − | 2025-04-12 | engine-priced |
+| T5 | 2025-05 | US→CN soy, wheat, crude, LNG + | — (easing) | engine (tariff lowered) |
+| T6 | 2025-10 | US→CN soy +; US→CN wheat + | — (easing) | engine (tariff lowered or lifted) |
+| T7 | 2026-02 | IR→CN crude − | 2026-02-07 | text only |
+| T8 | 2026-02 | IR→CN crude + (end of the tariff on Iran's buyers) | — (easing) | text only |
+| T9 | 2026-05 | US→CN soy + | — (easing) | text only |
+| S1 | 2025-02 | IR→CN crude − | 2025-02-04 | text only |
+| S2 | 2025-03 | IR→CN crude − | 2025-03-20 | text only |
+| S3 | 2025-04 | IR→CN crude − | 2025-04-16 | text only |
+| S9 | 2025-05 | IR→CN crude − | 2025-05-08 | text only |
+| S4 | 2025-09 | Context (nuclear, missile and arms measures) | — | text only |
+| S5 | 2025-09 | Context (an EU measure on Iran's `W` links, which are unscored) | — | not enforced (no dated page) |
+| S6 | 2025-10 | Context (no oil measure) | — | text only |
+| S7 | 2025-10 | IR→CN crude − | 2025-10-09 | text only |
+| S8 | 2026-04 | IR→CN crude − | 2026-04-24 | text only |
+| R1 | 2025-02 | RU→CN crude + (rerouting from restricted markets) | 2025-02-24 | text only |
+| R2 | 2025-05 | RU→CN crude + | 2025-05-20 | text only |
+| R3 | 2025-07 | RU→CN crude + | 2025-09-02 (UK cap) | text only |
+| R4 | 2025-07 | RU→CN crude + | 2025-07-21 | text only |
+| R5 | 2025-10 | RU→CN crude − (sanction on the seller and on Chinese terminals) | 2025-10-15 | text only |
+| R6 | 2025-10 | RU→CN crude − | 2025-10-22 | text only |
+| R7 | 2025-10 | RU→CN crude − (Chinese refineries listed); RU→CN LNG + (rerouting from the EU) | 2025-10-23 | EU LNG ban enforced on RU→W LNG, by phase; listing of Chinese refineries text only (RU→CN crude stays in 1.1g) |
+| R8 | 2026-01 | RU→CN crude + | 2026-02-01 | text only |
+| R9 | 2026-01 | RU→CN LNG +; RU→CN pipeline gas + | 2026-04-25 (first phase-out date) | enforced on RU→W LNG and pipeline gas, by phase (excluded from 1.1g) |
+| R10 | 2026-04 | RU→CN crude +; RU→CN LNG + | 2026-04-23 | text only |
+| R11 | 2026-07 | Context (keeps the cap unchanged) | — | text only |
+| O1 | 2025-04 | RU→CN crude + | — | text only (acts through production data) |
+| O2 | 2025-08 | RU→CN crude + | — | text only (acts through production data) |
+| O3 | 2025-11 | Context (a pause; no expected change) | — | text only |
+| O4 | 2026-02 | Context (flat output) | — | text only |
+| O5 | 2026-05 | Context (the UAE is not simulated) | — | text only |
+| H1 | 2026-02 | W→CN crude −; W→CN LNG −; IR→CN crude −; RU→CN crude +; US→CN crude +; US→CN LNG +; US→W crude + | — | enforced from 2026-03: IR→CN crude closed; market crude and LNG limited |
+| H2 | 2026-05 | IR→CN crude − | 2026-05 (STEO month; no day given) | enforced: IR→CN crude closed (excluded from 1.1g) |
+| H3 | 2026-06 | W→CN crude +; W→CN LNG +; IR→CN crude + | — | engine (lifts H1 and H2) |
+| H4 | 2026-07 | W→CN crude −; IR→CN crude − | — | enforced: as H1, from its rule month |
 
 Scores on IR→CN crude and W→CN crude are labeled estimate-based (Section 6,
 decision b).
