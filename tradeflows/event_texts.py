@@ -52,7 +52,7 @@ from tradeflows.events import EVENTS_FILE, Event, load_events, table_identity
 from tradeflows.snapshot import sha256_hex
 
 EVENT_TEXTS_FILE = Path(__file__).with_name("holdout_event_texts.json")
-FILE_VERSION = "holdout-event-texts-2"
+FILE_VERSION = "holdout-event-texts-3"
 MAX_WORDS = 60  # ADR 0044, Decision 3
 FULL_ROUNDS = 2  # ADR 0044, Decision 2: the full text in its month and the next
 RECENT_ROUNDS = 6  # then the one-line entry for six more rounds

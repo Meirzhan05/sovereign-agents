@@ -5,9 +5,10 @@
 
 Unlike the trade tables, this table is written by hand from documents in the
 repository (the holdout plan's Section 2 and the November 3, 2026 anticipation
-results) and three pages added on November 4, 2026 for H1, H3 and H4 (each named,
+results), three pages added on November 4, 2026 for H1, H3 and H4 (each named,
 with an archived copy and the sentences relied on, in the event's
-``information_note``), so it lives in git as ``tradeflows/holdout_events.json``. Every
+``information_note``) and H2's three April pages, added to the plan with the owner's
+decision of November 8, 2026 on H2's month, so it lives in git as ``tradeflows/holdout_events.json``. Every
 fact in it comes from those sources; a field they do not fill is left blank and its
 reason is recorded in the event's ``blanks``. Columns and rules are in
 ``tradeflows/README.md``; the choice between announcement and effective dates is ADR
@@ -40,7 +41,7 @@ from typing import Any
 from tradeflows.snapshot import sha256_hex
 
 EVENTS_FILE = Path(__file__).with_name("holdout_events.json")
-TABLE_VERSION = "holdout-events-5"
+TABLE_VERSION = "holdout-events-6"
 
 CUTOFF = "2024-12-31"  # Olmo 3's stated training-data cutoff
 FIRST_MONTH = "2025-01"  # first holdout test month

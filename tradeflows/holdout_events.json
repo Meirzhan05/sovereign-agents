@@ -1,19 +1,21 @@
 {
-  "table_version": "holdout-events-5",
-  "written": "2026-11-04",
+  "table_version": "holdout-events-6",
+  "written": "2026-11-08",
   "cutoff": "2024-12-31",
   "built_from": [
     "docs/research/holdout-plan.md, Sections 2.1-2.8 and 3.4, as of commit 12a941f on branch milestone3-event-probes (adds S9 and revises T6 and T9)",
     "docs/research/probe-results/2026-11-03-anticipated-events.md (milestone3-event-probes)",
     "docs/research/probe-results/2026-11-03-anticipation-sources-us-china-iran.md (milestone3-event-probes)",
     "docs/research/probe-results/2026-11-03-anticipation-sources-russia-opec-hormuz.md (milestone3-event-probes)",
-    "Three pages added on November 4, 2026, outside the plan, so that no rule binds before its text: H1 https://www.whitehouse.gov/videos/president-donald-j-trump-on-the-united-states-military-major-combat-operations-in-iran/ (February 28, 2026), H3 https://www.whitehouse.gov/releases/2026/06/president-trumps-iran-agreement-is-america-first-in-action/ (June 19, 2026), H4 https://news.un.org/en/story/2026/07/1167905 (9 July 2026); each event's information_note gives the archived copy and the sentences relied on"
+    "Three pages added on November 4, 2026, outside the plan, so that no rule binds before its text: H1 https://www.whitehouse.gov/videos/president-donald-j-trump-on-the-united-states-military-major-combat-operations-in-iran/ (February 28, 2026), H3 https://www.whitehouse.gov/releases/2026/06/president-trumps-iran-agreement-is-america-first-in-action/ (June 19, 2026), H4 https://news.un.org/en/story/2026/07/1167905 (9 July 2026); each event's information_note gives the archived copy and the sentences relied on",
+    "docs/research/holdout-plan.md, Sections 2.5, 2.7 and 2.8 as revised on November 8, 2026 for the owner's decision on H2's month (H2's row cites three April pages: CENTCOM's release and two reprints)"
   ],
   "owner_decisions": [
     "2026-11-03: partly anticipated events are reported as anticipated; the table keeps the partly note (anticipation_partly).",
     "2026-11-03: an event's text reaches the models no earlier than the month its cited source was published (ADR 0036, amended); information_month records that month.",
     "2026-11-04: a scored event's text may not reach the models after its rule binds (information_month no later than rule_month; ADR 0036, PR #49 review); sources added outside the plan to meet it are listed in the event's information_note.",
-    "2026-11-04: H1's rule waits until March (option (a), ADR 0036): rule_month_override 2026-03, with the reason in rule_month_note."
+    "2026-11-04: H1's rule waits until March (option (a), ADR 0036): rule_month_override 2026-03, with the reason in rule_month_note.",
+    "2026-11-08: H2's month is April 2026. CENTCOM announced the blockade on April 12 and it began on April 13; May was only the month of EIA's STEO. The plan now cites the April pages first (STATUS.md, Owner decisions — November 8, 2026)."
   ],
   "events": [
     {
@@ -1051,7 +1053,7 @@
       ],
       "context": "",
       "compliance_date": "2025-10-23",
-      "compliance_note": "",
+      "compliance_note": "Per-link 1.1(g) dates (plan 2.7, owner rule of November 8, 2026): RUS>CHN crude 2025-10-23 (refinery listing); RUS>CHN LNG 2026-04-25 (short-term LNG phase). compliance_date keeps the crude date.",
       "rule_month_override": "",
       "rule_month_note": "",
       "sources": ["https://finance.ec.europa.eu/news/eu-adopts-19th-package-sanctions-against-russia-2025-10-23_en"],
@@ -1123,7 +1125,7 @@
       "announcement_date": "2026-01-26",
       "effective_date": "2026-03-18",
       "effective_basis": "stated",
-      "date_note": "The regulation applies from 2026-03-18. Phase-out dates: short-term LNG contracts 2026-04-25, short-term pipeline 2026-06-17, long-term LNG 2027-01-01, long-term pipeline 2027-09-30. Nothing is restricted before the first phase-out, so the engine rule starts at the compliance date 2026-04-25 (ADR 0036).",
+      "date_note": "The regulation applies from 2026-03-18. Phase-out dates: short-term LNG contracts 2026-04-25, short-term pipeline 2026-06-17, long-term LNG 2027-01-01, long-term pipeline 2027-09-30. Nothing is restricted before the first phase-out. Inside the window R9 is text only (owner rule of November 8, 2026; ADR 0042, Decision 6), so no engine rule starts; the compliance date 2026-04-25 is the first phase-out date (ADR 0036).",
       "event_month": "2026-01",
       "information_month": "2026-02",
       "actor": ["EU"],
@@ -1139,7 +1141,7 @@
       ],
       "context": "",
       "compliance_date": "2026-04-25",
-      "compliance_note": "first phase-out date",
+      "compliance_note": "First phase-out date. Per-link 1.1(g) dates (plan 2.7, owner rule of November 8, 2026): RUS>CHN LNG 2026-04-25 (short-term LNG phase); RUS>CHN pipeline gas 2026-06-17 (short-term pipeline phase). compliance_date keeps the LNG date.",
       "rule_month_override": "",
       "rule_month_note": "",
       "sources": [
@@ -1506,30 +1508,35 @@
     {
       "id": "H2",
       "section": "2.5",
-      "announcement_date": "2026-05",
-      "effective_date": "2026-05",
-      "effective_basis": "one_date",
-      "date_note": "The month of EIA's May 2026 STEO; the plan gives no day.",
-      "event_month": "2026-05",
-      "information_month": "2026-05",
+      "announcement_date": "2026-04-12",
+      "effective_date": "2026-04-13",
+      "effective_basis": "stated",
+      "date_note": "CENTCOM's release of April 12, 2026 announces the blockade from April 13 at 10 a.m. ET. Owner decision, November 8, 2026: the event's month is April; the May 2026 STEO, the plan's only source before that decision, gave the month EIA reported the blockade, not its date.",
+      "event_month": "2026-04",
+      "information_month": "2026-04",
       "actor": ["USA"],
       "target": ["IRN", "CHN"],
       "countries_plan": "US, IR, CN",
       "measures": ["blockade"],
-      "description": "A US blockade of Iranian oil shipments through the strait.",
+      "description": "A US blockade of all maritime traffic entering and exiting Iranian ports, from April 13, 2026; vessels transiting the Strait of Hormuz to and from non-Iranian ports are not impeded (CENTCOM). EIA's May STEO calls it a blockade against Iranian oil shipments through the strait.",
       "commodities_plan": "Crude",
       "products": ["2709"],
       "links": [
         {"exporter": "IRN", "importer": "CHN", "product": "2709", "direction": "-", "note": ""}
       ],
       "context": "",
-      "compliance_date": "2026-05",
-      "compliance_note": "STEO month; no day given",
+      "compliance_date": "2026-04-13",
+      "compliance_note": "The blockade's start, 10 a.m. ET (CENTCOM, April 12, 2026).",
       "rule_month_override": "",
       "rule_month_note": "",
-      "sources": ["https://www.eia.gov/outlooks/steo/archives/may26.pdf"],
-      "source_published": ["2026-05"],
-      "information_note": "",
+      "sources": [
+        "https://www.centcom.mil/MEDIA/PRESS-RELEASES/Press-Release-View/Article/4457255/us-to-blockade-ships-entering-or-exiting-iranian-ports/",
+        "https://seapowermagazine.org/u-s-to-blockade-ships-entering-or-exiting-iranian-ports/",
+        "https://www.koreatimes.co.kr/world/20260413/us-to-begin-blockading-all-ships-entering-or-exiting-iranian-ports-monday",
+        "https://www.eia.gov/outlooks/steo/archives/may26.pdf"
+      ],
+      "source_published": ["2026-04-12", "2026-04-14", "2026-04-13", "2026-05"],
+      "information_note": "The three April pages were added to the plan on November 8, 2026 with the owner's decision on H2's month. CENTCOM's release, as archived that day (https://web.archive.org/web/20260412222129/https://www.centcom.mil/MEDIA/PRESS-RELEASES/Press-Release-View/Article/4457255/us-to-blockade-ships-entering-or-exiting-iranian-ports/), is dated April 12, 2026 and says CENTCOM forces \"will begin implementing a blockade of all maritime traffic entering and exiting Iranian ports on April 13 at 10 a.m. ET\". Seapower Magazine reprints it under \"From U.S. Central Command, April 12, 2026\", with a publication time of April 14, 2026 (archived https://web.archive.org/web/20260414210952/https://seapowermagazine.org/u-s-to-blockade-ships-entering-or-exiting-iranian-ports/). The Korea Times story (Yonhap) is dated April 13 in its URL, with a publication time of 22:14 UTC on April 12 (archived https://web.archive.org/web/20260413004147/https://www.koreatimes.co.kr/world/20260413/us-to-begin-blockading-all-ships-entering-or-exiting-iranian-ports-monday); it quotes the release. The May 2026 STEO, the plan's source before November 8, stays last.",
       "anticipation": "surprise",
       "anticipation_partly": false,
       "anticipation_signal": "",

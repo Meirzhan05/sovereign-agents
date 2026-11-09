@@ -69,8 +69,9 @@ Use each date for what it marks.
    row and date. R9's regulation applies from 2026-03-18, but nothing is
    restricted before the first phase-out, so its first rule binds in April.
 4. **One date means one month.** When the plan gives one date
-   (`effective_basis` `one_date`), it is both. A month-only date (H2, H3)
-   acts in that month.
+   (`effective_basis` `one_date`), it is both. A month-only date (H3; H2
+   until the owner gave it CENTCOM's April dates on November 8, 2026) acts in that
+   month.
 5. **The text comes no later than the rule.** For a scored event,
    `information_month` must be confirmed and may not be later than
    `rule_month`; validation rejects an event that breaks either. Where the cited pages are all later than the rule,

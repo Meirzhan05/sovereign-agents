@@ -516,7 +516,7 @@ apply to Russia only among the four countries.
 | ID | Date | Event | Countries | Commodities | Source |
 |---|---|---|---|---|---|
 | H1 | 2026-02-28 | Military action in the Middle East begins; the Strait of Hormuz is effectively closed to shipping. Producers including Iraq, Saudi Arabia, Kuwait, the UAE, Qatar and Bahrain shut in output: about 7.5 million b/d in March, 10.5 in April, a peak of 10.9 in May. Brent averages $103.13/b in March and $117.29/b in April, peaking at $138/b on April 7. EIA's March STEO also notes reduced LNG flows to Europe and Asia. | IR, CN (importer), US, RU (rival suppliers) | Crude, LNG | https://www.eia.gov/todayinenergy/detail.php?id=67424 ; https://www.eia.gov/pressroom/releases/press584.php ; https://www.eia.gov/pressroom/releases/press586.php ; https://www.eia.gov/pressroom/releases/press588.php ; https://www.eia.gov/outlooks/steo/report/global_oil.php (May peak) ; https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=RBRTE&f=M |
-| H2 | 2026-05 (May STEO) | A US blockade of Iranian oil shipments through the strait. | US, IR, CN | Crude | https://www.eia.gov/outlooks/steo/archives/may26.pdf |
+| H2 | 2026-04-12 / 04-13 | A US blockade of all maritime traffic entering and exiting Iranian ports, announced by CENTCOM on April 12 and begun on April 13; vessels transiting the Strait of Hormuz to and from non-Iranian ports are not impeded. EIA's May STEO calls it a blockade against Iranian oil shipments through the strait. Owner decision, November 8, 2026: `t_e` is April 2026 (it was the May STEO month). | US, IR, CN | Crude | https://www.centcom.mil/MEDIA/PRESS-RELEASES/Press-Release-View/Article/4457255/us-to-blockade-ships-entering-or-exiting-iranian-ports/ ; https://seapowermagazine.org/u-s-to-blockade-ships-entering-or-exiting-iranian-ports/ ; https://www.koreatimes.co.kr/world/20260413/us-to-begin-blockading-all-ships-entering-or-exiting-iranian-ports-monday ; https://www.eia.gov/outlooks/steo/archives/may26.pdf |
 | H3 | 2026-06-17 or 06-18 | A US–Iran memorandum of understanding and partial reopening. EIA pages disagree on the day (June 18 in the July release, June 17 in an October article); both fall in June, so `t_e` is June 2026 either way. | US, IR | Crude, LNG | https://www.eia.gov/pressroom/releases/press590.php ; https://www.eia.gov/todayinenergy/detail.php?id=68245 |
 | H4 | 2026-07-07; September 2026 | Strikes resume on July 7; in September the US blockade on Iran's oil exports is renewed and Saudi Arabia's East-West pipeline is attacked. Brent averages $114.16/b in September, with a spot high of $131/b on September 15 (October STEO). Shut-ins are 4.8 million b/d in September. `t_e` is July 2026; the September developments fall after the test window and are context only. | IR, US, CN | Crude | https://www.eia.gov/todayinenergy/detail.php?id=68245 ; https://www.eia.gov/outlooks/steo/archives/sep26.pdf ; https://www.eia.gov/outlooks/steo/report/global_oil.php |
 
@@ -590,7 +590,7 @@ code takes R7's and R9's per-link dates from this table.
 | O4 | 2026-02 | Context (flat output) | — | text only |
 | O5 | 2026-05 | Context (the UAE is not simulated) | — | text only |
 | H1 | 2026-02 | W→CN crude −; W→CN LNG −; IR→CN crude −; RU→CN crude +; US→CN crude +; US→CN LNG +; US→W crude + | — | enforced from 2026-03: IR→CN crude closed; market crude and LNG limited |
-| H2 | 2026-05 | IR→CN crude − | 2026-05 (STEO month; no day given) | enforced: IR→CN crude closed (excluded from 1.1g) |
+| H2 | 2026-04 | IR→CN crude − | 2026-04-13 (the blockade's start, per CENTCOM) | enforced: IR→CN crude closed (excluded from 1.1g) |
 | H3 | 2026-06 | W→CN crude +; W→CN LNG +; IR→CN crude + | — | engine (lifts H1 and H2) |
 | H4 | 2026-07 | W→CN crude −; IR→CN crude − | — | enforced: as H1, from its rule month |
 
@@ -608,7 +608,7 @@ enter only the secondary score of 1.1(e).
 | IR→CN crude | S1, S2, S3, S9 | − | 2024-11 – 2025-01 | 2025-02 – 2025-07 | No |
 | IR→CN crude | S7 | − | 2025-07 – 2025-09 | 2025-10 – 2025-12 | No |
 | IR→CN crude | H1, T7, T8 | mixed | 2025-11 – 2026-01 | 2026-02 – 2026-04 | No |
-| IR→CN crude | S8, H2 | − | 2026-01 – 2026-03 | 2026-04 – 2026-07 | Yes (H1, T7, T8) |
+| IR→CN crude | S8, H2 | − | 2026-01 – 2026-03 | 2026-04 – 2026-06 | Yes (H1, T7, T8) |
 | IR→CN crude | H3 | + | 2026-03 – 2026-05 | 2026-06 – 2026-08 | Yes (S8, H2) |
 | IR→CN crude | H4 | − | 2026-04 – 2026-06 | 2026-07 – 2026-08 (cut) | Yes (S8, H2, H3) |
 | RU→CN crude | R1, O1, R2, R3, R4, O2 | + | 2024-11 – 2025-01 | 2025-02 – 2025-10 | No |
@@ -641,6 +641,16 @@ enter only the secondary score of 1.1(e).
 That is 32 clusters: 20 clean and 12 overlapping. Pre-windows in late 2024 fall
 in the warm-up, which is fine: they use real data, and the simulation's flows
 in those months exist because the free run starts in July 2024.
+
+*H2 moved to April (owner decision, November 8, 2026).* The S8–H2 cluster's
+post-window is now 2026-04 – 06 (it was 04 – 07). It stays overlapping, so it
+enters only the secondary score. The H3 and H4 rows are unchanged: S8 and H2,
+in April, are still in both pre-windows (03 – 05 and 04 – 06). H2 and H4 (both
+−) are now three months apart, so 1.0's chaining rule keeps them in separate
+clusters; with H2 in May they were two months apart, and this table kept them
+separate without stating why. The set of event months is unchanged: July is in
+H4's post-window. The engine is unchanged too: H1's rule already closes IR→CN
+crude from March until H3 lifts it in June (ADR 0042).
 
 Event months under this rule cover almost the whole test window (every month
 except January 2025), so the event-month split in 1.3(a) and 1.3(c) fails the

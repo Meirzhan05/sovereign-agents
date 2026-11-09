@@ -1,10 +1,10 @@
 {
- "file_version": "holdout-event-texts-2",
+ "file_version": "holdout-event-texts-3",
  "status": "Draft for the second reader's check (holdout plan 3.7; Section 7, TM6, stage 2). Not frozen: no text has been checked by a second reader.",
- "written": "2026-11-07; reworked 2026-11-08 to ADR 0044's accepted template",
+ "written": "2026-11-07; reworked 2026-11-08 to ADR 0044's accepted template; H2 rewritten 2026-11-08 from its April page (owner decision on H2's month)",
  "event_table": {
-  "table_version": "holdout-events-5",
-  "sha256": "b27eee59000d1997a96ac4a5e3ec3041ea0a35645173de260b9287461402d933"
+  "table_version": "holdout-events-6",
+  "sha256": "87a7c1b4eb24a8be1a3290b3e25cfbecad7c8cde404922a8fb8d79640e1664a6"
  },
  "rules": [
   "One fixed text per event, written before any holdout run from the event's cited pages, stating only what those pages said on their date; no later effects, outcomes, prices or other events (plan 3.7).",
@@ -2700,60 +2700,58 @@
   {
    "event_id": "H2",
    "version": 1,
-   "shown_from": "2026-05",
-   "text": "May 12, 2026, US Energy Information Administration reported a blockade on oil (by the United States, against Iranian oil shipments). \"Traffic through the Strait of Hormuz has largely been at a standstill, both because of the risk of attacks on oil tankers as well as a new U.S. blockade against Iranian oil shipments through the strait.\"",
-   "one_line": "May 12, 2026: US Energy Information Administration, a blockade on oil.",
+   "shown_from": "2026-04",
+   "text": "April 12, 2026, US Central Command announced a blockade (all maritime traffic entering and exiting Iranian ports, enforced against vessels of all nations), effective April 13, 2026. \"CENTCOM forces will not impede freedom of navigation for vessels transiting the Strait of Hormuz to and from non-Iranian ports.\"",
+   "one_line": "April 12, 2026: US Central Command, a blockade.",
    "parts": [
     {
      "page_key": "H2_0",
-     "date": "2026-05-12",
-     "source": "US Energy Information Administration",
+     "date": "2026-04-12",
+     "source": "US Central Command",
      "actor": "",
-     "verb": "reported",
+     "verb": "announced",
      "measure": "blockade",
-     "commodities": [
-      "oil"
-     ],
-     "terms": "by the United States, against Iranian oil shipments",
-     "effective": null
+     "commodities": [],
+     "terms": "all maritime traffic entering and exiting Iranian ports, enforced against vessels of all nations",
+     "effective": "2026-04-13"
     }
    ],
    "quote": {
     "page_key": "H2_0",
-    "sentence": "Traffic through the Strait of Hormuz has largely been at a standstill, both because of the risk of attacks on oil tankers as well as a new U.S. blockade against Iranian oil shipments through the strait."
+    "sentence": "CENTCOM forces will not impede freedom of navigation for vessels transiting the Strait of Hormuz to and from non-Iranian ports."
    },
    "quote_missing": null,
    "sources": [
     {
      "key": "H2_0",
-     "url": "https://www.eia.gov/outlooks/steo/archives/may26.pdf",
-     "published": "2026-05",
-     "read_from": "https://web.archive.org/web/20260526143402/https://www.eia.gov/outlooks/steo/archives/may26.pdf",
-     "copy": "publication-month snapshot",
-     "accessed": "2026-11-07",
-     "sha256": "0da28ff77b28870b346d3d033616c30a92571fc4b28b3a526c7308e1f609a951",
+     "url": "https://www.centcom.mil/MEDIA/PRESS-RELEASES/Press-Release-View/Article/4457255/us-to-blockade-ships-entering-or-exiting-iranian-ports/",
+     "published": "2026-04-12",
+     "read_from": "https://web.archive.org/web/20260412222129/https://www.centcom.mil/MEDIA/PRESS-RELEASES/Press-Release-View/Article/4457255/us-to-blockade-ships-entering-or-exiting-iranian-ports/",
+     "copy": "publication-day snapshot",
+     "accessed": "2026-11-08",
+     "sha256": "c78f7e2f171d40865b8c08f5fbee78b404c72cfbf1d60985d292a22938629f8c",
      "language": "en"
     }
    ],
    "excerpts": [
     {
      "key": "H2_0",
-     "quote": "May 12, 2026"
+     "quote": "| April 12, 2026"
     },
     {
      "key": "H2_0",
-     "quote": "Traffic through the Strait of Hormuz has largely been at a"
+     "quote": "U.S. Central Command (CENTCOM) forces will begin implementing a blockade of all maritime traffic entering and exiting Iranian ports on April 13 at 10 a.m. ET, in accordance with the President’s proclamation."
     },
     {
      "key": "H2_0",
-     "quote": "standstill, both because of the risk of attacks on oil tankers as well as a new U.S. blockade against Iranian"
+     "quote": "The blockade will be enforced impartially against vessels of all nations entering or departing Iranian ports and coastal areas"
     },
     {
      "key": "H2_0",
-     "quote": "oil shipments through the strait."
+     "quote": "CENTCOM forces will not impede freedom of navigation for vessels transiting the Strait of Hormuz to and from non-Iranian ports."
     }
    ],
-   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Only the blockade passages were read (search for 'blockade'); no tables, prices or forecasts. The quote is the only sentence naming the blockade that is not a forecast; it also states the shipping situation (traffic largely at a standstill), which stays inside the quotation marks; second reader may judge it. The page gives no start date for the blockade. Left out: EIA's forecast that Iran will have to reduce production and the curtailed exports it attributes to the blockade, shut-in estimates, the price-risk sentence, and the early-April ceasefire in the preceding sentence (another event).",
+   "reader_notes": "Rewritten on November 8, 2026 from CENTCOM's release of April 12, after the owner moved H2 to April (the earlier text was from the May 2026 STEO, which is now H2's last source and is not used: it is later than the April round). The snapshot is the Wayback copy of April 12 (22:21 UTC); sha256 is of the bytes as downloaded (gzip-compressed). The date is the release's date line. 'Announced' because CENTCOM is the actor. The release names no commodity, so the part has none; EIA's description as a blockade of Iranian oil shipments is May's and is not used. The quote states the blockade's limit (transit to non-Iranian ports is not impeded). Left out: the hour (10 a.m. ET), the President's proclamation, the list of Gulf coasts, and the notice to mariners and radio channel. The Seapower Magazine and Korea Times reprints give the same sentences; Korea Times' own paragraphs (talks in Pakistan, a ceasefire, oil prices, Iranian statements) are not used. Second reader may judge whether 'enforced against vessels of all nations' should keep the page's 'impartially'.",
    "second_reader": {
     "status": "not checked",
     "reader": "",

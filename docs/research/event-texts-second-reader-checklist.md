@@ -3,7 +3,7 @@
 **Date:** November 7, 2026; reworked November 8, 2026 to ADR 0044's accepted template.
 **For:** the second reader of holdout plan 3.7, before the event-text file is frozen
 (Section 7, TM6, stage 2).
-**File:** `tradeflows/holdout_event_texts.json`, version `holdout-event-texts-2`. It is a
+**File:** `tradeflows/holdout_event_texts.json`, version `holdout-event-texts-3`. It is a
 draft. No text has been checked yet, every `second_reader.status` is `not checked`, and
 `frozen` is empty.
 
@@ -26,7 +26,7 @@ marks either done.
     page states]), effective [date].`
   - **Then one whole sentence quoted from a page.** At most 60 words in all.
   - **"reported" with an empty actor** keeps a claim attributed to the page that makes
-    it. The White House fact sheets (T6, T9), the EIA reports (O1–O5, H1 v2, H2), the
+    it. The White House fact sheets (T6, T9), the EIA reports (O1–O5, H1 v2), the
     White House release on H3 and UN News (H4) use it.
   - **`text` and `one_line` are rendered from the fields** (`parts`, `quote`). Validation
     fails if they differ. `one_line` is the entry for the recent-events list (ADR 0044,
@@ -74,8 +74,15 @@ marks either done.
     2025 and February 2026 STEOs (O2, O4). For these the live copy of November 7, 2026
     was read, labeled `live copy` in `sources`.
 - **Pages not used.** Later pages the event table cites were not used: H1's April and
-  May EIA pages, H3's July and October EIA pages, and H4's September STEO and EIA article.
-  They report outcomes (shut-ins, prices), not the announcement.
+  May EIA pages, H2's May STEO, H3's July and October EIA pages, and H4's September STEO
+  and EIA article. They report outcomes (shut-ins, prices), not the announcement. H2's
+  two April reprints (Seapower Magazine, Korea Times) repeat CENTCOM's release and were
+  not used either.
+- **H2 was rewritten on November 8, 2026** (file version `holdout-event-texts-3`), after
+  the owner moved H2 to April 2026: the blockade was announced April 12 and began April
+  13. Its text is now from CENTCOM's release of April 12 (the Wayback copy of that day),
+  shown from the April round. The main session wrote it with the same template and
+  checks; no subagent was used.
 - **Who drafted them.** Claude subagents drafted the texts from the saved page text,
   under one brief. They reworked them on November 8 under a second brief, for the
   template.
@@ -241,7 +248,7 @@ These come from each text's `reader_notes`, which give the full reasoning.
 | O5 | 2026-05 | EIA press release | Effective May 1, 2026 |
 | H1 v1 | 2026-02 | White House video page | **Quote deviation (owner):** the page is a title only. "Announced" rests on the title |
 | H1 v2 | 2026-03 | Same, plus EIA March 10 release | **Quote deviation (owner).** "Petroleum shipments and LNG flows reduced" is an effect the page reports (G2) |
-| H2 | 2026-05 | May 2026 STEO | The quote also says traffic has "largely been at a standstill" (an effect, quoted) |
+| H2 | 2026-04 | CENTCOM release (snapshot of April 12) | Rewritten November 8 (owner moved H2 to April). "Announced"; no commodity, since the release names none. The quote is the release's limit on the blockade. Keep or restore the page's "impartially"? |
 | H3 | 2026-06 | White House release (snapshot of June 19) | "Reported". The White House's claims (no nuclear weapon, the strait reopened) are not stated. The quote is its lead sentence ("historic breakthrough") |
 | H4 | 2026-07 | UN News (snapshot of July 9) | **Quote deviation (owner).** No truce and no "renewed". "Tuesday" and "Thursday" are kept from the page. Is the near-standstill an outcome (G2)? |
 
@@ -267,12 +274,13 @@ These come from each text's `reader_notes`, which give the full reasoning.
    0044), allow a longer text, allow a clause instead of a whole sentence, or drop a
    part.
 2. **The seven added measure types** (see "What the file holds").
-3. **Pages that report effects on their own date:** H1 v2 (reduced flows), H2's quote
-   (standstill) and H4 (near-standstill). Plan 3.7 forbids "later effects", and these are
-   effects reported on the page's own date. The texts keep them; the owner may prefer to
-   drop them.
+3. **Pages that report effects on their own date:** H1 v2 (reduced flows) and H4
+   (near-standstill). Plan 3.7 forbids "later effects", and these are effects reported
+   on the page's own date. The texts keep them; the owner may prefer to drop them. (H2's
+   May quote on the standstill is gone: H2 is now written from CENTCOM's April
+   announcement.)
 4. **Versions after the first.** Only H1 has a second version, because ADR 0036 says the
-   closure enters from March. The later pages of H1, H3 and H4 report outcomes, so they
+   closure enters from March. The later pages of H1, H2, H3 and H4 report outcomes, so they
    add no version.
 5. **Plan 3.7 says "one fixed text per event".** H1's two versions follow ADR 0036, and
    the duration rule follows ADR 0044. Both ADRs leave a 3.7 plan edit pending.

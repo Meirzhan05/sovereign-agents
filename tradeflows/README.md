@@ -548,7 +548,7 @@ build or run that uses the table records.
 | Column | Meaning |
 |---|---|
 | `id`, `section` | the plan's event ID and its Section 2 subsection |
-| `announcement_date`, `effective_date` | `YYYY-MM-DD`, or `YYYY-MM` where the sources give only the month (H2, H3) |
+| `announcement_date`, `effective_date` | `YYYY-MM-DD`, or `YYYY-MM` where the sources give only the month (H3) |
 | `effective_basis` | `stated` (the plan gives a separate effective date) or `one_date` (it gives one date, which the plan's Section 2 reads as both) |
 | `date_note` | the other side's dates, phases and end dates, and dates the sources disagree on |
 | `event_month` | `t_e`, the announcement month (plan 1.0); checked against the announcement |
@@ -664,9 +664,10 @@ drift).
   too; `information_note` gives each reason.
 - R7's 14th-package signal (2024-06-24): the sources file saw it only in search
   snippets, with no page opened, so it has no URL and is not a `signal_dates` entry.
-- The day of H2 (EIA's May 2026 STEO gives none) and of H3 (EIA's July release says
-  June 18; EIA's October article and the UN News story of July 9 say June 17; the
-  plan gives both); both are stored as months.
+- The day of H3 (EIA's July release says June 18; EIA's October article and the UN
+  News story of July 9 say June 17; the plan gives both); it is stored as a month. H2
+  was stored as May 2026 (the STEO month) until the owner's decision of November 8,
+  2026; it now has CENTCOM's dates, April 12 and 13 (table `holdout-events-6`).
 - R9's application date (2026-03-18) and phase-out dates on a dated page: the
   REPowerEU page as archived on February 3 gives adoption, publication and entry
   into force only, eur-lex was empty and the Council's January 26 release answered
@@ -684,7 +685,7 @@ drift).
 
 ## The event texts (stage 2, draft)
 
-`holdout_event_texts.json` (`holdout-event-texts-2`) holds the fixed text per event that
+`holdout_event_texts.json` (`holdout-event-texts-3`) holds the fixed text per event that
 the country models see (holdout plan 3.7; ADRs 0036 and 0044). It has 37 texts for the 36
 events with a confirmed `information_month`. H1 has two versions: version 1 from February
 2026, naming only the war, and version 2 from March 2026, adding the closure. S4 and S5
