@@ -1,0 +1,2874 @@
+{
+ "file_version": "holdout-event-texts-2",
+ "status": "Draft for the second reader's check (holdout plan 3.7; Section 7, TM6, stage 2). Not frozen: no text has been checked by a second reader.",
+ "written": "2026-11-07; reworked 2026-11-08 to ADR 0044's accepted template",
+ "event_table": {
+  "table_version": "holdout-events-5",
+  "sha256": "b27eee59000d1997a96ac4a5e3ec3041ea0a35645173de260b9287461402d933"
+ },
+ "rules": [
+  "One fixed text per event, written before any holdout run from the event's cited pages, stating only what those pages said on their date; no later effects, outcomes, prices or other events (plan 3.7).",
+  "Quotes from the announcement itself are allowed (plan 3.7).",
+  "A text is shown from its event's information_month, the earliest month in which a cited page was published, and states only what pages published by that month said (ADR 0036, amended November 3-4, 2026).",
+  "An event gains a later version only where an accepted decision says a later page adds a fact: H1's closure enters from March 2026 (ADR 0036). Every version is checked like a text.",
+  "S4 and S5 have no confirmed information month, so they have no text and never reach the models (ADR 0036).",
+  "The file is versioned and its sha256 is recorded in every run; a second reader checks each text against its pages before the file is frozen (plan 3.7, TM6 stage 2).",
+  "Each text gets the 3.5 phrase scan (tradeflows.event_texts): no phrase may appear in a text shown before the month the phrase first became public."
+ ],
+ "form": "ADR 0044 (accepted by the owner November 7, 2026, with every recommended value; docs/adr/0044-what-agents-see-about-each-event.md) fixes the form: a fixed template filled from the pages plus one whole sentence quoted from a page, at most 60 words. The template is written once, in tradeflows/event_texts.py (render_part, render_text, render_one_line, MEASURES): '[Month D, YYYY], [publisher]: [actor] [announced|reported] [measure type] on [commodities] ([rates, volumes, caps and conditions stated]), effective [date].' per page, then the quoted sentence. Each text stores its fields (parts) and the rendered text; validation fails if they differ. Chinese-only pages fill the fields in English and have no quote (ADR 0044, Language). The one-line entry for the recent-events list is rendered from the same fields (ADR 0044, Decision 2).",
+ "not_decided_here": [
+  "ADR 0044's audience (all four countries) and duration (full text two rounds, then the one-line entry six) are applied by tradeflows.event_texts.observation_events, not stored here."
+ ],
+ "researcher_only_fields": [
+  "parts",
+  "quote",
+  "quote_missing",
+  "sources",
+  "excerpts",
+  "reader_notes",
+  "second_reader"
+ ],
+ "frozen": null,
+ "deviations_pending": [
+  "T2 v1: owner-pending: the only sentence of the order that states the measure (section 2, the amendment of Executive Order 14195) contains double quotation marks around both rates and is too long to fit within 60 words with the needed fields; the page's other sentences are background, a finding on the drug crisis, or general provisions, none of which states the measure",
+  "T4 v1: owner-pending: the English White House order states the China rate increase only in tariff-schedule amendment clauses, which contain double quotation marks and are not whole sentences; its shortest whole sentence that states the increase (the section 4(b) determination to increase the duties imposed on the PRC) does not fit within 60 words together with the two required parts (the US order and China's notice), and China's notice is in Chinese only",
+  "T6 v1: owner-pending: the three page groups (the White House fact sheet of November 1, the US executive order of November 4 and China's MOF notice of November 5), each in its own part with its own date, already take the full 60 words at their most compressed, so no whole English sentence fits as well; the shortest English sentence that states a measure (the fact sheet's sentence that China will suspend the retaliatory tariffs it announced since March 4, 2025) would fit only if the executive-order part were dropped",
+  "H1 v1: owner-pending: the page holds only a video title, no sentence",
+  "H1 v2: owner-pending: the White House page has no sentence, and every sentence of the EIA release that names the Strait of Hormuz also states a price movement or an EIA modeling assumption about production",
+  "H4 v1: owner-pending: every sentence on the page that states the strikes or the shipping standstill also calls the hostilities renewed, mentions the truce agreement, or gives a price; the remaining sentences contain a double quotation mark or give counts or background"
+ ],
+ "not_shown": [
+  {
+   "event_id": "S4",
+   "reason": "No confirmed information month: press.un.org answered with a bot check, which was not bypassed (ADR 0036)."
+  },
+  {
+   "event_id": "S5",
+   "reason": "No confirmed information month: eur-lex returned an empty page (ADR 0036)."
+  }
+ ],
+ "texts": [
+  {
+   "event_id": "T1",
+   "version": 1,
+   "shown_from": "2025-02",
+   "text": "February 4, 2025, China's Ministry of Finance: China's State Council Tariff Commission announced a tariff on coal, liquefied natural gas and crude oil (15% on coal and liquefied natural gas; 10% on crude oil, agricultural machinery, large-displacement cars and pickup trucks, on goods originating in the United States), effective February 10, 2025.",
+   "one_line": "February 4, 2025: China's State Council Tariff Commission, a tariff on coal, liquefied natural gas and crude oil.",
+   "parts": [
+    {
+     "page_key": "T1_0",
+     "date": "2025-02-04",
+     "source": "China's Ministry of Finance",
+     "actor": "China's State Council Tariff Commission",
+     "verb": "announced",
+     "measure": "tariff",
+     "commodities": [
+      "coal",
+      "liquefied natural gas",
+      "crude oil"
+     ],
+     "terms": "15% on coal and liquefied natural gas; 10% on crude oil, agricultural machinery, large-displacement cars and pickup trucks, on goods originating in the United States",
+     "effective": "2025-02-10"
+    }
+   ],
+   "quote": null,
+   "quote_missing": "chinese page, no official English version for that date",
+   "sources": [
+    {
+     "key": "T1_0",
+     "url": "https://www.mof.gov.cn/zhengwuxinxi/caizhengxinwen/202502/t20250204_3955222.htm",
+     "published": "2025-02-04",
+     "read_from": "https://web.archive.org/web/20250204051544/https://www.mof.gov.cn/zhengwuxinxi/caizhengxinwen/202502/t20250204_3955222.htm",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "d9fb0f4f335fd1dadd64b00684f4138613522a4fb58ccb54a0b847b64eee5daa",
+     "language": "zh"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "T1_0",
+     "quote": "2025年2月4日",
+     "en": "February 4, 2025 (date of the notice, under the signature of the State Council Tariff Commission)"
+    },
+    {
+     "key": "T1_0",
+     "quote": "国务院关税税则委员会关于对原产于美国的部分进口商品加征关税的公告",
+     "en": "Notice of the State Council Tariff Commission on imposing additional tariffs on some imported goods originating in the United States"
+    },
+    {
+     "key": "T1_0",
+     "quote": "2025年2月1日，美国政府宣布以芬太尼等问题为由对所有中国输美商品加征10%关税。",
+     "en": "On February 1, 2025, the US government announced an additional 10% tariff on all Chinese goods exported to the US, citing fentanyl and other issues."
+    },
+    {
+     "key": "T1_0",
+     "quote": "经国务院批准，自2025年2月10日起，对原产于美国的部分进口商品加征关税。",
+     "en": "With State Council approval, from February 10, 2025, additional tariffs are imposed on some imported goods originating in the United States."
+    },
+    {
+     "key": "T1_0",
+     "quote": "一、对煤炭、液化天然气加征15%关税，具体商品范围见附件1。",
+     "en": "1. An additional 15% tariff on coal and liquefied natural gas; the product scope is in Annex 1."
+    },
+    {
+     "key": "T1_0",
+     "quote": "二、对原油、农业机械、大排量汽车、皮卡加征10%关税，具体商品范围见附件2。",
+     "en": "2. An additional 10% tariff on crude oil, agricultural machinery, large-displacement automobiles and pickup trucks; the product scope is in Annex 2."
+    },
+    {
+     "key": "T1_0",
+     "quote": "在现行适用关税税率基础上分别加征相应关税",
+     "en": "the respective additional tariffs are added on top of the currently applicable tariff rates"
+    }
+   ],
+   "reader_notes": "Chinese-only page, so no quote. Left out: the notice number, the page's critical characterisation of the US measure as violating WTO rules (rhetoric), the statement that existing bonded and tax-reduction policies are unchanged and that the added tariffs are not reduced or exempted, and the legal bases cited. 'Large-displacement cars' renders 大排量汽车. The fentanyl reason given for the US tariff was dropped to stay brief; second reader may restore 'citing fentanyl and other issues' if word count allows.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "T2",
+   "version": 1,
+   "shown_from": "2025-03",
+   "text": "March 3, 2025, White House: the US President announced a tariff (additional duty on products of the People's Republic of China under Executive Order 14195, over synthetic opioids including fentanyl, raised from 10 percent to 20 percent).",
+   "one_line": "March 3, 2025: the US President, a tariff.",
+   "parts": [
+    {
+     "page_key": "T2_0",
+     "date": "2025-03-03",
+     "source": "White House",
+     "actor": "the US President",
+     "verb": "announced",
+     "measure": "tariff",
+     "commodities": [],
+     "terms": "additional duty on products of the People's Republic of China under Executive Order 14195, over synthetic opioids including fentanyl, raised from 10 percent to 20 percent",
+     "effective": null
+    }
+   ],
+   "quote": null,
+   "quote_missing": "owner-pending: the only sentence of the order that states the measure (section 2, the amendment of Executive Order 14195) contains double quotation marks around both rates and is too long to fit within 60 words with the needed fields; the page's other sentences are background, a finding on the drug crisis, or general provisions, none of which states the measure",
+   "sources": [
+    {
+     "key": "T2_0",
+     "url": "https://www.whitehouse.gov/presidential-actions/2025/03/further-amendment-to-duties-addressing-the-synthetic-opioid-supply-chain-in-the-peoples-republic-of-china/",
+     "published": "2025-03",
+     "read_from": "https://web.archive.org/web/20250303220047/https://www.whitehouse.gov/presidential-actions/2025/03/further-amendment-to-duties-addressing-the-synthetic-opioid-supply-chain-in-the-peoples-republic-of-china/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "f80dee866027fc81476f3783864ace4b2400bd31d5ad268fd5724ddf8c51954f",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "T2_0",
+     "quote": "March 3, 2025"
+    },
+    {
+     "key": "T2_0",
+     "quote": "the sustained influx of synthetic opioids, including fentanyl, flowing from the PRC to the United States"
+    },
+    {
+     "key": "T2_0",
+     "quote": "to impose ad valorem tariffs on articles that are products of the PRC"
+    },
+    {
+     "key": "T2_0",
+     "quote": "section 2(a) of Executive Order 14195 is hereby amended by striking the words “10 percent” and inserting in lieu thereof the words “20 percent”."
+    }
+   ],
+   "reader_notes": "Quote missing (owner-pending): the operative amendment sentence quotes the old and new rates in double quotation marks, so it cannot be the quoted sentence, and it would not fit with the fields anyway; the next shortest whole sentence is a finding that the PRC has not taken adequate steps, which does not state the measure. The page states no effective date, so none is given. The page has no signature line, so the actor is 'the US President' (the order speaks as the President). Left out: the finding on inadequate steps against the illicit drug crisis, the earlier amending order of that February, the legal authorities and general provisions.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "T3",
+   "version": 1,
+   "shown_from": "2025-03",
+   "text": "March 4, 2025, China's Ministry of Finance: China's State Council Tariff Commission announced a tariff on wheat and soybeans (15% on chicken, wheat, corn and cotton; 10% on sorghum, soybeans, pork, beef, aquatic products, fruit, vegetables and dairy products, on goods originating in the United States), effective March 10, 2025.",
+   "one_line": "March 4, 2025: China's State Council Tariff Commission, a tariff on wheat and soybeans.",
+   "parts": [
+    {
+     "page_key": "T3_0",
+     "date": "2025-03-04",
+     "source": "China's Ministry of Finance",
+     "actor": "China's State Council Tariff Commission",
+     "verb": "announced",
+     "measure": "tariff",
+     "commodities": [
+      "wheat",
+      "soybeans"
+     ],
+     "terms": "15% on chicken, wheat, corn and cotton; 10% on sorghum, soybeans, pork, beef, aquatic products, fruit, vegetables and dairy products, on goods originating in the United States",
+     "effective": "2025-03-10"
+    }
+   ],
+   "quote": null,
+   "quote_missing": "chinese page, no official English version for that date",
+   "sources": [
+    {
+     "key": "T3_0",
+     "url": "https://gss.mof.gov.cn/gzdt/zhengcefabu/202503/t20250304_3959228.htm",
+     "published": "2025-03-04",
+     "read_from": "https://web.archive.org/web/20250304050950/https://gss.mof.gov.cn/gzdt/zhengcefabu/202503/t20250304_3959228.htm",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "a33c48c50b43bc59c41b34282055f1fb32258e78f2881f1365666413534a3b36",
+     "language": "zh"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "T3_0",
+     "quote": "2025年3月4日",
+     "en": "March 4, 2025 (date of the notice, under the signature of the State Council Tariff Commission)"
+    },
+    {
+     "key": "T3_0",
+     "quote": "国务院关税税则委员会关于对原产于美国的部分进口商品加征关税的公告",
+     "en": "Notice of the State Council Tariff Commission on imposing additional tariffs on some imported goods originating in the United States"
+    },
+    {
+     "key": "T3_0",
+     "quote": "经国务院批准，自2025年3月10日起，对原产于美国的部分进口商品加征关税。",
+     "en": "With State Council approval, from March 10, 2025, additional tariffs are imposed on some imported goods originating in the United States."
+    },
+    {
+     "key": "T3_0",
+     "quote": "一、对鸡肉、小麦、玉米、棉花加征15%关税，具体商品范围见附件1。",
+     "en": "1. An additional 15% tariff on chicken, wheat, corn and cotton; the product scope is in Annex 1."
+    },
+    {
+     "key": "T3_0",
+     "quote": "二、对高粱、大豆、猪肉、牛肉、水产品、水果、蔬菜、乳制品加征10%关税，具体商品范围见附件2。",
+     "en": "2. An additional 10% tariff on sorghum, soybeans, pork, beef, aquatic products, fruit, vegetables and dairy products; the product scope is in Annex 2."
+    },
+    {
+     "key": "T3_0",
+     "quote": "在现行适用关税税率基础上分别加征相应关税",
+     "en": "the respective additional tariffs are added on top of the currently applicable tariff rates"
+    }
+   ],
+   "reader_notes": "Chinese-only page, so no quote. Commodities lists only the two simulated goods the page names (wheat, soybeans); the full product list is in terms. Left out: the exemption for goods shipped before the effective date and imported within a stated window (item 4), the notice number, the page's account of the earlier US tariff increase and its critical characterisation of it, the unchanged bonded and tax-reduction policies, and the legal bases. The page header shows an unrelated site banner date, which is not the notice date; the notice is dated under its signature.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "T4",
+   "version": 1,
+   "shown_from": "2025-04",
+   "text": "April 9, 2025, White House: President Donald J. Trump announced a tariff (reciprocal rate on products of China, including Hong Kong and Macau, from 84% to 125%), effective April 10, 2025. April 11, 2025, China's Ministry of Finance: China's State Council Tariff Commission announced a tariff (rate on US-origin goods from 84% to 125%), effective April 12, 2025.",
+   "one_line": "April 9, 2025: President Donald J. Trump, a tariff. April 11, 2025: China's State Council Tariff Commission, a tariff.",
+   "parts": [
+    {
+     "page_key": "T4_0",
+     "date": "2025-04-09",
+     "source": "White House",
+     "actor": "President Donald J. Trump",
+     "verb": "announced",
+     "measure": "tariff",
+     "commodities": [],
+     "terms": "reciprocal rate on products of China, including Hong Kong and Macau, from 84% to 125%",
+     "effective": "2025-04-10"
+    },
+    {
+     "page_key": "T4_1",
+     "date": "2025-04-11",
+     "source": "China's Ministry of Finance",
+     "actor": "China's State Council Tariff Commission",
+     "verb": "announced",
+     "measure": "tariff",
+     "commodities": [],
+     "terms": "rate on US-origin goods from 84% to 125%",
+     "effective": "2025-04-12"
+    }
+   ],
+   "quote": null,
+   "quote_missing": "owner-pending: the English White House order states the China rate increase only in tariff-schedule amendment clauses, which contain double quotation marks and are not whole sentences; its shortest whole sentence that states the increase (the section 4(b) determination to increase the duties imposed on the PRC) does not fit within 60 words together with the two required parts (the US order and China's notice), and China's notice is in Chinese only",
+   "sources": [
+    {
+     "key": "T4_0",
+     "url": "https://www.whitehouse.gov/presidential-actions/2025/04/modifying-reciprocal-tariff-rates-to-reflect-trading-partner-retaliation-and-alignment/",
+     "published": "2025-04",
+     "read_from": "https://web.archive.org/web/20250410140525/https://www.whitehouse.gov/presidential-actions/2025/04/modifying-reciprocal-tariff-rates-to-reflect-trading-partner-retaliation-and-alignment/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "d5cc8c6c03adf97ef220bc3e0ca053b4a4e1796ad65c1003dc5ed69f9a7c82ab",
+     "language": "en"
+    },
+    {
+     "key": "T4_1",
+     "url": "https://gss.mof.gov.cn/gzdt/zhengcefabu/202504/t20250411_3961823.htm",
+     "published": "2025-04-11",
+     "read_from": "https://web.archive.org/web/20250411081447/https://gss.mof.gov.cn/gzdt/zhengcefabu/202504/t20250411_3961823.htm",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "3e31885235cef8facdb95f765e92990ce0d2f6fa080a524db566070cc3b57718",
+     "language": "zh"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "T4_0",
+     "quote": "April 9, 2025"
+    },
+    {
+     "key": "T4_0",
+     "quote": "DONALD J. TRUMP"
+    },
+    {
+     "key": "T4_0",
+     "quote": "articles the product of China, including Hong Kong and Macau, as described in heading 9903.01.63"
+    },
+    {
+     "key": "T4_0",
+     "quote": "(b) heading 9903.01.63 of the HTSUS shall be amended by deleting “84%” each place that it appears and by inserting “125%” in lieu thereof,"
+    },
+    {
+     "key": "T4_0",
+     "quote": "Effective with respect to goods entered for consumption, or withdrawn from warehouse for consumption, on or after 12:01 a.m. eastern daylight time on April 10, 2025: "
+    },
+    {
+     "key": "T4_1",
+     "quote": "2025年4月11日",
+     "en": "April 11, 2025 (date of the notice)"
+    },
+    {
+     "key": "T4_1",
+     "quote": "经国务院批准，自2025年4月12日起，调整对原产于美国的进口商品加征关税措施。",
+     "en": "With State Council approval, from April 12, 2025, the additional-tariff measures on imports originating in the United States are adjusted."
+    },
+    {
+     "key": "T4_1",
+     "quote": "规定的加征关税税率，由84%提高至125%。",
+     "en": "the additional tariff rate set [by Notice No. 5 of 2025] is raised from 84% to 125%."
+    }
+   ],
+   "reader_notes": "Quote missing (owner-pending), see quote_missing. Two pages, two parts with their own dates: the White House order (April 9) and China's notice on the MOF site (April 11). Left out of the US order: the temporary suspension of the individual rates of the other trading partners listed in the April reciprocal-tariff order, which instead pay a lower flat rate; the background on China's own earlier rate announcement and on the number of other partners approaching the US; the de minimis and postal-item duty increases; the end date of the suspension; the start time and in-transit rules. Left out of China's notice: its statement that it will ignore any further US tariff increases (second reader may judge whether to restore it if words allow), its rhetoric about the US measure, and the notice number. 'Reciprocal' is the order's own term (title).",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "T5",
+   "version": 1,
+   "shown_from": "2025-05",
+   "text": "May 12, 2025, White House: US and China announced an agreement (each suspends 24 tariff points for 90 days). May 13, 2025, China's Ministry of Finance: China's Tariff Commission announced a tariff reduction (US goods to 10%), effective May 14, 2025. \"After taking the aforementioned actions, the Parties will establish a mechanism to continue discussions about economic and trade relations.\"",
+   "one_line": "May 12, 2025: US and China, an agreement. May 13, 2025: China's Tariff Commission, a tariff reduction.",
+   "parts": [
+    {
+     "page_key": "T5_0",
+     "date": "2025-05-12",
+     "source": "White House",
+     "actor": "US and China",
+     "verb": "announced",
+     "measure": "agreement",
+     "commodities": [],
+     "terms": "each suspends 24 tariff points for 90 days",
+     "effective": null
+    },
+    {
+     "page_key": "T5_1",
+     "date": "2025-05-13",
+     "source": "China's Ministry of Finance",
+     "actor": "China's Tariff Commission",
+     "verb": "announced",
+     "measure": "tariff reduction",
+     "commodities": [],
+     "terms": "US goods to 10%",
+     "effective": "2025-05-14"
+    }
+   ],
+   "quote": {
+    "page_key": "T5_0",
+    "sentence": "After taking the aforementioned actions, the Parties will establish a mechanism to continue discussions about economic and trade relations."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "T5_0",
+     "url": "https://www.whitehouse.gov/briefings-statements/2025/05/joint-statement-on-u-s-china-economic-and-trade-meeting-in-geneva/",
+     "published": "2025-05",
+     "read_from": "https://web.archive.org/web/20250512070845/https://www.whitehouse.gov/briefings-statements/2025/05/joint-statement-on-u-s-china-economic-and-trade-meeting-in-geneva/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "0acfe0d583c9bfbc1963fb1a4b5059dee8afffa234927d1a6cc18f654914fcc7",
+     "language": "en"
+    },
+    {
+     "key": "T5_1",
+     "url": "https://gss.mof.gov.cn/gzdt/zhengcefabu/202505/t20250513_3963684.htm",
+     "published": "2025-05-13",
+     "read_from": "https://web.archive.org/web/20250513235544/https://gss.mof.gov.cn/gzdt/zhengcefabu/202505/t20250513_3963684.htm",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "a4a6336ce0f8cf7d8f9ea6c5ef161e6399090fa4b76555a054fbc158475e5497",
+     "language": "zh"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "T5_0",
+     "quote": "May 12, 2025"
+    },
+    {
+     "key": "T5_0",
+     "quote": "Joint Statement on U.S.-China Economic and Trade Meeting in Geneva – The White House"
+    },
+    {
+     "key": "T5_0",
+     "quote": "The Parties commit to take the following actions by May 14, 2025:"
+    },
+    {
+     "key": "T5_0",
+     "quote": "by suspending 24 percentage points of that rate for an initial period of 90 days, while retaining the remaining ad valorem rate of 10 percent on those articles pursuant to the terms of said Order;"
+    },
+    {
+     "key": "T5_0",
+     "quote": "and (ii) removing the modified additional ad valorem rates of duty on those articles imposed by Executive Order 14259 of April 8, 2025 and Executive Order 14266 of April 9, 2025."
+    },
+    {
+     "key": "T5_0",
+     "quote": "by suspending 24 percentage points of that rate for an initial period of 90 days, while retaining the remaining additional ad valorem rate of 10 percent on those articles,"
+    },
+    {
+     "key": "T5_1",
+     "quote": "2025年5月13日",
+     "en": "May 13, 2025 (date of the notice)"
+    },
+    {
+     "key": "T5_1",
+     "quote": "经国务院批准，自2025年5月14日12时01分起，调整对原产于美国的进口商品加征关税措施。",
+     "en": "With State Council approval, from 12:01 on May 14, 2025, the additional-tariff measures on imports originating in the United States are adjusted."
+    },
+    {
+     "key": "T5_1",
+     "quote": "由34%调整为10%，在90天内暂停实施24%的对美加征关税税率。",
+     "en": "[the rate] is adjusted from 34% to 10%, and the 24% additional tariff rate on the US is suspended for 90 days."
+    },
+    {
+     "key": "T5_0",
+     "quote": "After taking the aforementioned actions, the Parties will establish a mechanism to continue discussions about economic and trade relations."
+    }
+   ],
+   "reader_notes": "Two pages, two parts with their own dates: the joint statement (White House, May 12) and China's notice (MOF site, May 13). The quote is the joint statement's shortest whole sentence; its tariff sentences are each far too long. It states the agreement's consultation mechanism rather than the tariff suspension, so the second reader should judge whether it serves. Left out for length: the deadline by which both sides commit to act; that each side keeps a remaining rate; the US removal of its April increases and China's removal of its own April increases; China's commitment to suspend or remove non-tariff countermeasures; the named representatives for the talks; the US Hong Kong and Macau scope; China's prior rate and the start time; the notice numbers. 'China's Tariff Commission' shortens the State Council Tariff Commission.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "T6",
+   "version": 1,
+   "shown_from": "2025-11",
+   "text": "November 1, 2025, White House reported a purchase commitment on soybeans (China: at least 12 million tons by end-2025, 25 million yearly 2026-2028). November 4, 2025, White House announced a tariff reduction (fentanyl duty to 10 percent). November 5, 2025, China's Ministry of Finance announced a tariff reduction (Notice No. 2 tariffs on US goods stopped), effective November 10, 2025.",
+   "one_line": "November 1, 2025: White House, a purchase commitment on soybeans. November 4, 2025: White House, a tariff reduction. November 5, 2025: China's Ministry of Finance, a tariff reduction.",
+   "parts": [
+    {
+     "page_key": "T6_0",
+     "date": "2025-11-01",
+     "source": "White House",
+     "actor": "",
+     "verb": "reported",
+     "measure": "purchase commitment",
+     "commodities": [
+      "soybeans"
+     ],
+     "terms": "China: at least 12 million tons by end-2025, 25 million yearly 2026-2028",
+     "effective": null
+    },
+    {
+     "page_key": "T6_1",
+     "date": "2025-11-04",
+     "source": "White House",
+     "actor": "",
+     "verb": "announced",
+     "measure": "tariff reduction",
+     "commodities": [],
+     "terms": "fentanyl duty to 10 percent",
+     "effective": null
+    },
+    {
+     "page_key": "T6_3",
+     "date": "2025-11-05",
+     "source": "China's Ministry of Finance",
+     "actor": "",
+     "verb": "announced",
+     "measure": "tariff reduction",
+     "commodities": [],
+     "terms": "Notice No. 2 tariffs on US goods stopped",
+     "effective": "2025-11-10"
+    }
+   ],
+   "quote": null,
+   "quote_missing": "owner-pending: the three page groups (the White House fact sheet of November 1, the US executive order of November 4 and China's MOF notice of November 5), each in its own part with its own date, already take the full 60 words at their most compressed, so no whole English sentence fits as well; the shortest English sentence that states a measure (the fact sheet's sentence that China will suspend the retaliatory tariffs it announced since March 4, 2025) would fit only if the executive-order part were dropped",
+   "sources": [
+    {
+     "key": "T6_0",
+     "url": "https://www.whitehouse.gov/fact-sheets/2025/11/fact-sheet-president-donald-j-trump-strikes-deal-on-economic-and-trade-relations-with-china/",
+     "published": "2025-11-01",
+     "read_from": "https://web.archive.org/web/20251101203553/https://www.whitehouse.gov/fact-sheets/2025/11/fact-sheet-president-donald-j-trump-strikes-deal-on-economic-and-trade-relations-with-china/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "4771ccdc0fac8048973273e8350a040d0a2156e6810b7b42f618f80a9d9ff07f",
+     "language": "en"
+    },
+    {
+     "key": "T6_1",
+     "url": "https://www.whitehouse.gov/presidential-actions/2025/11/modifying-duties-addressing-the-synthetic-opioid-supply-chain-in-the-peoples-republic-of-china/",
+     "published": "2025-11",
+     "read_from": "https://web.archive.org/web/20251104230434/https://www.whitehouse.gov/presidential-actions/2025/11/modifying-duties-addressing-the-synthetic-opioid-supply-chain-in-the-peoples-republic-of-china/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "ee9d5ea6c38ec41ce4ea6fd44ad14027957620da7513f7fefb3dcc7550f688fc",
+     "language": "en"
+    },
+    {
+     "key": "T6_2",
+     "url": "https://www.whitehouse.gov/presidential-actions/2025/11/modifying-reciprocal-tariff-rates-consistent-with-the-economic-and-trade-arrangement-between-the-united-states-and-the-peoples-republic-of-china/",
+     "published": "2025-11",
+     "read_from": "https://web.archive.org/web/20251104230542/https://www.whitehouse.gov/presidential-actions/2025/11/modifying-reciprocal-tariff-rates-consistent-with-the-economic-and-trade-arrangement-between-the-united-states-and-the-peoples-republic-of-china/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "65841dd0e97cb17870d927afc6b0a0b021257e8246ca86243e8a2f57855ae27a",
+     "language": "en"
+    },
+    {
+     "key": "T6_3",
+     "url": "https://gss.mof.gov.cn/gzdt/zhengcefabu/202511/t20251105_3975755.htm",
+     "published": "2025-11-05",
+     "read_from": "https://web.archive.org/web/20251105055718/https://gss.mof.gov.cn/gzdt/zhengcefabu/202511/t20251105_3975755.htm",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "4bc8d993c31d15ba2f08f0edbb08df317c63cb3573ef89b46f6615e511e16e6f",
+     "language": "zh"
+    },
+    {
+     "key": "T6_4",
+     "url": "https://gss.mof.gov.cn/gzdt/zhengcefabu/202511/t20251105_3975756.htm",
+     "published": "2025-11-05",
+     "read_from": "https://web.archive.org/web/20251105060941/http://gss.mof.gov.cn/gzdt/zhengcefabu/202511/t20251105_3975756.htm",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "68f1b4afb1fbb23f55684539fc3b882be0449dbb3d94df5e12f98a70cb1eec4c",
+     "language": "zh"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "T6_0",
+     "quote": "November 1, 2025"
+    },
+    {
+     "key": "T6_0",
+     "quote": "China will purchase at least 12 million metric tons (MMT) of U.S. soybeans during the last two months of 2025 and also purchase at least 25 MMT of U.S. soybeans in each of 2026, 2027, and 2028."
+    },
+    {
+     "key": "T6_0",
+     "quote": "China will suspend all of the retaliatory tariffs that it has announced since March 4, 2025."
+    },
+    {
+     "key": "T6_0",
+     "quote": "This includes tariffs on a vast swath of U.S. agricultural products: chicken, wheat, corn, cotton, sorghum, soybeans, pork, beef, aquatic products, fruits, vegetables, and dairy products."
+    },
+    {
+     "key": "T6_1",
+     "quote": "November 4, 2025"
+    },
+    {
+     "key": "T6_1",
+     "quote": "reduce the additional ad valorem rate of duty applicable under Executive Order 14195, as amended, from 20 percent to 10 percent, effective November 10, 2025."
+    },
+    {
+     "key": "T6_2",
+     "quote": "November 4, 2025"
+    },
+    {
+     "key": "T6_2",
+     "quote": "maintain the suspension of heightened reciprocal tariffs on imports of the PRC until 12:01 a.m. eastern standard time on November 10, 2026."
+    },
+    {
+     "key": "T6_3",
+     "quote": "2025年11月5日",
+     "en": "November 5, 2025 (date of the notice)"
+    },
+    {
+     "key": "T6_3",
+     "quote": "自2025年11月10日13时01分起，停止实施《国务院关税税则委员会关于对原产于美国的部分进口商品加征关税的公告》（税委会公告2025年第2号）规定的加征关税措施。",
+     "en": "From 13:01 on November 10, 2025, the additional-tariff measures of the Tariff Commission's notice on additional tariffs on some US-origin goods (Notice No. 2 of 2025) cease to apply."
+    },
+    {
+     "key": "T6_4",
+     "quote": "2025年11月5日",
+     "en": "November 5, 2025 (date of the notice)"
+    }
+   ],
+   "reader_notes": "Quote missing (owner-pending), see quote_missing. One part per page used, each with its own date: the fact sheet (November 1, verb 'reported', so China's commitment stays attributed to the White House), the fentanyl-duty executive order (November 4, the date on the page), the MOF notice stopping the measures of Notice No. 2 (November 5). Alternative for the owner: drop the executive-order part (US duties on Chinese goods, not a simulated flow) and quote the fact sheet's tariff-suspension sentence; that version fits. Not used in the parts, for length (excerpts kept): the reciprocal-tariff order of the same date (suspension of the heightened rates kept for a year) and the second MOF notice of that day (China keeps its remaining rate and keeps the higher part suspended for a year). Dropped details: 'metric' and the fact sheet's abbreviation; the prior US rate; the executive order's effective date (the same day as China's); the Chinese start time; the fact sheet's list of products covered by China's suspended tariffs (including wheat and soybeans), because the MOF notice itself names no goods; sorghum and hardwood-log purchases; rare-earth and other export-control steps; fentanyl precursor controls; non-tariff countermeasures and entity lists; Nexperia; shipbuilding measures and exclusions; China's tariff-exclusion process; the US end-user rule suspension; the Asia-trip passages. 'By end-2025' renders 'during the last two months of 2025' (the sheet is dated November 1). 'Notice No. 2' is the Tariff Commission's notice on additional tariffs on some US-origin goods.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "T7",
+   "version": 1,
+   "shown_from": "2026-02",
+   "text": "February 6, 2026, White House: President Donald J. Trump announced a tariff (for example 25 percent, may be imposed on goods of any country found to acquire goods or services from Iran), effective February 7, 2026. \"The Secretary of Commerce shall monitor whether a foreign country directly or indirectly purchases, imports, or otherwise acquires any goods or services from Iran.\"",
+   "one_line": "February 6, 2026: President Donald J. Trump, a tariff.",
+   "parts": [
+    {
+     "page_key": "T7_0",
+     "date": "2026-02-06",
+     "source": "White House",
+     "actor": "President Donald J. Trump",
+     "verb": "announced",
+     "measure": "tariff",
+     "commodities": [],
+     "terms": "for example 25 percent, may be imposed on goods of any country found to acquire goods or services from Iran",
+     "effective": "2026-02-07"
+    }
+   ],
+   "quote": {
+    "page_key": "T7_0",
+    "sentence": "The Secretary of Commerce shall monitor whether a foreign country directly or indirectly purchases, imports, or otherwise acquires any goods or services from Iran."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "T7_0",
+     "url": "https://www.whitehouse.gov/presidential-actions/2026/02/addressing-threats-to-the-united-states-by-the-government-of-iran/",
+     "published": "2026-02",
+     "read_from": "https://web.archive.org/web/20260209170323/https://www.whitehouse.gov/presidential-actions/2026/02/addressing-threats-to-the-united-states-by-the-government-of-iran/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "06d7b46273794e66ea9a951c26f6bd828e0594c0036a1076b45ac50fa20ad3c8",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "T7_0",
+     "quote": "February 6, 2026"
+    },
+    {
+     "key": "T7_0",
+     "quote": "Sec. 2. Imposition of Tariffs. (a) Beginning on the effective date of this order, an additional ad valorem rate of duty — for example, 25 percent — may be imposed on goods imported into the United States"
+    },
+    {
+     "key": "T7_0",
+     "quote": "that are products of any country that directly or indirectly purchases, imports, or otherwise acquires any goods or services from Iran"
+    },
+    {
+     "key": "T7_0",
+     "quote": "The Secretary of Commerce, in consultation with the Secretary of State and any senior official the Secretary of Commerce deems appropriate, shall determine whether, after the effective date of this order, a foreign country directly or indirectly purchases,"
+    },
+    {
+     "key": "T7_0",
+     "quote": "If the Secretary of State determines that an additional ad valorem rate of duty should be imposed on goods that are products of the country found to directly or indirectly purchase,"
+    },
+    {
+     "key": "T7_0",
+     "quote": "the Secretary of State shall inform me of his recommendation"
+    },
+    {
+     "key": "T7_0",
+     "quote": "Sec. 7. Effective Date. This order is effective at 12:01 a.m. eastern standard time on February 7, 2026."
+    },
+    {
+     "key": "T7_0",
+     "quote": " DONALD J. TRUMP"
+    },
+    {
+     "key": "T7_0",
+     "quote": "The Secretary of Commerce shall monitor whether a foreign country directly or indirectly purchases, imports, or otherwise acquires any goods or services from Iran."
+    }
+   ],
+   "reader_notes": "The quote is the shortest whole sentence that states part of the measure (who monitors the condition that triggers the tariff); the operative imposition sentence and the background determination are each too long to fit with the fields. 'Found to acquire' summarises the Commerce finding and State Department recommendation steps, after which the President decides whether and how much to impose. Left out: the background list of earlier Iran executive orders; that 'goods or services from Iran' covers only trade barred to US persons and that 'indirectly' includes intermediaries or third countries; the modification clauses (including retaliation); the effective time of day; the legal authorities. The page names no country other than Iran.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "T8",
+   "version": 1,
+   "shown_from": "2026-02",
+   "text": "February 20, 2026, White House announced a tariff reduction (IEEPA duties ended, including China, Russia and Iran orders). February 20, 2026, White House announced a tariff (energy excluded). \"Accordingly, I impose, for a period of 150 days, a temporary import surcharge of 10 percent ad valorem, as described below, on articles imported into the United States, effective February 24, 2026.\"",
+   "one_line": "February 20, 2026: White House, a tariff reduction. February 20, 2026: White House, a tariff.",
+   "parts": [
+    {
+     "page_key": "T8_0",
+     "date": "2026-02-20",
+     "source": "White House",
+     "actor": "",
+     "verb": "announced",
+     "measure": "tariff reduction",
+     "commodities": [],
+     "terms": "IEEPA duties ended, including China, Russia and Iran orders",
+     "effective": null
+    },
+    {
+     "page_key": "T8_1",
+     "date": "2026-02-20",
+     "source": "White House",
+     "actor": "",
+     "verb": "announced",
+     "measure": "tariff",
+     "commodities": [],
+     "terms": "energy excluded",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "T8_1",
+    "sentence": "Accordingly, I impose, for a period of 150 days, a temporary import surcharge of 10 percent ad valorem, as described below, on articles imported into the United States, effective February 24, 2026."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "T8_0",
+     "url": "https://www.whitehouse.gov/presidential-actions/2026/02/ending-certain-tariff-actions/",
+     "published": "2026-02",
+     "read_from": "https://web.archive.org/web/20260221002824/https://www.whitehouse.gov/presidential-actions/2026/02/ending-certain-tariff-actions/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "d0e682590a28df4ce5e63409f9bac94534221a4cc073385f4ed9a43dfaf4d18c",
+     "language": "en"
+    },
+    {
+     "key": "T8_1",
+     "url": "https://www.whitehouse.gov/presidential-actions/2026/02/imposing-a-temporary-import-surcharge-to-address-fundamental-international-payments-problems/",
+     "published": "2026-02",
+     "read_from": "https://web.archive.org/web/20260221023616/https://www.whitehouse.gov/presidential-actions/2026/02/imposing-a-temporary-import-surcharge-to-address-fundamental-international-payments-problems/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "5f67af45ed092e0b059b6861ab7906f7921408e69504a61d2bc5b2350fabb94a",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "T8_0",
+     "quote": "February 20, 2026"
+    },
+    {
+     "key": "T8_0",
+     "quote": " DONALD J. TRUMP"
+    },
+    {
+     "key": "T8_0",
+     "quote": "Executive Order 14257, as amended; Executive Order 14323, as amended; Executive Order 14329, as amended; Executive Order 14380; and Executive Order 14382 shall no longer be in effect and, as soon as practicable, shall no longer be collected."
+    },
+    {
+     "key": "T8_0",
+     "quote": "Executive Order 14195 of February 1, 2025 (Imposing Duties To Address the Synthetic Opioid Supply Chain in the People’s Republic of China), as amended;"
+    },
+    {
+     "key": "T8_0",
+     "quote": "Executive Order 14329 of August 6, 2025 (Addressing Threats to the United States by the Government of the Russian Federation), as amended;"
+    },
+    {
+     "key": "T8_0",
+     "quote": "Executive Order 14382 of February 6, 2026 (Addressing Threats to the United States by the Government of Iran)"
+    },
+    {
+     "key": "T8_1",
+     "quote": "February 20, 2026"
+    },
+    {
+     "key": "T8_1",
+     "quote": "Accordingly, I impose, for a period of 150 days, a temporary import surcharge of 10 percent ad valorem, as described below, on articles imported into the United States, effective February 24, 2026."
+    },
+    {
+     "key": "T8_1",
+     "quote": "Because of the needs of the United States economy, I determine that the surcharge imposed in this proclamation shall not apply to the following products, as further detailed in Annexes I and II to this proclamation:"
+    },
+    {
+     "key": "T8_1",
+     "quote": "(c) energy and energy products;"
+    }
+   ],
+   "reader_notes": "Two pages, two parts, same date: the executive order ending the IEEPA duties and the balance-of-payments proclamation imposing the surcharge (quoted; its rate, length and start date are in the quote, so the second part gives only the energy exception). 'China, Russia and Iran orders' labels the ended orders on the PRC synthetic opioid supply chain, the Russian Federation and the Government of Iran (duties on countries acquiring Iranian goods) by their titles. Actor left empty for length; both pages are presidential acts signed by Donald J. Trump. 'Energy excluded' renders the exception for 'energy and energy products'. Left out: the reciprocal-tariff order and the other ended orders (Canada and Mexico borders, Venezuelan oil, Brazil, Cuba); that national-security and unfair-trade-practice duties under other statutes are unaffected; the other surcharge exceptions (critical minerals, bullion metals, some natural resources and fertilizers, certain agricultural products including beef, tomatoes and oranges, pharmaceuticals, electronics, vehicles, aerospace, USMCA and CAFTA-DR goods, articles under national-security tariffs; soybeans and wheat are not named); the surcharge end date; in-transit rules. The proclamation's balance-of-payments background was not used or repeated (trade-data blindness).",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "T9",
+   "version": 1,
+   "shown_from": "2026-05",
+   "text": "May 17, 2026, White House reported a purchase commitment on agricultural products (by China; U.S.-China Board of Trade chartered to manage bilateral trade in non-sensitive goods). \"China will purchase at least $17 billion per year of U.S. agricultural products in 2026 (prorated), 2027, and 2028, in addition to the soybean purchase commitments that it made in October 2025.\"",
+   "one_line": "May 17, 2026: White House, a purchase commitment on agricultural products.",
+   "parts": [
+    {
+     "page_key": "T9_1",
+     "date": "2026-05-17",
+     "source": "White House",
+     "actor": "",
+     "verb": "reported",
+     "measure": "purchase commitment",
+     "commodities": [
+      "agricultural products"
+     ],
+     "terms": "by China; U.S.-China Board of Trade chartered to manage bilateral trade in non-sensitive goods",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "T9_1",
+    "sentence": "China will purchase at least $17 billion per year of U.S. agricultural products in 2026 (prorated), 2027, and 2028, in addition to the soybean purchase commitments that it made in October 2025."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "T9_1",
+     "url": "https://www.whitehouse.gov/fact-sheets/2026/05/fact-sheet-president-donald-j-trump-secures-historic-deals-with-china-delivering-for-american-workers-farmers-and-industry/",
+     "published": "2026-05-17",
+     "read_from": "https://web.archive.org/web/20260517175443/https://www.whitehouse.gov/fact-sheets/2026/05/fact-sheet-president-donald-j-trump-secures-historic-deals-with-china-delivering-for-american-workers-farmers-and-industry/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "e70988aad79b1e2e83287fd86ea841b0ee291ed9462698cf98357041bf904574",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "T9_1",
+     "quote": "May 17, 2026"
+    },
+    {
+     "key": "T9_1",
+     "quote": "President Trump and President Xi chartered two new institutions to optimize the bilateral economic relationship: the U.S.-China Board of Trade and the U.S.-China Board of Investment."
+    },
+    {
+     "key": "T9_1",
+     "quote": "The Board of Trade will allow the United States Government and the Government of China to manage bilateral trade across non-sensitive goods. "
+    },
+    {
+     "key": "T9_1",
+     "quote": "China will purchase at least $17 billion per year of U.S. agricultural products in 2026 (prorated), 2027, and 2028, in addition to the soybean purchase commitments that it made in October 2025."
+    }
+   ],
+   "reader_notes": "Verb 'reported' and the quote keep the purchase figure attributed to the White House fact sheet. Used only the fact sheet; the USTR release gives no farm-purchase figure and contains a passage on the bilateral trade balance, which was not used or repeated (trade-data blindness). The Board of Trade is an agreement item carried in terms under the purchase-commitment measure. Left out: the Board of Investment; the Boeing aircraft purchase; rare earths and critical minerals; beef facility listings and poultry imports; the leaders' statements on Iran, the Strait of Hormuz and North Korea (other matters); the planned Xi visit to Washington. The page gives no exact dates for the visit, so the part uses the page date.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "S1",
+   "version": 1,
+   "shown_from": "2025-02",
+   "text": "February 4, 2025, White House announced a sanctions package on oil (NSPM-2; drive Iran’s oil exports to zero, including crude to China; impound Iranian oil cargoes). \"It is therefore in the national interest to impose maximum pressure on the Iranian regime to end its nuclear threat, curtail its ballistic missile program, and stop its support for terrorist groups.\"",
+   "one_line": "February 4, 2025: White House, a sanctions package on oil.",
+   "parts": [
+    {
+     "page_key": "S1_0",
+     "date": "2025-02-04",
+     "source": "White House",
+     "actor": "",
+     "verb": "announced",
+     "measure": "sanctions package",
+     "commodities": [
+      "oil"
+     ],
+     "terms": "NSPM-2; drive Iran’s oil exports to zero, including crude to China; impound Iranian oil cargoes",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "S1_0",
+    "sentence": "It is therefore in the national interest to impose maximum pressure on the Iranian regime to end its nuclear threat, curtail its ballistic missile program, and stop its support for terrorist groups."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "S1_0",
+     "url": "https://www.whitehouse.gov/presidential-actions/2025/02/national-security-presidential-memorandum-nspm-2/",
+     "published": "2025-02",
+     "read_from": "https://web.archive.org/web/20250205032407/https://www.whitehouse.gov/presidential-actions/2025/02/national-security-presidential-memorandum-nspm-2/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "bff294be229b64086fc0955ec9d8f92dc8f431f40a07236ecd96cfa0645e827a",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "S1_0",
+     "quote": "February 4, 2025"
+    },
+    {
+     "key": "S1_0",
+     "quote": "NATIONAL SECURITY PRESIDENTIAL MEMORANDUM/NSPM-2"
+    },
+    {
+     "key": "S1_0",
+     "quote": "SUBJECT: Imposing Maximum Pressure on the Government of"
+    },
+    {
+     "key": "S1_0",
+     "quote": "It is therefore in the national interest to impose maximum pressure on the Iranian regime to end its nuclear threat, curtail its ballistic missile program, and stop its support for terrorist groups."
+    },
+    {
+     "key": "S1_0",
+     "quote": "to drive Iran’s export of oil to zero, including exports of Iranian crude to the People’s Republic of China;"
+    },
+    {
+     "key": "S1_0",
+     "quote": "pursue all available legal steps to impound illicit Iranian oil cargoes;"
+    }
+   ],
+   "reader_notes": "The page is the memorandum text; the date is from its header. The quote is the preamble's sentence stating the maximum-pressure policy, the only whole sentence that states the measure (the directives are list items, not sentences). Measure 'sanctions package' is strained: the memorandum directs a sanctions and enforcement campaign rather than listing sanctions; the second reader may judge. Actor left empty so the White House is the announcer. Left out for length: Treasury's instruction to sanction all Iran-sanctions violators and to issue guidance to shipping, insurance and port operators; the Chabahar waiver review, the UN snapback instruction, Iraq and Gulf transshipment, Commerce export controls, and the preamble on terrorism, human rights and the nuclear programme.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "S2",
+   "version": 1,
+   "shown_from": "2025-03",
+   "text": "March 20, 2025, US Treasury: OFAC announced a sanction designation on oil (Shandong Shouguang Luqing Petrochemical Co., Ltd, a refinery in Shandong Province, and its chief executive officer; 19 entities and vessels shipping Iranian oil). \"Luqing Petrochemical is being designated pursuant to E.O. 13902 for operating in the petroleum sector of the Iranian economy.\"",
+   "one_line": "March 20, 2025: OFAC, a sanction designation on oil.",
+   "parts": [
+    {
+     "page_key": "S2_0",
+     "date": "2025-03-20",
+     "source": "US Treasury",
+     "actor": "OFAC",
+     "verb": "announced",
+     "measure": "sanction designation",
+     "commodities": [
+      "oil"
+     ],
+     "terms": "Shandong Shouguang Luqing Petrochemical Co., Ltd, a refinery in Shandong Province, and its chief executive officer; 19 entities and vessels shipping Iranian oil",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "S2_0",
+    "sentence": "Luqing Petrochemical is being designated pursuant to E.O. 13902 for operating in the petroleum sector of the Iranian economy."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "S2_0",
+     "url": "https://home.treasury.gov/news/press-releases/sb0056",
+     "published": "2025-03-20",
+     "read_from": "https://web.archive.org/web/20250320143914/https://home.treasury.gov/news/press-releases/sb0056",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "b0fb54684d8d01aafc073d4470accb80d61f59e535a34af3111798dab412f513",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "S2_0",
+     "quote": "March 20, 2025"
+    },
+    {
+     "key": "S2_0",
+     "quote": "Today, the Department of the Treasury’s Office of Foreign Assets Control (OFAC) is designating a “teapot” oil refinery and its chief executive officer"
+    },
+    {
+     "key": "S2_0",
+     "quote": "Shandong Shouguang Luqing Petrochemical Co., Ltd (Luqing Petrochemical), a teapot refinery in Shandong Province, has purchased millions of barrels of Iranian oil worth approximately half a billion dollars. Luqing Petrochemical received Iranian oil transported by shadow fleet vessels, some of which have been sanctioned for their role transporting Iranian petroleum linked to the Houthis and MODAFL, including the MEHLE (IMO: 9191711) and the KOHANA (IMO: 9254082). In mid-2022, Luqing Petrochemical was identified as a buyer of Iranian oil associated with the Iranian military and Iranian military forces."
+    },
+    {
+     "key": "S2_0",
+     "quote": "Luqing Petrochemical received Iranian oil transported by shadow fleet vessels, some of which have been sanctioned for their role transporting Iranian petroleum linked to the Houthis and MODAFL, including the MEHLE (IMO: 9191711) and the KOHANA (IMO: 9254082). In mid-2022, Luqing Petrochemical was identified as a buyer of Iranian oil associated with the Iranian military and Iranian military forces."
+    },
+    {
+     "key": "S2_0",
+     "quote": "Luqing Petrochemical is being designated pursuant to E.O. 13902 for operating in the petroleum sector of the Iranian economy."
+    },
+    {
+     "key": "S2_0",
+     "quote": "OFAC is additionally imposing sanctions on 19 entities and vessels responsible for shipping millions of barrels of Iranian oil, comprising part of Iran’s “shadow fleet” of tankers supplying teapot refineries like Luqing Petrochemical."
+    }
+   ],
+   "reader_notes": "Left out under the trade-data rule: the page's dollar value and barrel volume of the refinery's past Iranian oil purchases, the shipping volume attached to the entities and vessels, and a vessel's dollar shipment value. The page's own word for the refinery type is a forbidden word outside a quote; the text says 'refinery'. Left out: the chief executive's name, vessel and owner names, the concurrent State Department designation under a second executive order, the page's statement that this is the first refinery of its type targeted, and the count of earlier rounds since the February memorandum.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "S3",
+   "version": 1,
+   "shown_from": "2025-04",
+   "text": "April 16, 2025, US Treasury: OFAC announced a sanction designation on crude oil (Shandong Shengxing Chemical Co., Ltd., a China-based refinery in Shandong Province; companies and vessels shipping Iranian oil to China; an updated shipping sanctions advisory). \"Shandong Shengxing is being designated pursuant to E.O. 13902 for operating in the petroleum sector of the Iranian economy.\"",
+   "one_line": "April 16, 2025: OFAC, a sanction designation on crude oil.",
+   "parts": [
+    {
+     "page_key": "S3_0",
+     "date": "2025-04-16",
+     "source": "US Treasury",
+     "actor": "OFAC",
+     "verb": "announced",
+     "measure": "sanction designation",
+     "commodities": [
+      "crude oil"
+     ],
+     "terms": "Shandong Shengxing Chemical Co., Ltd., a China-based refinery in Shandong Province; companies and vessels shipping Iranian oil to China; an updated shipping sanctions advisory",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "S3_0",
+    "sentence": "Shandong Shengxing is being designated pursuant to E.O. 13902 for operating in the petroleum sector of the Iranian economy."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "S3_0",
+     "url": "https://home.treasury.gov/news/press-releases/sb0090",
+     "published": "2025-04-16",
+     "read_from": "https://web.archive.org/web/20250416145525/https://home.treasury.gov/news/press-releases/sb0090",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "4ae655c1df032a722566705fd3715e037695ee897bc96e95870b565640728d88",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "S3_0",
+     "quote": "April 16, 2025"
+    },
+    {
+     "key": "S3_0",
+     "quote": "is designating a China-based independent “teapot” refinery Shandong Shengxing Chemical Co., Ltd. for its role in purchasing more than a billion dollars’ worth of Iranian crude oil, including from a front company for Iran’s Islamic Revolutionary Guard Corps-Qods Force (IRGC-QF). OFAC is also imposing additional sanctions on several companies and vessels responsible for facilitating Iranian oil shipments to China as part of Iran’s “shadow fleet.”"
+    },
+    {
+     "key": "S3_0",
+     "quote": "Shandong Shengxing Chemical Co., Ltd. (Shandong Shengxing) is an independent teapot refinery in Shandong Province that has received dozens of shipments of Iranian crude oil worth more than a billion dollars from shadow fleet vessels, some of which have been sanctioned for their role transporting Iranian petroleum, including the newly sanctioned NYANTARA (IMO 9242120), RESTON (IMO 9265744), and the recently sanctioned BRAVA LAKE (IMO 9232876)."
+    },
+    {
+     "key": "S3_0",
+     "quote": "Shandong Shengxing is being designated pursuant to E.O. 13902 for operating in the petroleum sector of the Iranian economy."
+    },
+    {
+     "key": "S3_0",
+     "quote": "is OFAC’s second action against a teapot refinery that has purchased Iranian crude oil. This also marks the sixth round of sanctions targeting Iranian oil sales since the President issued National Security Presidential Memorandum 2 (NSPM-2), instituting a campaign of maximum economic pressure on Iran."
+    },
+    {
+     "key": "S3_0",
+     "quote": "OFAC is also imposing additional sanctions on several companies and vessels responsible for facilitating Iranian oil shipments to China as part of Iran’s “shadow fleet.”"
+    },
+    {
+     "key": "S3_0",
+     "quote": "OFAC is also issuing an updated sanctions advisory to assist the global shipping and maritime industry in identifying sanctions evasion practices related to the shipment of Iranian-origin petroleum, petroleum products, or petrochemical products and in implementing sanctions compliance best practices to guard against such sanctions risks."
+    }
+   ],
+   "reader_notes": "Left out under the trade-data rule: the dollar value and shipment count of the refinery's Iranian crude purchases, its wire transfers to a front company, and vessels' dollar values and barrel volumes. Left out: the page's statement that this is OFAC's second action against a refinery of this type (a clause inside a longer sentence, so not usable as the quote), the count of rounds since the February memorandum, the Bessent statement, and vessel and owner names.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "S9",
+   "version": 1,
+   "shown_from": "2025-05",
+   "text": "May 8, 2025, US Treasury: OFAC announced a sanction designation on crude oil (Hebei Xinhai Chemical Group Co., Ltd., a refinery in Hebei Province, under E.O. 13846; three firms operating a Dongying Port terminal; companies, vessels and two captains shipping Iranian oil). \"This is OFAC’s third action against a teapot refinery and its first targeting terminal operators in Shandong Province.\"",
+   "one_line": "May 8, 2025: OFAC, a sanction designation on crude oil.",
+   "parts": [
+    {
+     "page_key": "S9_0",
+     "date": "2025-05-08",
+     "source": "US Treasury",
+     "actor": "OFAC",
+     "verb": "announced",
+     "measure": "sanction designation",
+     "commodities": [
+      "crude oil"
+     ],
+     "terms": "Hebei Xinhai Chemical Group Co., Ltd., a refinery in Hebei Province, under E.O. 13846; three firms operating a Dongying Port terminal; companies, vessels and two captains shipping Iranian oil",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "S9_0",
+    "sentence": "This is OFAC’s third action against a teapot refinery and its first targeting terminal operators in Shandong Province."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "S9_0",
+     "url": "https://home.treasury.gov/news/press-releases/sb0135",
+     "published": "2025-05-08",
+     "read_from": "https://web.archive.org/web/20250509010301/https://home.treasury.gov/news/press-releases/sb0135",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "a30b8884151aa21ebb83aa04fc2dfb5da14f484fe84463460dc14fa9e5039775",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "S9_0",
+     "quote": "May 8, 2025"
+    },
+    {
+     "key": "S9_0",
+     "quote": "China-based Hebei Xinhai Chemical Group Co., Ltd. (Hebei Xinhai) is an independent teapot refinery in Hebei Province that has received multiple shipments of Iranian crude oil worth hundreds of millions of dollars from shadow fleet vessels, some of which have been sanctioned for their role transporting Iranian petroleum, including the URGANE I and HORNET. Hebei Xinhai previously purchased Iranian oil associated with the Iranian military. Hebei Xinhai is the sole shareholder of Singapore-based oil broker Xing AO Energy PTE. LTD."
+    },
+    {
+     "key": "S9_0",
+     "quote": "Hebei Xinhai is being designated pursuant to E.O. 13846 for, on or after November 5, 2018, having materially assisted, sponsored, or provided financial, material, or technological support for, or goods or services in support of, the National Iranian Oil Company (NIOC). NIOC, which oversees all aspects of Iranian oil extraction and export, was designated pursuant to the counterterrorism authority E.O. 13224, as amended, on October 26, 2020, for its financial support to Iran’s Islamic Revolutionary Guard Corps-Qods Force (IRGC-QF). OFAC is also adding Xing AO Energy PTE. LTD. to the List of Specially Designated Nationals and Blocked Persons (SDN List) for being owned in the aggregate, directly or indirectly, 50 percent or more by Hebei Xinhai."
+    },
+    {
+     "key": "S9_0",
+     "quote": "Treasury is also targeting three firms for operating a port terminal at Dongying Port, China which has received several shipments of Iranian oil from shadow fleet vessels since 2024. Baogang (Dongying Donggang) Logistics and Warehousing Co., Ltd. is the current controlling shareholder of Shandong Jingang Port Co., Ltd, which operates a terminal in Dongying Port that has received more than one million barrels of Iranian oil from shadow fleet vessels CORONA FUN (IMO 9276573) and VIOLA (IMO 9254915), both which were sanctioned earlier this year. Previously, Shandong Baogang International Port Co., Ltd. (Baogang International) was the controlling shareholder of the same terminal in Dongying Port, which, while under the control of Baogang International, received millions of barrels of Iranian oil from shadow fleet vessels, including the SEASKY (IMO 9237412), and CH BILLION (IMO 9276585), each of which were also sanctioned earlier this year."
+    },
+    {
+     "key": "S9_0",
+     "quote": "OFAC is also imposing sanctions on several companies, vessels, and captains responsible for facilitating Iranian oil shipments as part of Iran’s “shadow fleet.” This is OFAC’s third action against a teapot refinery and its first targeting terminal operators in Shandong Province."
+    },
+    {
+     "key": "S9_0",
+     "quote": "OFAC is designating two vessel captains who have served for several years onboard sanctioned shadow fleet vessels, providing key services to enable Iran’s oil exports. Indian national Ketan Agarwal has served as the master of several vessels transporting Iranian oil since 2017, while Indian national Lincoln Francisco Viegas has served as the master of two vessels transporting Iranian oil since 2022. Most recently, Ketan Agarwal and Lincoln Francisco Viegas have operated as the masters of the sanctioned JAYA (IMO 9410387) and LIONESS (IMO 9285744), respectively, both of which were sanctioned in December 2024. Previously, in late 2023, Agarwal served as the captain of the sanctioned BENDIGO, formerly known as LEONOR, which transported more than a million barrels of Iranian crude oil after completing an STS with the sanctioned NITC tanker HILDA I. OFAC is designating Ketan Agarwal and Lincoln Francisco Viegas pursuant to E.O. 13902 for operating in the petroleum sector of the Iranian economy."
+    },
+    {
+     "key": "S9_0",
+     "quote": "This is OFAC’s third action against a teapot refinery and its first targeting terminal operators in Shandong Province."
+    }
+   ],
+   "reader_notes": "Left out under the trade-data rule: the dollar value of Iranian crude received by the refinery and the port terminal, the page's statement that Shandong refineries buy the majority of Iranian crude exports (a trade-share statement), and all barrel volumes and dollar values for vessels. Left out: the Singapore broker subsidiary, firm, vessel and captain names, and the second executive order under which two of the terminal firms are designated (the text names only the refinery's authority). The quote contains the page's word for the refinery type, allowed inside a quote.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "S6",
+   "version": 1,
+   "shown_from": "2025-10",
+   "text": "October 1, 2025, UK government announced a reimposition of sanctions (UN sanctions on Iran over significant non-performance of its JCPoA commitments; UN conventional arms embargo; ban on nuclear-related items and technology; financial and trade restrictions on nuclear and missile programmes). \"Today’s sanctions include the reapplication of 121 designations on individuals and entities involved in Iran’s nuclear and ballistic missiles programme.\"",
+   "one_line": "October 1, 2025: UK government, a reimposition of sanctions.",
+   "parts": [
+    {
+     "page_key": "S6_0",
+     "date": "2025-10-01",
+     "source": "UK government",
+     "actor": "",
+     "verb": "announced",
+     "measure": "sanctions reimposition",
+     "commodities": [],
+     "terms": "UN sanctions on Iran over significant non-performance of its JCPoA commitments; UN conventional arms embargo; ban on nuclear-related items and technology; financial and trade restrictions on nuclear and missile programmes",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "S6_0",
+    "sentence": "Today’s sanctions include the reapplication of 121 designations on individuals and entities involved in Iran’s nuclear and ballistic missiles programme."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "S6_0",
+     "url": "https://www.gov.uk/government/news/uk-reimposes-un-sanctions-on-iran",
+     "published": "2025-10-01",
+     "read_from": "https://web.archive.org/web/20251001204541/https://www.gov.uk/government/news/uk-reimposes-un-sanctions-on-iran",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "363de1f3d309154dccef90fed11c45c9c380c1d843c2a4937b03a1e4551e752c",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "S6_0",
+     "quote": "1 October 2025"
+    },
+    {
+     "key": "S6_0",
+     "quote": "UK reimposes UN sanctions on Iran - GOV.UK"
+    },
+    {
+     "key": "S6_0",
+     "quote": "reimpose UN sanctions on Iran due to significant Iranian non-performance of its Joint Comprehensive Plan of Action (JCPoA) commitments."
+    },
+    {
+     "key": "S6_0",
+     "quote": "Today’s sanctions include the reapplication of 121 designations on individuals and entities involved in Iran’s nuclear and ballistic missiles programme."
+    },
+    {
+     "key": "S6_0",
+     "quote": "A UN embargo on the transfer of conventional arms to and from Iran;"
+    },
+    {
+     "key": "S6_0",
+     "quote": "A ban on the supply or transfer of items, materials, equipment, goods and technology which could contribute to Iran’s enrichment-related, reprocessing or heavy-water related activities or development of nuclear weapon delivery system;"
+    },
+    {
+     "key": "S6_0",
+     "quote": "Financial and trade restrictions related to nuclear and missile programmes; and"
+    }
+   ],
+   "reader_notes": "The page does not mention oil or any energy good, so no commodity is listed and none is added; a designated name containing the word oil is not used. The quote follows the page's reimposition sentence, which carries double quotation marks and so cannot be quoted. Left out: the notification by the UK, France and Germany to the UN Security Council and its date, the UK's earlier designations announced at the end of September with their count, the reinstatement of UN Security Council resolutions with their count, and the list of designated names.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "S7",
+   "version": 1,
+   "shown_from": "2025-10",
+   "text": "October 9, 2025, US Treasury: OFAC announced a sanction designation on oil and liquefied petroleum gas (over 50 individuals, entities and vessels; Shandong Jincheng Petrochemical Group Co., Ltd., a Shandong refinery, and Rizhao Shihua Crude Oil Terminal Co., Ltd.). \"This is the fourth round of sanctions where the Trump Administration has targeted China-based refineries that continue to purchase Iranian oil.\"",
+   "one_line": "October 9, 2025: OFAC, a sanction designation on oil and liquefied petroleum gas.",
+   "parts": [
+    {
+     "page_key": "S7_0",
+     "date": "2025-10-09",
+     "source": "US Treasury",
+     "actor": "OFAC",
+     "verb": "announced",
+     "measure": "sanction designation",
+     "commodities": [
+      "oil",
+      "liquefied petroleum gas"
+     ],
+     "terms": "over 50 individuals, entities and vessels; Shandong Jincheng Petrochemical Group Co., Ltd., a Shandong refinery, and Rizhao Shihua Crude Oil Terminal Co., Ltd.",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "S7_0",
+    "sentence": "This is the fourth round of sanctions where the Trump Administration has targeted China-based refineries that continue to purchase Iranian oil."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "S7_0",
+     "url": "https://home.treasury.gov/news/press-releases/sb0275",
+     "published": "2025-10-09",
+     "read_from": "https://web.archive.org/web/20251009144025/https://home.treasury.gov/news/press-releases/sb0275",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "b98d4a453bbf74fcc502c59cfc3bfe7c33cc7a535e0b7cb3ddd81da5d843d401",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "S7_0",
+     "quote": "October 9, 2025"
+    },
+    {
+     "key": "S7_0",
+     "quote": "the U.S. Department of the Treasury’s Office of Foreign Assets Control (OFAC) is intensifying its efforts against Iran’s petroleum and petrochemical exports by sanctioning over 50 individuals, entities, and vessels that facilitate Iranian oil and liquefied petroleum gas (LPG) sales and shipments from Iran. These actors have collectively enabled the export of billions of dollars’ worth of petroleum and petroleum products, providing critical revenue to the Iranian regime and its support for terrorist groups that threaten the United States."
+    },
+    {
+     "key": "S7_0",
+     "quote": "is intensifying its efforts against Iran’s petroleum and petrochemical exports by sanctioning over 50 individuals, entities, and vessels that facilitate Iranian oil and liquefied petroleum gas (LPG) sales and shipments from Iran."
+    },
+    {
+     "key": "S7_0",
+     "quote": "China-based Shandong Jincheng Petrochemical Group Co., Ltd. (Jincheng Petrochemical) is an independent teapot refinery in Shandong Province that has purchased millions of barrels of Iranian oil since 2023. Shandong Jincheng has received more than a dozen shipments of Iranian crude oil worth hundreds of millions of dollars delivered by shadow fleet vessels, some of which have been sanctioned for their role transporting Iranian petroleum, including the LUNA PRIME and CARINA. Shandong Jincheng has also been a key buyer of Iranian oil through Iran’s sanctioned Naftiran Intertrade Company, the marketing arm of Iran’s sanctioned National Iranian Oil Company (NIOC)."
+    },
+    {
+     "key": "S7_0",
+     "quote": "China-based Rizhao Shihua Crude Oil Terminal Co., Ltd. operates the Rizhao Shihua Crude Oil Terminal at Lanshan Port, which has accepted more than a dozen shadow fleet vessels, including the now-sanctioned tankers KONGM, BIG MAG, and VOY(IMO 9222443). Collectively, these vessels transported several millions of barrels of Iranian oil to Rizhao."
+    },
+    {
+     "key": "S7_0",
+     "quote": "Shandong Jincheng Petrochemical Group Co., Ltd. and Rizhao Shihua Crude Oil Terminal Co., Ltd. are being designated pursuant to E.O. 13902 for operating in the petroleum sector of the Iranian economy."
+    },
+    {
+     "key": "S7_0",
+     "quote": "This is the fourth round of sanctions where the Trump Administration has targeted China-based refineries that continue to purchase Iranian oil."
+    }
+   ],
+   "reader_notes": "Left out under the trade-data rule: all dollar values and barrel and tonnage volumes (the network's aggregate export value, the liquefied petroleum gas network's sales and payments, the refinery's barrels and shipment values, terminal and vessel volumes, and the oil the page says Iran held in storage at Chinese ports), and the destinations of liquefied petroleum gas shipments. Left out for length: the liquefied petroleum gas network firms by name, the designations of Hong Kong firms under a second executive order, the Qingdao shipping agent, tug operators and vessel names.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "S8",
+   "version": 1,
+   "shown_from": "2026-04",
+   "text": "April 24, 2026, US Treasury: OFAC announced a sanction designation on crude oil (Hengli Petrochemical (Dalian) Refinery Co., Ltd., a China-based refinery; approximately 40 shipping firms and vessels, including 19 vessels; under E.O. 13902). \"WASHINGTON—Today, the U.S. Department of the Treasury’s Office of Foreign Assets Control (OFAC) sanctioned China-based independent teapot refinery Hengli Petrochemical (Dalian) Refinery Co., Ltd. (Hengli).\"",
+   "one_line": "April 24, 2026: OFAC, a sanction designation on crude oil.",
+   "parts": [
+    {
+     "page_key": "S8_0",
+     "date": "2026-04-24",
+     "source": "US Treasury",
+     "actor": "OFAC",
+     "verb": "announced",
+     "measure": "sanction designation",
+     "commodities": [
+      "crude oil"
+     ],
+     "terms": "Hengli Petrochemical (Dalian) Refinery Co., Ltd., a China-based refinery; approximately 40 shipping firms and vessels, including 19 vessels; under E.O. 13902",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "S8_0",
+    "sentence": "WASHINGTON—Today, the U.S. Department of the Treasury’s Office of Foreign Assets Control (OFAC) sanctioned China-based independent teapot refinery Hengli Petrochemical (Dalian) Refinery Co., Ltd. (Hengli)."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "S8_0",
+     "url": "https://home.treasury.gov/news/press-releases/sb0472",
+     "published": "2026-04-24",
+     "read_from": "https://web.archive.org/web/20260424183447/https://home.treasury.gov/news/press-releases/sb0472",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "5e5ff3363f0e7acb19fabf3b5985f36116ef49a52db920051a469e78090aba39",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "S8_0",
+     "quote": "April 24, 2026"
+    },
+    {
+     "key": "S8_0",
+     "quote": "WASHINGTON—Today, the U.S. Department of the Treasury’s Office of Foreign Assets Control (OFAC) sanctioned China-based independent teapot refinery Hengli Petrochemical (Dalian) Refinery Co., Ltd. (Hengli)."
+    },
+    {
+     "key": "S8_0",
+     "quote": "OFAC is targeting approximately 40 shipping firms and vessels that operate as part of Iran’s shadow fleet, whose transportation of petroleum and petrochemicals provides a financial lifeline to Iran’s unstable regime. Economic Fury continues to disrupt Iran’s ability to generate the revenue that enables Tehran’s reckless activities throughout the Middle East and its capacity to threaten American interests."
+    },
+    {
+     "key": "S8_0",
+     "quote": "Today’s action is being taken pursuant to Executive Order (E.O.) 13902, which targets persons operating in Iran’s petroleum and petrochemical sectors and is in furtherance of the President’s National Security Presidential Memorandum 2 (NSPM-2), which undergirds Treasury’s continued campaign of maximum economic pressure against Iran’s shadow banking, money laundering, and sanctions evasion networks. Since February 2025, OFAC has sanctioned over 1,000 Iran-related persons, vessels, and aircraft as part of this campaign."
+    },
+    {
+     "key": "S8_0",
+     "quote": "Today, OFAC is sanctioning 19 shadow fleet vessels responsible for transporting billions of dollars’ worth of Iranian crude oil, liquified petroleum gas (LPG), and other petroleum and petrochemical products to foreign markets, further narrowing the Iranian regime’s options for sustaining its energy sales, the lifeblood of its economy. The following vessels are being added to OFAC’s Specially Designated Nationals and Blocked Persons List (SDN List) as blocked property of their designated owner or manager:"
+    },
+    {
+     "key": "S8_0",
+     "quote": "Iranian crude oil, liquified petroleum gas (LPG), and other petroleum and petrochemical products to foreign markets, further narrowing the Iranian regime’s options for sustaining its energy sales, the lifeblood of its economy. The following vessels are being added to OFAC’s Specially Designated Nationals and Blocked Persons List (SDN List) as blocked property of their designated owner or manager:"
+    }
+   ],
+   "reader_notes": "The quote is the page's opening sentence naming the refinery sanctioned; the old quote, about earlier refinery actions, did not state this measure and is replaced. Left out under the trade-data rule: the page's description of the refinery as among Iran's largest customers and as China's second-largest of its type, the claim that such refineries purchase the majority of Iran's crude, and all dollar values, barrel volumes and destinations for the refinery and vessels. Left out: the campaign name, the armed-forces oil sales link, the count of persons sanctioned since February of the year before, vessel names and the naphtha, propane, butane and fuel-oil cargo details (the 19 vessels also carried liquefied petroleum gas; only crude oil is listed as the commodity). The page banner text is site chrome and ignored.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R1",
+   "version": 1,
+   "shown_from": "2025-02",
+   "text": "February 24, 2025, European Commission: the EU announced a sanctions package on crude oil and petroleum products (74 additional vessels listed, 153 in total; ban on temporary storage in EU ports; LNG-project supply ban extended to crude oil projects; transaction ban on Ust‑Luga, Primorsk and Novorossiysk ports). \"The Commission welcomes the Council's adoption of the 16th Russia sanctions package.\"",
+   "one_line": "February 24, 2025: the EU, a sanctions package on crude oil and petroleum products.",
+   "parts": [
+    {
+     "page_key": "R1_0",
+     "date": "2025-02-24",
+     "source": "European Commission",
+     "actor": "the EU",
+     "verb": "announced",
+     "measure": "sanctions package",
+     "commodities": [
+      "crude oil",
+      "petroleum products"
+     ],
+     "terms": "74 additional vessels listed, 153 in total; ban on temporary storage in EU ports; LNG-project supply ban extended to crude oil projects; transaction ban on Ust‑Luga, Primorsk and Novorossiysk ports",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "R1_0",
+    "sentence": "The Commission welcomes the Council's adoption of the 16th Russia sanctions package."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R1_0",
+     "url": "https://finance.ec.europa.eu/news/eu-adopts-16th-package-sanctions-against-russia-2025-02-24_en",
+     "published": "2025-02-24",
+     "read_from": "https://finance.ec.europa.eu/news/eu-adopts-16th-package-sanctions-against-russia-2025-02-24_en",
+     "copy": "live copy (no publication-month snapshot found)",
+     "accessed": "2026-11-07",
+     "sha256": "7643c0a8a0c893f8c7cc9cb2c3dd555ae012143e944de709c5c06027e202df1d",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R1_0",
+     "quote": "24 February 2025"
+    },
+    {
+     "key": "R1_0",
+     "quote": "The Commission welcomes the Council's adoption of the 16th Russia sanctions package. As Russia's illegal aggression enters its fourth year, this package is designed to further ramp up pressure on the aggressor and is part of the EU's unwavering commitment to a just and lasting peace for Ukraine."
+    },
+    {
+     "key": "R1_0",
+     "quote": "The package targets 74 additional vessels, bringing the total number of listed vessels to 153. These vessels are part of the shadow fleet or contributed to Russia's energy revenues"
+    },
+    {
+     "key": "R1_0",
+     "quote": "The EU has decided to completely prohibit temporary storage or the placement under free zone procedures of Russian crude oil or petroleum products in EU ports, which was until now allowed, if the oil complied with the price cap and went to a third country"
+    },
+    {
+     "key": "R1_0",
+     "quote": "The package extends the prohibition to provide goods, technology and services for the completion of Russian LNG projects to also apply to crude oil projects in Russia, such as the Vostok oil project"
+    },
+    {
+     "key": "R1_0",
+     "quote": "Full transaction ban on specific Russian infrastructures: This includes two Moscow airports (Vnukovo Airport and Zhukovsky Airport), four regional airports, and the Volga port Astrakhan and Makhachkala port on the Caspian Sea. The sea ports Ust‑Luga and Primorsk on the Baltic Sea and Novorossiysk on the Black Sea were also included"
+    },
+    {
+     "key": "R1_0",
+     "quote": "The sea ports Ust‑Luga and Primorsk on the Baltic Sea and Novorossiysk on the Black Sea were also included"
+    }
+   ],
+   "reader_notes": "Live copy (no snapshot). The page is the Commission's report of the Council's adoption; actor 'the EU' with 'announced' treats it as the EU's own announcement, which the second reader may judge. Left out: the primary aluminium import ban and its quota (stated as a share of the year-before EU imports, a trade figure), dual-use and industrial export restrictions, the oil and gas exploration software ban, bank, crypto and media measures, airport listings, and the new unsafe-tanker listing criterion. 'Ust‑Luga' keeps the page's non-breaking hyphen.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R2",
+   "version": 1,
+   "shown_from": "2025-05",
+   "text": "May 20, 2025, European Commission: the EU announced a sanctions package on crude oil (189 additional vessels listed, 342 in total, subject to a port access ban and a services ban; oil price cap exemption for Sakhalin‑2 crude oil shipped to Japan extended until 28 June 2026). \"The European Commission welcomes the Council's adoption of the 17th Russia sanctions package.\"",
+   "one_line": "May 20, 2025: the EU, a sanctions package on crude oil.",
+   "parts": [
+    {
+     "page_key": "R2_0",
+     "date": "2025-05-20",
+     "source": "European Commission",
+     "actor": "the EU",
+     "verb": "announced",
+     "measure": "sanctions package",
+     "commodities": [
+      "crude oil"
+     ],
+     "terms": "189 additional vessels listed, 342 in total, subject to a port access ban and a services ban; oil price cap exemption for Sakhalin‑2 crude oil shipped to Japan extended until 28 June 2026",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "R2_0",
+    "sentence": "The European Commission welcomes the Council's adoption of the 17th Russia sanctions package."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R2_0",
+     "url": "https://finance.ec.europa.eu/news/eu-adopts-17th-package-sanctions-against-russia-2025-05-20_en",
+     "published": "2025-05-20",
+     "read_from": "https://web.archive.org/web/20250527165258/https://finance.ec.europa.eu/news/eu-adopts-17th-package-sanctions-against-russia-2025-05-20_en",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "7034e561a2f4ac5d1f2bbf5777341da3e72ccb5c47b1992401562727c32bc7eb",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R2_0",
+     "quote": "20 May 2025"
+    },
+    {
+     "key": "R2_0",
+     "quote": "The European Commission welcomes the Council's adoption of the 17th Russia sanctions package. New EU sanctions increase the cost for Russia to continue its war, adding pressure on its already strained and fragile economy. This is a clear signal of the EU's continued and unwavering support for Ukraine."
+    },
+    {
+     "key": "R2_0",
+     "quote": "The EU has listed 189 additional vessels that are part of the shadow fleet of oil tankers or contribute to Russia's energy revenues, bringing the total number of listings to 342. The vessels have been identified together with Member States and the European Maritime Safety Agency (EMSA). They are now subject to a port access ban and a ban on provision of services."
+    },
+    {
+     "key": "R2_0",
+     "quote": "They are now subject to a port access ban and a ban on provision of services."
+    },
+    {
+     "key": "R2_0",
+     "quote": "allowing for the transport of crude oil originating in the Sakhalin‑2 Project in Russia by vessel to Japan, based on energy security concerns. The extension is granted for one year until 28 June 2026."
+    },
+    {
+     "key": "R2_0",
+     "quote": "The extension is granted for one year until 28 June 2026."
+    }
+   ],
+   "reader_notes": "Actor 'the EU' with 'announced', as for the previous package. Left out as effects or outcomes: the page's claimed percentage drop in Russian crude deliveries on listed vessels, its figures for Russian oil and gas revenue, inflation, interest rates, the budget deficit and the wealth fund, and the page's superlative claim about the size of the vessel action. Left out for length: the companies added to the military-industrial annex, the additional individual and entity listings, dual-use export items and the Commissioner's statement. 'Sakhalin‑2' keeps the page's non-breaking hyphen; the exemption end date is a stated term of the measure, not an outcome.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R3",
+   "version": 1,
+   "shown_from": "2025-07",
+   "text": "July 18, 2025, European Commission: the EU announced a sanctions package on crude oil (cap from 60 to 47.6 USD; Nord Stream transaction ban; 105 more vessels listed). July 18, 2025, UK government announced a price cap on crude oil ($47.60 per barrel; 23:01 BST), effective September 2, 2025. \"The UK and EU will lower the crude Oil Price Cap.\"",
+   "one_line": "July 18, 2025: the EU, a sanctions package on crude oil. July 18, 2025: UK government, a price cap on crude oil.",
+   "parts": [
+    {
+     "page_key": "R3_0",
+     "date": "2025-07-18",
+     "source": "European Commission",
+     "actor": "the EU",
+     "verb": "announced",
+     "measure": "sanctions package",
+     "commodities": [
+      "crude oil"
+     ],
+     "terms": "cap from 60 to 47.6 USD; Nord Stream transaction ban; 105 more vessels listed",
+     "effective": null
+    },
+    {
+     "page_key": "R3_1",
+     "date": "2025-07-18",
+     "source": "UK government",
+     "actor": "",
+     "verb": "announced",
+     "measure": "price cap",
+     "commodities": [
+      "crude oil"
+     ],
+     "terms": "$47.60 per barrel; 23:01 BST",
+     "effective": "2025-09-02"
+    }
+   ],
+   "quote": {
+    "page_key": "R3_1",
+    "sentence": "The UK and EU will lower the crude Oil Price Cap."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R3_0",
+     "url": "https://finance.ec.europa.eu/news/eu-adopts-18th-package-sanctions-against-russia-2025-07-18_en",
+     "published": "2025-07-18",
+     "read_from": "https://finance.ec.europa.eu/news/eu-adopts-18th-package-sanctions-against-russia-2025-07-18_en",
+     "copy": "live copy (no publication-month snapshot found)",
+     "accessed": "2026-11-07",
+     "sha256": "9239df0ea4b2162c188cce738c1488b46541f5e16fab3b24d55f034ef7a2dde7",
+     "language": "en"
+    },
+    {
+     "key": "R3_1",
+     "url": "https://www.gov.uk/government/news/uk-tightens-oil-price-cap-in-blow-to-putins-war-machine",
+     "published": "2025-07-18",
+     "read_from": "https://web.archive.org/web/20250718153210/https://www.gov.uk/government/news/uk-tightens-oil-price-cap-in-blow-to-putins-war-machine",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "0e54f15eb084535ea690182feb876cee6f3e24a038858611d245c66431cf3bd5",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R3_0",
+     "quote": "18 July 2025"
+    },
+    {
+     "key": "R3_0",
+     "quote": "The European Commission welcomes the Council's adoption of the 18th Russia sanctions package, aimed at further ramping up pressure on the country and supporting EU's goal of achieving a just and lasting peace for Ukraine."
+    },
+    {
+     "key": "R3_0",
+     "quote": "Lowering of the Oil Price Cap for crude oil from 60 to 47.6 USD, and introduction of an automatic and dynamic mechanism for its review in the future. The new system will ensure that the cap is always 15% lower than the average market price for Urals crude in the previous period of six months, resulting in both predictability for operators and downward pressure on Russian energy revenues"
+    },
+    {
+     "key": "R3_0",
+     "quote": "Transaction ban for Nord Stream 1 and 2: This means no EU operator can engage in any transaction regarding the Nord Stream pipelines"
+    },
+    {
+     "key": "R3_0",
+     "quote": "105 additional vessel listings, meaning that a total of 444 vessels in Russia's shadow fleet are now listed by the EU. 3 LNG tankers have been delisted following firm commitments that these vessels will no longer engage in the transport of Russian energy to the Russian Yamal and Arctic 2 projects. Listed vessels are subject to a port access ban and a ban on receiving services. Alongside the listings of these unseaworthy tankers, the EU is conducting outreach to flag states to ensure that ship registers do not allow these tankers to sail under their flag"
+    },
+    {
+     "key": "R3_1",
+     "quote": "18 July 2025"
+    },
+    {
+     "key": "R3_1",
+     "quote": "The UK and EU will lower the crude Oil Price Cap."
+    },
+    {
+     "key": "R3_1",
+     "quote": "The lowered Oil Price Cap of $47.60 per barrel comes into effect at 23:01 (BST), Tuesday, 2 September 2025. Additionally, for any trades with an effective date of contract before this date, and which are compliant with the existing price cap of $60 per barrel, there will be a wind-down period of 45 days, ending at 23:01 (BST), Friday, 17 October 2025."
+    }
+   ],
+   "reader_notes": "A separate part for each page: the EU page (live copy, no snapshot) and the UK page, both dated 18 July 2025. The package's number is left out for length. The EU page gives no application date for its lower cap, so none is stated for the EU part. Left out from the EU page: the automatic review mechanism (defined against a market price of Urals crude, with a percentage), the import ban on refined products made from Russian crude, the Indian refinery listing, the delisting of some LNG tankers, bank, RDIF and other financial measures, export bans (partly stated as an export value), the entity listings by country, and Belarus measures. Left out from the UK page: its percentage fall in Russian oil revenues (an outcome), its count of ships sanctioned to date, the wind-down period with its length and end date, and the unchanged product caps. The UK quote sentence names both the UK and the EU.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R4",
+   "version": 1,
+   "shown_from": "2025-07",
+   "text": "July 21, 2025, UK government announced a sanction designation on oil (137 sanctions; 135 shadow fleet oil tankers; INTERSHIPPING SERVICES LLC, which registers shadow fleet vessels under the Gabonese flag; LITASCO MIDDLE EAST DMCC, linked to Lukoil). \"UK announces 137 sanctions targeting Putin’s critical energy and oil sectors.\"",
+   "one_line": "July 21, 2025: UK government, a sanction designation on oil.",
+   "parts": [
+    {
+     "page_key": "R4_0",
+     "date": "2025-07-21",
+     "source": "UK government",
+     "actor": "",
+     "verb": "announced",
+     "measure": "sanction designation",
+     "commodities": [
+      "oil"
+     ],
+     "terms": "137 sanctions; 135 shadow fleet oil tankers; INTERSHIPPING SERVICES LLC, which registers shadow fleet vessels under the Gabonese flag; LITASCO MIDDLE EAST DMCC, linked to Lukoil",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "R4_0",
+    "sentence": "UK announces 137 sanctions targeting Putin’s critical energy and oil sectors."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R4_0",
+     "url": "https://www.gov.uk/government/news/uk-hammers-putins-energy-revenues-with-fresh-sanctions",
+     "published": "2025-07-21",
+     "read_from": "https://web.archive.org/web/20250721153649/https://www.gov.uk/government/news/uk-hammers-putins-energy-revenues-with-fresh-sanctions",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "38a4a4d57532149c633d99c291c5882762ac7f120a0ff968cefa28c6672d78b9",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R4_0",
+     "quote": "21 July 2025"
+    },
+    {
+     "key": "R4_0",
+     "quote": "UK announces 137 sanctions targeting Putin’s critical energy and oil sectors."
+    },
+    {
+     "key": "R4_0",
+     "quote": "The new sanctions further crack down on Putin’s shadow fleet operations, targeting 135 oil tankers which form part of the fleet responsible for illicitly carrying $24 billion worth of cargo since the start of 2024."
+    },
+    {
+     "key": "R4_0",
+     "quote": "hitting INTERSHIPPING SERVICES LLC, responsible for registering shadow fleet vessels under the banner of the Gabonese flag, resulting in these vessels transporting up to $10 billion worth of goods on behalf of the Russian state per year. Sanctions also target LITASCO MIDDLE EAST DMCC, which is linked to Russian oil major Lukoil, for its ongoing role in moving large volumes of Russian oil on shadow fleet vessels."
+    },
+    {
+     "key": "R4_0",
+     "quote": "Sanctions also target LITASCO MIDDLE EAST DMCC, which is linked to Russian oil major Lukoil, for its ongoing role in moving large volumes of Russian oil on shadow fleet vessels."
+    }
+   ],
+   "reader_notes": "Left out under the trade-data rule: the dollar value of cargo carried by the tankers and the annual dollar value moved under the Gabonese flag. Left out: the page's claims of falling Russian oil and gas revenues (outcomes, with a fraction), the Foreign Secretary's statement, and the reference to the price cap lowering, which is a separate page. The full target list is behind a link not in the page file.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R5",
+   "version": 1,
+   "shown_from": "2025-10",
+   "text": "October 15, 2025, UK government announced a sanctions package on oil and liquefied natural gas (90 sanctions; Rosneft and Lukoil; four oil terminals in China; 44 shadow fleet tankers; Nayara Energy Limited; an import ban on third-country oil products refined from Russian crude). \"The UK is today also sanctioning eight specialised LNG tankers and the Chinese Beihai LNG terminal.\"",
+   "one_line": "October 15, 2025: UK government, a sanctions package on oil and liquefied natural gas.",
+   "parts": [
+    {
+     "page_key": "R5_0",
+     "date": "2025-10-15",
+     "source": "UK government",
+     "actor": "",
+     "verb": "announced",
+     "measure": "sanctions package",
+     "commodities": [
+      "oil",
+      "liquefied natural gas"
+     ],
+     "terms": "90 sanctions; Rosneft and Lukoil; four oil terminals in China; 44 shadow fleet tankers; Nayara Energy Limited; an import ban on third-country oil products refined from Russian crude",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "R5_0",
+    "sentence": "The UK is today also sanctioning eight specialised LNG tankers and the Chinese Beihai LNG terminal."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R5_0",
+     "url": "https://www.gov.uk/government/news/huge-blow-for-putins-war-machine-as-uk-sanctions-russian-oil",
+     "published": "2025-10-15",
+     "read_from": "https://web.archive.org/web/20251015132555/https://www.gov.uk/government/news/huge-blow-for-putins-war-machine-as-uk-sanctions-russian-oil",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "a40433911b0b8db05bab25bde6f668d1ad70fdfda180b6fd231b56f3c2ee261b",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R5_0",
+     "quote": "15 October 2025"
+    },
+    {
+     "key": "R5_0",
+     "quote": "Government is taking Russian oil ‘off the market’ as 90 sanctions announced."
+    },
+    {
+     "key": "R5_0",
+     "quote": "directly targeting Rosneft and Lukoil"
+    },
+    {
+     "key": "R5_0",
+     "quote": "Four oil terminals in China, 44 tankers in the ‘shadow fleet’ transporting Russian oil, and Nayara Energy Limited"
+    },
+    {
+     "key": "R5_0",
+     "quote": "The UK is today also sanctioning eight specialised LNG tankers and the Chinese Beihai LNG terminal."
+    },
+    {
+     "key": "R5_0",
+     "quote": "the UK has today announced that we will ban imports of oil products refined in third countries from Russian-origin crude oil."
+    }
+   ],
+   "reader_notes": "Publisher is the UK Foreign, Commonwealth & Development Office with HM Treasury on GOV.UK; source written as 'UK government' and actor left empty because the page is the government's own announcement. Quote: the LNG-tanker sentence was chosen over the shorter headline-style sentence about taking Russian oil off the market, because that sentence frames the measure in the page's own rhetoric; the second reader may prefer the shorter sentence. 'Shadow fleet' is the page's own term (the page puts it in single quotes). The page gives no date from which the refined-products import ban applies; 'third-country oil products refined from Russian crude' shortens the page's 'oil products refined in third countries from Russian-origin crude oil'. Left out: the page's export volume for Rosneft and Lukoil, Rosneft's shares of world and Russian production, Nayara's past import volume and value of Russian crude (trade figures), the frozen-asset total, drone deliveries and spending on them, the non-oil supply-chain sanctions on electronics suppliers (including in China), the earlier Gazprom Neft and Surgutneftegas sanctions (background), and the headline's rhetoric.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R6",
+   "version": 1,
+   "shown_from": "2025-10",
+   "text": "October 22, 2025, US Treasury: OFAC announced a sanction designation on oil (a number of Russia-based Rosneft and Lukoil subsidiaries, including oil refineries; certain transactions with those designated may risk secondary sanctions on foreign financial institutions). \"Rosneft and Lukoil are being designated pursuant to E.O. 14024 for operating or having operated in the energy sector of the Russian Federation economy.\"",
+   "one_line": "October 22, 2025: OFAC, a sanction designation on oil.",
+   "parts": [
+    {
+     "page_key": "R6_0",
+     "date": "2025-10-22",
+     "source": "US Treasury",
+     "actor": "OFAC",
+     "verb": "announced",
+     "measure": "sanction designation",
+     "commodities": [
+      "oil"
+     ],
+     "terms": "a number of Russia-based Rosneft and Lukoil subsidiaries, including oil refineries; certain transactions with those designated may risk secondary sanctions on foreign financial institutions",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "R6_0",
+    "sentence": "Rosneft and Lukoil are being designated pursuant to E.O. 14024 for operating or having operated in the energy sector of the Russian Federation economy."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R6_0",
+     "url": "https://home.treasury.gov/news/press-releases/sb0290",
+     "published": "2025-10-22",
+     "read_from": "https://web.archive.org/web/20251022205651/https://home.treasury.gov/news/press-releases/sb0290",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "d1f0d7f2da5dde779366b5334c2e1675b2381c4ebfd5655ade9e3d9cc6b0b652",
+     "language": "en"
+    },
+    {
+     "key": "R6_1",
+     "url": "https://ofac.treasury.gov/recent-actions/20251022",
+     "published": "2025-10-22",
+     "read_from": "https://web.archive.org/web/20251022234346/https://ofac.treasury.gov/recent-actions/20251022",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "6a7d5982ae35e83e320b6b2495eee673d99c8d5e191fd5f2f1631b01de635dc2",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R6_0",
+     "quote": "October 22, 2025"
+    },
+    {
+     "key": "R6_0",
+     "quote": "Open Joint Stock Company Rosneft Oil Company (Rosneft) and Lukoil OAO (Lukoil), which are now designated."
+    },
+    {
+     "key": "R6_0",
+     "quote": "Rosneft and Lukoil are being designated pursuant to E.O. 14024 for operating or having operated in the energy sector of the Russian Federation economy."
+    },
+    {
+     "key": "R6_0",
+     "quote": "Additionally, OFAC is designating a number of Russia-based Rosneft and Lukoil subsidiaries, a list of which is available in Annex 1 below."
+    },
+    {
+     "key": "R6_0",
+     "quote": "Rosneft subsidiary Joint Stock Company Ryazan Oil Refinery Company operates an oil refinery in Russia."
+    },
+    {
+     "key": "R6_0",
+     "quote": "Furthermore, engaging in certain transactions involving the persons designated today may risk the imposition of secondary sanctions on participating foreign financial institutions."
+    },
+    {
+     "key": "R6_1",
+     "quote": "10/22/2025"
+    },
+    {
+     "key": "R6_1",
+     "quote": "The Department of the Treasury's Office of Foreign Assets Control (OFAC) is issuing"
+    },
+    {
+     "key": "R6_1",
+     "quote": "Russia-related General License 126, \"Authorizing the Wind Down of Transactions Involving Rosneft or Lukoil;\""
+    }
+   ],
+   "reader_notes": "A single part, from the Treasury press release only. The OFAC recent-actions page of the same day is kept as a source but not used in the text: its only fact beyond the press release is the issuance of general licenses, among them a license authorizing the wind down of transactions with Rosneft or Lukoil, and an extra part for it would push the text past the word limit; neither page states a wind-down date. The second reader should judge whether the wind-down license belongs in the text instead of the secondary-sanctions clause. Commodity 'oil' stands for the designated oil companies; the page names no traded good as the target. 'OFAC' is the page's own abbreviation for the Treasury's Office of Foreign Assets Control. Neither page mentions China. Left out: the description of the companies as Russia's largest oil companies, the Secretary's statement and ceasefire and peace-process language, company descriptions, the subsidiary list and its count (the page says only 'a number of'), the majority-ownership blocking rule, the export-restriction note, the other general licenses and the list updates on the recent-actions page. 'Secondary sanctions' paraphrases the page's 'may risk the imposition of secondary sanctions on participating foreign financial institutions'.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R7",
+   "version": 1,
+   "shown_from": "2025-10",
+   "text": "October 23, 2025, European Commission announced a sanctions package on liquefied natural gas and oil (LNG import ban, short-term contracts within six months, long-term from January 1, 2027; Rosneft and Gazprom Neft transaction ban; two Chinese refineries and an oil trader sanctioned). \"The EUropean Commission welcomes the adoption by EU Member States of the 19th package of sanctions against Russia.\"",
+   "one_line": "October 23, 2025: European Commission, a sanctions package on liquefied natural gas and oil.",
+   "parts": [
+    {
+     "page_key": "R7_0",
+     "date": "2025-10-23",
+     "source": "European Commission",
+     "actor": "",
+     "verb": "announced",
+     "measure": "sanctions package",
+     "commodities": [
+      "liquefied natural gas",
+      "oil"
+     ],
+     "terms": "LNG import ban, short-term contracts within six months, long-term from January 1, 2027; Rosneft and Gazprom Neft transaction ban; two Chinese refineries and an oil trader sanctioned",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "R7_0",
+    "sentence": "The EUropean Commission welcomes the adoption by EU Member States of the 19th package of sanctions against Russia."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R7_0",
+     "url": "https://finance.ec.europa.eu/news/eu-adopts-19th-package-sanctions-against-russia-2025-10-23_en",
+     "published": "2025-10-23",
+     "read_from": "https://web.archive.org/web/20251023193232/https://finance.ec.europa.eu/news/eu-adopts-19th-package-sanctions-against-russia-2025-10-23_en",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "e9dd28429d4269f3019f4ab8695944b7770c6931af30726dbbf88c46f5d5371d",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R7_0",
+     "quote": "23 October 2025"
+    },
+    {
+     "key": "R7_0",
+     "quote": "The EUropean Commission welcomes the adoption by EU Member States of the 19th package of sanctions against Russia."
+    },
+    {
+     "key": "R7_0",
+     "quote": "Ban on imports of Russian liquefied natural gas (LNG) as of 1 January 2027 for long‑term contracts, and within six months as of the entry into force of the sanctions for short‑term contracts"
+    },
+    {
+     "key": "R7_0",
+     "quote": "Full transaction ban on major companies Rosneft and Gazprom Neft:"
+    },
+    {
+     "key": "R7_0",
+     "quote": "This involves sanctioning Chinese entities – two refineries and an oil trader – that are significant buyers of Russian crude oil"
+    }
+   ],
+   "reader_notes": "Actor left empty and verb 'announced': the page is the Commission's own news article on the package; the quote attributes the adoption to EU Member States. The quote keeps the page's typo 'EUropean'. The page says short-term contracts are covered within six months as of the entry into force of the sanctions; the terms shorten this to 'within six months' for the word limit, and the page gives no entry-into-force date. 'Sanctioned' for the Chinese refineries and oil trader is the page's own word (sanctioning). Left out to stay within the word limit: the further vessel listings and the page's total count of listed shadow-fleet vessels, the ban on a variant of liquefied petroleum gas, Litasco Middle East DMCC and the oil traders in Hong Kong and the UAE added to the transaction ban, the exemptions (oil from third countries such as Kazakhstan; transport compliant with the price cap), the port infrastructure ban extension, the anti-circumvention entity listings (including some in China), the additional individual listings (including a petrochemical company, a refinery and a large state-owned company in China), and the financial, crypto, trade and other measures. Left out the value of EU exports covered by new export bans (trade figure) and the phrase about the strongest sanctions yet (rhetoric). Second reader: the excerpts keep the page's non-breaking hyphens in 'long-term' and 'short-term'.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R8",
+   "version": 1,
+   "shown_from": "2026-01",
+   "text": "January 15, 2026, European Commission announced a price cap on crude oil (automatic and dynamic mechanism applied for the first time; previous cap $47.60 per barrel; contracts under the previous cap can be executed for 90 days from January 15), effective February 1, 2026. \"The new price cap for Russian crude oil is $44,10 per barrel, effective 1 February.\"",
+   "one_line": "January 15, 2026: European Commission, a price cap on crude oil.",
+   "parts": [
+    {
+     "page_key": "R8_0",
+     "date": "2026-01-15",
+     "source": "European Commission",
+     "actor": "",
+     "verb": "announced",
+     "measure": "price cap",
+     "commodities": [
+      "crude oil"
+     ],
+     "terms": "automatic and dynamic mechanism applied for the first time; previous cap $47.60 per barrel; contracts under the previous cap can be executed for 90 days from January 15",
+     "effective": "2026-02-01"
+    }
+   ],
+   "quote": {
+    "page_key": "R8_0",
+    "sentence": "The new price cap for Russian crude oil is $44,10 per barrel, effective 1 February."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R8_0",
+     "url": "https://finance.ec.europa.eu/news/new-dynamic-mechanism-lower-price-cap-russian-crude-oil-4410-barrel-2026-01-15_en",
+     "published": "2026-01-15",
+     "read_from": "https://web.archive.org/web/20260116162636/https://finance.ec.europa.eu/news/new-dynamic-mechanism-lower-price-cap-russian-crude-oil-4410-barrel-2026-01-15_en",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "9217327638aa738ebca906a7d2b613374483ee8976ed049c41a281b241556561",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R8_0",
+     "quote": "15 January 2026"
+    },
+    {
+     "key": "R8_0",
+     "quote": "Today, the new automatic and dynamic mechanism for price adaptation of the Oil Price Cap for Russian crude will be applied for the first time."
+    },
+    {
+     "key": "R8_0",
+     "quote": "The new price cap for Russian crude oil is $44,10 per barrel, effective 1 February."
+    },
+    {
+     "key": "R8_0",
+     "quote": "Starting 15 January, old contracts concluded under the previous price cap can be executed for 90 days."
+    },
+    {
+     "key": "R8_0",
+     "quote": "Under the 18th sanctions package the cap was lowered from $60,00 to $47,60"
+    }
+   ],
+   "reader_notes": "The page writes the caps with decimal commas; the quote keeps the page's form and the terms use a decimal point for the previous cap (the validator compares numbers by value). The page gives the effective day without a year; the year is the page's own (January 2026), so the effective date reads February 1, 2026. Actor left empty: the page is a Commission (DG FISMA) news article in the passive. Left out: the rule setting the cap a fixed percentage below the average market price of Urals crude over a reference period (it would let a reader derive a market price), the original cap before the earlier package lowered it, the periodic review, and the price-cap coalition background. The UK match is excluded as instructed (undated FAQ).",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R9",
+   "version": 1,
+   "shown_from": "2026-02",
+   "text": "February 3, 2026, European Commission announced an import ban on natural gas (Regulation EU/261/2026, adopted by EU countries on January 26, 2026; during the transition period, Russian gas imports limited to volumes based on pre-existing contracts), effective February 3, 2026. \"It is a gradual, but permanent, ban on Russian natural gas imports, aiming to strengthen Europe’s energy security and independence.\"",
+   "one_line": "February 3, 2026: European Commission, an import ban on natural gas.",
+   "parts": [
+    {
+     "page_key": "R9_0",
+     "date": "2026-02-03",
+     "source": "European Commission",
+     "actor": "",
+     "verb": "announced",
+     "measure": "import ban",
+     "commodities": [
+      "natural gas"
+     ],
+     "terms": "Regulation EU/261/2026, adopted by EU countries on January 26, 2026; during the transition period, Russian gas imports limited to volumes based on pre-existing contracts",
+     "effective": "2026-02-03"
+    }
+   ],
+   "quote": {
+    "page_key": "R9_0",
+    "sentence": "It is a gradual, but permanent, ban on Russian natural gas imports, aiming to strengthen Europe’s energy security and independence."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R9_0",
+     "url": "https://energy.ec.europa.eu/strategy/repowereu-phase-out-russian-energy-imports_en",
+     "published": "2026-02-03",
+     "read_from": "https://web.archive.org/web/20260203004503/https://energy.ec.europa.eu/strategy/repowereu-phase-out-russian-energy-imports_en",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "e98d63a2a2404f566bb147df1fb351d71236986d3e0c42381f68337276dc20f5",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R9_0",
+     "quote": "3 February 2026"
+    },
+    {
+     "key": "R9_0",
+     "quote": "REPowerEU regulation EU/261/2026 enters into force"
+    },
+    {
+     "key": "R9_0",
+     "quote": "On 26 January 2026, EU countries formally adopted the Regulation on phasing out Russian imports of both pipeline and liquified natural gas (EU/261/2026),"
+    },
+    {
+     "key": "R9_0",
+     "quote": "which was published in the Official Journal of the EU on 2 February, turning the REPowerEU roadmap into EU law."
+    },
+    {
+     "key": "R9_0",
+     "quote": "It is a gradual, but permanent, ban on Russian natural gas imports, aiming to strengthen Europe’s energy security and independence."
+    },
+    {
+     "key": "R9_0",
+     "quote": "During the transition period, importers of Russian gas will need to provide detailed information to make sure that imports are limited to volumes based on pre-existing contracts."
+    }
+   ],
+   "reader_notes": "The page is an undated Commission strategy page; its date is the snapshot date, which is also the day the page lists for the regulation's entry into force, so the part date and the effective date coincide. The page states no phase-out end dates and no end date for the transition period, so none are given. The regulation covers both pipeline and liquefied natural gas; the commodity is written as 'natural gas', as in the quote. Second reader: the page says importers must provide information 'to make sure that imports are limited to volumes based on pre-existing contracts'; the terms state the limit directly. Left out: every figure in the page's key-facts box (import shares, volumes and spending; trade figures), the exemption threshold for prior authorisation (a past supply volume), the penalty levels, the Official Journal publication date, the deadline for national diversification plans, the Commission's intended proposal to ban Russian oil imports, the earlier sanctions-package LNG background, and the word 'historic'.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R10",
+   "version": 1,
+   "shown_from": "2026-04",
+   "text": "April 23, 2026, European Commission announced a sanctions package on oil and liquefied natural gas (36 energy sector listings; 46 more shadow fleet vessels; LNG terminal services and Russian LNG tanker maintenance bans; future Russian oil transport ban, start set by the Council). \"The Commission welcomes the adoption by EU Member States of the 20th package of sanctions against Russia.\"",
+   "one_line": "April 23, 2026: European Commission, a sanctions package on oil and liquefied natural gas.",
+   "parts": [
+    {
+     "page_key": "R10_0",
+     "date": "2026-04-23",
+     "source": "European Commission",
+     "actor": "",
+     "verb": "announced",
+     "measure": "sanctions package",
+     "commodities": [
+      "oil",
+      "liquefied natural gas"
+     ],
+     "terms": "36 energy sector listings; 46 more shadow fleet vessels; LNG terminal services and Russian LNG tanker maintenance bans; future Russian oil transport ban, start set by the Council",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "R10_0",
+    "sentence": "The Commission welcomes the adoption by EU Member States of the 20th package of sanctions against Russia."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R10_0",
+     "url": "https://finance.ec.europa.eu/news/eu-adopts-20th-package-sanctions-against-russia-2026-04-23_en",
+     "published": "2026-04-23",
+     "read_from": "https://web.archive.org/web/20260423162049/https://finance.ec.europa.eu/news/eu-adopts-20th-package-sanctions-against-russia-2026-04-23_en",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "dab4ae55475d85499ac069c7a8f9cea56641662f95b722f5946ee8b814968275",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R10_0",
+     "quote": "23 April 2026"
+    },
+    {
+     "key": "R10_0",
+     "quote": "The Commission welcomes the adoption by EU Member States of the 20th package of sanctions against Russia."
+    },
+    {
+     "key": "R10_0",
+     "quote": "Russian energy sector listings: 36 listings encompassing both the upstream and downstream segments of the Russian energy sector"
+    },
+    {
+     "key": "R10_0",
+     "quote": "While 46 vessels are added to the sanctions list, 11 vessels are also delisted in this 20th package"
+    },
+    {
+     "key": "R10_0",
+     "quote": "a new prohibition on maintenance services for Russian LNG tankers and icebreakers."
+    },
+    {
+     "key": "R10_0",
+     "quote": "Ban on LNG terminal services:"
+    },
+    {
+     "key": "R10_0",
+     "quote": "the 20th sanctions package includes the basis for a future prohibition to transport Russian oil and petroleum products"
+    },
+    {
+     "key": "R10_0",
+     "quote": "The Council will decide when the maritime services ban is to enter into force"
+    }
+   ],
+   "reader_notes": "Actor left empty and verb 'announced': the page is the Commission's own news article; the quote attributes the adoption to EU Member States. 'Start set by the Council' paraphrases the page's 'The Council will decide when the maritime services ban is to enter into force'. Left out to stay within the word limit: the page's total of listed shadow-fleet vessels, the delisted vessels, the tanker-sale safeguards, the port infrastructure ban (Russian ports and an Indonesian oil terminal), icebreakers in the maintenance ban, petroleum products in the future transport ban, the wind-down period, coordination with the price cap coalition, the anti-circumvention entity listings (including some in China; no China count given), the listings of third-country suppliers of dual-use goods or weapons systems (including in China; military-industry section, no energy link stated), the overall listing count, and the bank, crypto, trade and other measures. Left out the values of goods covered by new export and import bans (trade figures).",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "R11",
+   "version": 1,
+   "shown_from": "2026-07",
+   "text": "July 23, 2026, European Commission announced a sanctions package on crude oil (adaptation of the price cap suspended until July 2027; 41 more shadow fleet vessels; 51 entities listed for supporting Russia's military-industrial complex or sanctions circumvention, 14 in China). \"Today, the European Commission welcomes the adoption by EU Member States of the 21st package of sanctions against Russia.\"",
+   "one_line": "July 23, 2026: European Commission, a sanctions package on crude oil.",
+   "parts": [
+    {
+     "page_key": "R11_0",
+     "date": "2026-07-23",
+     "source": "European Commission",
+     "actor": "",
+     "verb": "announced",
+     "measure": "sanctions package",
+     "commodities": [
+      "crude oil"
+     ],
+     "terms": "adaptation of the price cap suspended until July 2027; 41 more shadow fleet vessels; 51 entities listed for supporting Russia's military-industrial complex or sanctions circumvention, 14 in China",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "R11_0",
+    "sentence": "Today, the European Commission welcomes the adoption by EU Member States of the 21st package of sanctions against Russia."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "R11_0",
+     "url": "https://finance.ec.europa.eu/news/eu-adopts-21st-package-sanctions-against-russia-2026-07-23_en",
+     "published": "2026-07-23",
+     "read_from": "https://finance.ec.europa.eu/news/eu-adopts-21st-package-sanctions-against-russia-2026-07-23_en",
+     "copy": "live copy (no publication-month snapshot found)",
+     "accessed": "2026-11-07",
+     "sha256": "e12204038c867d00ebae3faaea8a403a9427d34ac60a908cc075b3def0baad28",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "R11_0",
+     "quote": "23 July 2026"
+    },
+    {
+     "key": "R11_0",
+     "quote": "Today, the European Commission welcomes the adoption by EU Member States of the 21st package of sanctions against Russia."
+    },
+    {
+     "key": "R11_0",
+     "quote": "The EU has decided to suspend the adaptation of the price cap agreed in the 18th sanctions package for a full year until, July 2027."
+    },
+    {
+     "key": "R11_0",
+     "quote": "This will keep strong downward pressure on Russian crude exports to ensure that Russia does not benefit from the closure of the Strait of Hormuz."
+    },
+    {
+     "key": "R11_0",
+     "quote": "Shadow fleet: 41 more vessels on top of the 632 already sanctioned"
+    },
+    {
+     "key": "R11_0",
+     "quote": "This package adds 51 entities to the list of entities that are part of or support Russia's military‑industrial complex or enable the circumvention of EU sanctions."
+    },
+    {
+     "key": "R11_0",
+     "quote": "namely 14 in China (including 4 in Hong Kong)"
+    }
+   ],
+   "reader_notes": "Source is the live copy (no publication-month snapshot); the live page may have been edited after its date. Quote: the shortest whole sentence stating the measure (the package's adoption) was chosen. The page's sentence on keeping pressure on Russian crude exports so that Russia does not benefit from the closure of the Strait of Hormuz (the plan allows quoting the announcement itself) is kept as an excerpt; it is longer and would need the terms trimmed to stay within the word limit; the second reader may prefer it as the quote. Actor left empty and verb 'announced': the page is the Commission's own news article. Left out: the refinery listing with its delayed entry into force, the LNG tanker sale notification, the LNG transfer exemption, the LNG terminal services clarification, the bunkering vessels, oil traders, the page's earlier total of sanctioned vessels, the per-country split of the listed entities other than China, banking and crypto, visa, legal protection and trade measures, and the overall listing count. Left out all figures in the introduction and background (sovereign wealth fund, GDP, EU energy payments to Russia, EU trade with Russia, metal ore import values: trade figures) and the sentence on higher oil prices (market price).",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "O1",
+   "version": 1,
+   "shown_from": "2025-04",
+   "text": "April 10, 2025, US Energy Information Administration reported a production decision (by OPEC+ members, announced on April 3; production increases set for July to start in May for some countries). \"OPEC+ members announced on April 3 that some countries will start production increases in May that were originally set for July.\"",
+   "one_line": "April 10, 2025: US Energy Information Administration, a production decision.",
+   "parts": [
+    {
+     "page_key": "O1_0",
+     "date": "2025-04-10",
+     "source": "US Energy Information Administration",
+     "actor": "",
+     "verb": "reported",
+     "measure": "production decision",
+     "commodities": [],
+     "terms": "by OPEC+ members, announced on April 3; production increases set for July to start in May for some countries",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "O1_0",
+    "sentence": "OPEC+ members announced on April 3 that some countries will start production increases in May that were originally set for July."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "O1_0",
+     "url": "https://www.eia.gov/outlooks/steo/archives/apr25.pdf",
+     "published": "2025-04",
+     "read_from": "https://web.archive.org/web/20250411011844/https://www.eia.gov/outlooks/steo/archives/apr25.pdf",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "d11e4214706af2d2d4ccacdb801caabd4ab3aab398cb4f68e2a340a5ab56d996",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "O1_0",
+     "quote": "April 10, 2025"
+    },
+    {
+     "key": "O1_0",
+     "quote": "OPEC+ members announced on April 3 that some countries will start production increases in"
+    },
+    {
+     "key": "O1_0",
+     "quote": "May that were originally set for July."
+    }
+   ],
+   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Only the decision passage was used (found by searching for OPEC+); no tables, prices or forecasts. Verb 'reported' with OPEC+ named in the terms, since the page is EIA's report of the OPEC+ announcement. Commodities left empty: the decision sentence does not name the good (crude oil is named only in price and forecast sentences). Left out: the price movement in the following sentence, the tariff background in the preceding sentence, and EIA's own expectations about OPEC+ production. The page does not use the word 'voluntary' or name the countries.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "O2",
+   "version": 1,
+   "shown_from": "2025-08",
+   "text": "August 12, 2025, US Energy Information Administration reported a production decision (by OPEC+ members on August 3; 2.2 million barrels per day of cuts announced in November 2023, initially scheduled to be fully unwound by September 2026, to be fully unwound by September of this year). \"On August 3, OPEC+ members again agreed to accelerate their scheduled production increases.\"",
+   "one_line": "August 12, 2025: US Energy Information Administration, a production decision.",
+   "parts": [
+    {
+     "page_key": "O2_0",
+     "date": "2025-08-12",
+     "source": "US Energy Information Administration",
+     "actor": "",
+     "verb": "reported",
+     "measure": "production decision",
+     "commodities": [],
+     "terms": "by OPEC+ members on August 3; 2.2 million barrels per day of cuts announced in November 2023, initially scheduled to be fully unwound by September 2026, to be fully unwound by September of this year",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "O2_0",
+    "sentence": "On August 3, OPEC+ members again agreed to accelerate their scheduled production increases."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "O2_0",
+     "url": "https://www.eia.gov/outlooks/steo/archives/aug25.pdf",
+     "published": "2025-08",
+     "read_from": "https://www.eia.gov/outlooks/steo/archives/aug25.pdf",
+     "copy": "live copy (no publication-month snapshot found)",
+     "accessed": "2026-11-07",
+     "sha256": "4e0acbb5f15a43de34155180513a88691ca01b500f88b1e37eda17d55328b11d",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "O2_0",
+     "quote": "August 12, 2025"
+    },
+    {
+     "key": "O2_0",
+     "quote": "On August 3, OPEC+ members again agreed to accelerate their scheduled production"
+    },
+    {
+     "key": "O2_0",
+     "quote": "increases. The 2.2 million barrels per day (b/d) of production cuts announced in November 2023 and"
+    },
+    {
+     "key": "O2_0",
+     "quote": "initially scheduled to be fully unwound by September 2026 will now be fully unwound by September of"
+    },
+    {
+     "key": "O2_0",
+     "quote": "this year."
+    }
+   ],
+   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Live copy (no snapshot). Only the decision passage was used; no tables, prices or forecasts. 'September of this year' is the page's wording (this edition is dated August 2025). The shortest sentence stating the decision is quoted; the unwinding schedule from the next sentence is in the terms. Commodities left empty: the decision sentences do not name the good. Left out: EIA's price forecasts before the passage and its expectation of inventory builds after it.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "O3",
+   "version": 1,
+   "shown_from": "2025-11",
+   "text": "November 12, 2025, US Energy Information Administration reported a production decision (by OPEC+ on November 2; further production increases paused through March 2026). \"On November 2, the group again confirmed plans to increase production targets through December 2025, but for the first time, announced plans to pause any further production increases through March 2026 due to lower expected seasonal demand.\"",
+   "one_line": "November 12, 2025: US Energy Information Administration, a production decision.",
+   "parts": [
+    {
+     "page_key": "O3_0",
+     "date": "2025-11-12",
+     "source": "US Energy Information Administration",
+     "actor": "",
+     "verb": "reported",
+     "measure": "production decision",
+     "commodities": [],
+     "terms": "by OPEC+ on November 2; further production increases paused through March 2026",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "O3_0",
+    "sentence": "On November 2, the group again confirmed plans to increase production targets through December 2025, but for the first time, announced plans to pause any further production increases through March 2026 due to lower expected seasonal demand."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "O3_0",
+     "url": "https://www.eia.gov/outlooks/steo/archives/nov25.pdf",
+     "published": "2025-11",
+     "read_from": "https://web.archive.org/web/20251127222025/https://www.eia.gov/outlooks/steo/archives/nov25.pdf",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "0214a74477204aa9c0000b3c6ae810a2310b252b0bb7a927503e3914ca79107e",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "O3_0",
+     "quote": "November 12, 2025"
+    },
+    {
+     "key": "O3_0",
+     "quote": "OPEC+ began increasing production in April 2025"
+    },
+    {
+     "key": "O3_0",
+     "quote": "On November 2,"
+    },
+    {
+     "key": "O3_0",
+     "quote": "the group again confirmed plans to increase production targets through December 2025, but for the first"
+    },
+    {
+     "key": "O3_0",
+     "quote": "time, announced plans to pause any further production increases through March 2026 due to lower"
+    },
+    {
+     "key": "O3_0",
+     "quote": "expected seasonal demand."
+    }
+   ],
+   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Only the decision passage was used; no tables, prices or forecasts. The page says 'the group'; the preceding sentence identifies it as OPEC+ (second excerpt, used only for that), so the terms name OPEC+. The quote carries EIA's stated reason ('lower expected seasonal demand'); it stays inside the quotation marks and is not in the terms; second reader may judge whether it reads as a forecast. Commodities left empty: the passage does not name the good. Left out: EIA's expectation that production will fall below targets and its inventory and production forecasts in the same paragraph.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "O4",
+   "version": 1,
+   "shown_from": "2026-02",
+   "text": "February 10, 2026, US Energy Information Administration reported a production decision (by OPEC+ on February 1; production kept flat in the first quarter of 2026). \"On February 1, OPEC+ reaffirmed plans to keep production flat in the first quarter of 2026 (1Q26).\"",
+   "one_line": "February 10, 2026: US Energy Information Administration, a production decision.",
+   "parts": [
+    {
+     "page_key": "O4_0",
+     "date": "2026-02-10",
+     "source": "US Energy Information Administration",
+     "actor": "",
+     "verb": "reported",
+     "measure": "production decision",
+     "commodities": [],
+     "terms": "by OPEC+ on February 1; production kept flat in the first quarter of 2026",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "O4_0",
+    "sentence": "On February 1, OPEC+ reaffirmed plans to keep production flat in the first quarter of 2026 (1Q26)."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "O4_0",
+     "url": "https://www.eia.gov/outlooks/steo/archives/feb26.pdf",
+     "published": "2026-02",
+     "read_from": "https://www.eia.gov/outlooks/steo/archives/feb26.pdf",
+     "copy": "live copy (no publication-month snapshot found)",
+     "accessed": "2026-11-07",
+     "sha256": "30443f5ab115d23f1f64ffdabc897ee7e3fbf199b477e109328fb6527866f5b2",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "O4_0",
+     "quote": "February 10, 2026"
+    },
+    {
+     "key": "O4_0",
+     "quote": "On February 1, OPEC+ reaffirmed plans to keep production flat in the first quarter of 2026 (1Q26)."
+    }
+   ],
+   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). Live copy (no snapshot). The quoted sentence is on one line. Only the decision passage was used; no tables, prices or forecasts. Commodities left empty: the sentence does not name the good. Left out: EIA's following sentence on when targets for the next year will be announced and its expectation about OPEC+ production, and the price forecasts in the preceding paragraph.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "O5",
+   "version": 1,
+   "shown_from": "2026-05",
+   "text": "May 12, 2026, US Energy Information Administration reported a membership change (the UAE left OPEC), effective May 1, 2026. \"The UAE left OPEC on May 1, 2026.\"",
+   "one_line": "May 12, 2026: US Energy Information Administration, a membership change.",
+   "parts": [
+    {
+     "page_key": "O5_0",
+     "date": "2026-05-12",
+     "source": "US Energy Information Administration",
+     "actor": "",
+     "verb": "reported",
+     "measure": "membership change",
+     "commodities": [],
+     "terms": "the UAE left OPEC",
+     "effective": "2026-05-01"
+    }
+   ],
+   "quote": {
+    "page_key": "O5_0",
+    "sentence": "The UAE left OPEC on May 1, 2026."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "O5_0",
+     "url": "https://www.eia.gov/pressroom/releases/press588.php",
+     "published": "2026-05-12",
+     "read_from": "https://web.archive.org/web/20260512162326/https://www.eia.gov/pressroom/releases/press588.php",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "84f7c55fb254c186b0ad6ecd10f9f690a13ecb502e2f3be8e781cdf846541e28",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "O5_0",
+     "quote": "May 12, 2026"
+    },
+    {
+     "key": "O5_0",
+     "quote": "The UAE left OPEC on May 1, 2026."
+    }
+   ],
+   "reader_notes": "Verb 'reported': the page is EIA's press release stating the UAE's departure, not the UAE's own announcement. The page writes 'UAE'; the text keeps that abbreviation. Left out: EIA's note that UAE production is no longer in its OPEC totals (an EIA accounting change), and all forecasts, prices, shut-in estimates and Strait of Hormuz assumptions on the page.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "H1",
+   "version": 1,
+   "shown_from": "2026-02",
+   "text": "February 28, 2026, White House announced military action (video titled President Donald J. Trump on the United States Military Major Combat Operations in Iran).",
+   "one_line": "February 28, 2026: White House, military action.",
+   "parts": [
+    {
+     "page_key": "H1_0",
+     "date": "2026-02-28",
+     "source": "White House",
+     "actor": "",
+     "verb": "announced",
+     "measure": "military action",
+     "commodities": [],
+     "terms": "video titled President Donald J. Trump on the United States Military Major Combat Operations in Iran",
+     "effective": null
+    }
+   ],
+   "quote": null,
+   "quote_missing": "owner-pending: the page holds only a video title, no sentence",
+   "sources": [
+    {
+     "key": "H1_0",
+     "url": "https://www.whitehouse.gov/videos/president-donald-j-trump-on-the-united-states-military-major-combat-operations-in-iran/",
+     "published": "2026-02-28",
+     "read_from": "https://web.archive.org/web/20260228214030/https://www.whitehouse.gov/videos/president-donald-j-trump-on-the-united-states-military-major-combat-operations-in-iran/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "8896662b6cba4e9f2148ed691ec8868d2e0a6028e23906dc70f066a624ec6fde",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "H1_0",
+     "quote": "February 28, 2026"
+    },
+    {
+     "key": "H1_0",
+     "quote": "President Donald J. Trump on the United States Military Major Combat Operations in Iran"
+    }
+   ],
+   "reader_notes": "ADR 0036 version 1. The page holds only the video title and date (no transcript), so the text states only that a video with this title was released. Verb 'announced' because the page is the White House's own release about United States operations; this rests on the title alone, and the second reader may prefer 'reported'. No quote: the title is not a sentence (no full stop), so it is given in the terms; owner decision pending. Nothing about the strait, shipping or oil is on this page.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "H1",
+   "version": 2,
+   "shown_from": "2026-03",
+   "text": "February 28, 2026, White House announced military action (video titled President Donald J. Trump on the United States Military Major Combat Operations in Iran). March 10, 2026, US Energy Information Administration reported a shipping disruption on petroleum and liquefied natural gas (effective closure of the Strait of Hormuz; petroleum shipments and liquefied natural gas flows through the strait reduced).",
+   "one_line": "February 28, 2026: White House, military action. March 10, 2026: US Energy Information Administration, a shipping disruption on petroleum and liquefied natural gas.",
+   "parts": [
+    {
+     "page_key": "H1_0",
+     "date": "2026-02-28",
+     "source": "White House",
+     "actor": "",
+     "verb": "announced",
+     "measure": "military action",
+     "commodities": [],
+     "terms": "video titled President Donald J. Trump on the United States Military Major Combat Operations in Iran",
+     "effective": null
+    },
+    {
+     "page_key": "H1_1",
+     "date": "2026-03-10",
+     "source": "US Energy Information Administration",
+     "actor": "",
+     "verb": "reported",
+     "measure": "shipping disruption",
+     "commodities": [
+      "petroleum",
+      "liquefied natural gas"
+     ],
+     "terms": "effective closure of the Strait of Hormuz; petroleum shipments and liquefied natural gas flows through the strait reduced",
+     "effective": null
+    }
+   ],
+   "quote": null,
+   "quote_missing": "owner-pending: the White House page has no sentence, and every sentence of the EIA release that names the Strait of Hormuz also states a price movement or an EIA modeling assumption about production",
+   "sources": [
+    {
+     "key": "H1_0",
+     "url": "https://www.whitehouse.gov/videos/president-donald-j-trump-on-the-united-states-military-major-combat-operations-in-iran/",
+     "published": "2026-02-28",
+     "read_from": "https://web.archive.org/web/20260228214030/https://www.whitehouse.gov/videos/president-donald-j-trump-on-the-united-states-military-major-combat-operations-in-iran/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "8896662b6cba4e9f2148ed691ec8868d2e0a6028e23906dc70f066a624ec6fde",
+     "language": "en"
+    },
+    {
+     "key": "H1_1",
+     "url": "https://www.eia.gov/pressroom/releases/press584.php",
+     "published": "2026-03-10",
+     "read_from": "https://web.archive.org/web/20260310205123/https://www.eia.gov/pressroom/releases/press584.php",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "f672b01c4197c97647c9d5200351f38a34e197b30c91d49e58e294e23f4b79e5",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "H1_0",
+     "quote": "February 28, 2026"
+    },
+    {
+     "key": "H1_0",
+     "quote": "President Donald J. Trump on the United States Military Major Combat Operations in Iran"
+    },
+    {
+     "key": "H1_1",
+     "quote": "March 10, 2026"
+    },
+    {
+     "key": "H1_1",
+     "quote": "the effective closure of the Strait of Hormuz"
+    },
+    {
+     "key": "H1_1",
+     "quote": "petroleum shipments through the Strait of Hormuz have fallen"
+    },
+    {
+     "key": "H1_1",
+     "quote": "reduced liquefied natural gas (LNG) flows through the Strait of Hormuz"
+    }
+   ],
+   "reader_notes": "ADR 0036 version 2, self-contained: the first part is the same as version 1, the second is the EIA release. No quote, owner decision pending. The only candidate without a price is EIA's modeling-assumption sentence ('We make the assumption in our modeling that the effective closure ...'), which forecasts a further fall in Middle East oil production; it also would not fit in the word limit with both parts. The owner may choose to accept it in place of the second part's terms. 'Effective closure' is presupposed in that assumption sentence; the production fall is the assumption and is left out. 'Reduced' paraphrases 'have fallen' for petroleum shipments; the phrase comes from a sentence about prices, whose price content is left out. Left out: all prices and price forecasts, shut-in production, US production and gas forecasts. The release does not say the closure was caused by the military action, so no causal link is stated.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "H2",
+   "version": 1,
+   "shown_from": "2026-05",
+   "text": "May 12, 2026, US Energy Information Administration reported a blockade on oil (by the United States, against Iranian oil shipments). \"Traffic through the Strait of Hormuz has largely been at a standstill, both because of the risk of attacks on oil tankers as well as a new U.S. blockade against Iranian oil shipments through the strait.\"",
+   "one_line": "May 12, 2026: US Energy Information Administration, a blockade on oil.",
+   "parts": [
+    {
+     "page_key": "H2_0",
+     "date": "2026-05-12",
+     "source": "US Energy Information Administration",
+     "actor": "",
+     "verb": "reported",
+     "measure": "blockade",
+     "commodities": [
+      "oil"
+     ],
+     "terms": "by the United States, against Iranian oil shipments",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "H2_0",
+    "sentence": "Traffic through the Strait of Hormuz has largely been at a standstill, both because of the risk of attacks on oil tankers as well as a new U.S. blockade against Iranian oil shipments through the strait."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "H2_0",
+     "url": "https://www.eia.gov/outlooks/steo/archives/may26.pdf",
+     "published": "2026-05",
+     "read_from": "https://web.archive.org/web/20260526143402/https://www.eia.gov/outlooks/steo/archives/may26.pdf",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "0da28ff77b28870b346d3d033616c30a92571fc4b28b3a526c7308e1f609a951",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "H2_0",
+     "quote": "May 12, 2026"
+    },
+    {
+     "key": "H2_0",
+     "quote": "Traffic through the Strait of Hormuz has largely been at a"
+    },
+    {
+     "key": "H2_0",
+     "quote": "standstill, both because of the risk of attacks on oil tankers as well as a new U.S. blockade against Iranian"
+    },
+    {
+     "key": "H2_0",
+     "quote": "oil shipments through the strait."
+    }
+   ],
+   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Only the blockade passages were read (search for 'blockade'); no tables, prices or forecasts. The quote is the only sentence naming the blockade that is not a forecast; it also states the shipping situation (traffic largely at a standstill), which stays inside the quotation marks; second reader may judge it. The page gives no start date for the blockade. Left out: EIA's forecast that Iran will have to reduce production and the curtailed exports it attributes to the blockade, shut-in estimates, the price-risk sentence, and the early-April ceasefire in the preceding sentence (another event).",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "H3",
+   "version": 1,
+   "shown_from": "2026-06",
+   "text": "June 19, 2026, White House reported an agreement (Memorandum of Understanding with Iran, signed by President Donald J. Trump and Vice President JD Vance). \"President Donald J. Trump and Vice President JD Vance have secured a historic breakthrough by signing a Memorandum of Understanding with Iran.\"",
+   "one_line": "June 19, 2026: White House, an agreement.",
+   "parts": [
+    {
+     "page_key": "H3_0",
+     "date": "2026-06-19",
+     "source": "White House",
+     "actor": "",
+     "verb": "reported",
+     "measure": "agreement",
+     "commodities": [],
+     "terms": "Memorandum of Understanding with Iran, signed by President Donald J. Trump and Vice President JD Vance",
+     "effective": null
+    }
+   ],
+   "quote": {
+    "page_key": "H3_0",
+    "sentence": "President Donald J. Trump and Vice President JD Vance have secured a historic breakthrough by signing a Memorandum of Understanding with Iran."
+   },
+   "quote_missing": null,
+   "sources": [
+    {
+     "key": "H3_0",
+     "url": "https://www.whitehouse.gov/releases/2026/06/president-trumps-iran-agreement-is-america-first-in-action/",
+     "published": "2026-06-19",
+     "read_from": "https://web.archive.org/web/20260619210513/https://www.whitehouse.gov/releases/2026/06/president-trumps-iran-agreement-is-america-first-in-action/",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "3c8786ff5e7782725d22a35daaa4a6bed73acc39a6aabc321115367aab776863",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "H3_0",
+     "quote": "June 19, 2026"
+    },
+    {
+     "key": "H3_0",
+     "quote": "President Donald J. Trump and Vice President JD Vance have secured a historic breakthrough by signing a Memorandum of Understanding with Iran."
+    }
+   ],
+   "reader_notes": "Verb 'reported', terms limited to what was signed and by whom. The White House's own claims in the following sentence (that the agreement ensures Iran will never obtain a nuclear weapon and reopens the Strait of Hormuz) are left out, not stated as fact. The quote is the less promotional of the White House's two own sentences; its 'historic breakthrough' is the White House's wording, attributed by the quotation marks. A plainer sentence exists only inside a third party's quoted statement on the page (Switzerland's foreign ministry); it was not used because the text would attribute it to the White House. Second reader may judge. Left out: all quoted statements from legislators, commentators, foreign governments and others (memorandum terms, signing place, sanctions, prices). The page gives no signing date.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  },
+  {
+   "event_id": "H4",
+   "version": 1,
+   "shown_from": "2026-07",
+   "text": "July 9, 2026, UN News reported a shipping disruption (three merchant ships reportedly struck on Tuesday while transiting the Strait of Hormuz; hostilities between the United States and Iran reportedly brought shipping to a near-standstill in the strait on Thursday).",
+   "one_line": "July 9, 2026: UN News, a shipping disruption.",
+   "parts": [
+    {
+     "page_key": "H4_0",
+     "date": "2026-07-09",
+     "source": "UN News",
+     "actor": "",
+     "verb": "reported",
+     "measure": "shipping disruption",
+     "commodities": [],
+     "terms": "three merchant ships reportedly struck on Tuesday while transiting the Strait of Hormuz; hostilities between the United States and Iran reportedly brought shipping to a near-standstill in the strait on Thursday",
+     "effective": null
+    }
+   ],
+   "quote": null,
+   "quote_missing": "owner-pending: every sentence on the page that states the strikes or the shipping standstill also calls the hostilities renewed, mentions the truce agreement, or gives a price; the remaining sentences contain a double quotation mark or give counts or background",
+   "sources": [
+    {
+     "key": "H4_0",
+     "url": "https://news.un.org/en/story/2026/07/1167905",
+     "published": "2026-07-09",
+     "read_from": "https://web.archive.org/web/20260709160025/https://news.un.org/en/story/2026/07/1167905",
+     "copy": "publication-month snapshot",
+     "accessed": "2026-11-07",
+     "sha256": "d098209885b79135994ebd612f7d68a669f890c2df5cd6098d00ed9e2506e1db",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "H4_0",
+     "quote": "9 July 2026"
+    },
+    {
+     "key": "H4_0",
+     "quote": "hostilities between the United States and Iran reportedly brought shipping to a near-standstill in the Strait of Hormuz on Thursday"
+    },
+    {
+     "key": "H4_0",
+     "quote": "three merchant ships were reportedly struck on Tuesday while transiting the Strait of Hormuz"
+    }
+   ],
+   "reader_notes": "No quote, owner decision pending. The truce agreement and its date are left out (another event), and the hostilities are not called renewed. Kept the page's 'Tuesday' and 'Thursday' rather than converting them to dates (the page is dated Thursday). Commodities left empty: oil and gas are named only in a price sentence and a background sentence. Left out: the oil price, the stranded and evacuated seafarer counts, casualties, the share of world oil and gas and the ships-per-day figure, the IMO advice to avoid transit, the IMO Council statements, and the memorandum's terms.",
+   "second_reader": {
+    "status": "not checked",
+    "reader": "",
+    "date": "",
+    "comments": ""
+   }
+  }
+ ]
+}

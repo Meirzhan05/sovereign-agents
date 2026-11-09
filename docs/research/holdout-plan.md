@@ -1276,6 +1276,12 @@ answer pairs and simulation-format examples):
   to the countries the observation rules allow (`AGENTS.md`).
 - The texts are stored in one versioned file with a hash recorded in every run.
   A second reader checks each text against its page before the file is frozen.
+  The file is `tradeflows/holdout_event_texts.json`, checked by
+  `tradeflows.event_texts`. The draft (November 7, reworked November 8, 2026 to
+  ADR 0044's accepted template: a fixed template plus one quoted sentence, full text
+  for two rounds, then a one-line entry for six) has not had its second reader yet.
+  Six of its texts have no quote pending an owner decision. ADR 0044's plan edit to
+  this subsection is still pending.
 
 ### 3.8 Cutoff probes on the untuned model (done October 30, 2026)
 
@@ -1494,7 +1500,9 @@ These were looked for and are not used as facts in this plan:
 - **China's imports of Iranian crude in 2026.** No EIA figure found. Public
   monthly tanker-tracking series (UANI's, Kpler's) were not opened; owner
   decision (b) requires them, and their pages, methods and licenses are recorded
-  before any holdout run. The statement that China's customs data shows no Iranian crude
+  before any holdout run. UANI's pages and terms were recorded on November 7, 2026
+  from its documentation, without opening the tracker; its method notes were not
+  found there (`docs/research/uani-tanker-tracker-source-record.md`). The statement that China's customs data shows no Iranian crude
   at all since 2022 comes from press reports (Reuters, November 2025), not from
   an official page.
 - **The day of the June 2026 US–Iran memorandum** (June 17 or 18; EIA pages
@@ -1583,7 +1591,14 @@ China's customs data attributes relabeled Iranian crude to other origins
    (owner, November 5, 2026). EIA's
    SHIP Act report (Vortexa, 1,567 kb/d in 2025) checks the annual total. Each
    source's page, method notes, license and download date are recorded before
-   any holdout run. None of them has been opened yet (Section 5).
+   any holdout run. UANI's record (November 7, 2026, from its documentation only:
+   `docs/research/uani-tanker-tracker-source-record.md`) has its pages and terms. It
+   has no method notes, because none was found outside the data views, so the owner
+   must choose how they are recorded. UANI's terms give no data licence and forbid
+   reproduction and commercial use, so whether the figures may be used (or UANI's
+   permission) is also the owner's call. Of the two live URLs requested, `sitemap.xml`
+   answered with a Cloudflare challenge; the tracker page was not requested. The SHIP
+   Act report has no record yet. No tracker figure has been opened (Section 5).
 2. **Label.** Every score that uses the series (IR→CN crude, China's crude
    shares, every IR→CN cluster) is labeled **estimate-based** in every table.
    These scores are never pooled with official-data scores without that label.
@@ -2257,10 +2272,17 @@ come before any holdout run, which "before any score" does not ensure:
     adapter probes and the training-data evidence (6a steps 1–5);
   - the engine-enforced column of 2.7 (1.1g);
   - the event-text file and the 2026 texts of TM1, after the 3.5 scan and the
-    second reader's check (3.7);
+    second reader's check (3.7). The draft file (`tradeflows/holdout_event_texts.json`,
+    November 7, reworked November 8, 2026 to ADR 0044's template) passes the scan and
+    waits for the second reader and the owner's six quote decisions
+    (`docs/research/event-texts-second-reader-checklist.md`). TM1's other texts for
+    the real-data runs are not written yet;
   - the unit conversion factors (1.0);
   - the tanker-tracking sources' pages, method notes and licenses (6b step 1),
-    recorded from their documentation, not their data views.
+    recorded from their documentation, not their data views. UANI's pages and terms
+    are recorded (`docs/research/uani-tanker-tracker-source-record.md`). Its method
+    notes, the vintage's access route and the licence judgment (or UANI's permission)
+    still need owner choices.
 
   At this point no holdout trace exists, and no by-origin value for a test
   month has been downloaded.

@@ -682,6 +682,48 @@ drift).
   and tariff rates and cap levels as numbers (they are in the descriptions only).
   Milestone 6 needs the rates and end dates for its rule table.
 
+## The event texts (stage 2, draft)
+
+`holdout_event_texts.json` (`holdout-event-texts-2`) holds the fixed text per event that
+the country models see (holdout plan 3.7; ADRs 0036 and 0044). It has 37 texts for the 36
+events with a confirmed `information_month`. H1 has two versions: version 1 from February
+2026, naming only the war, and version 2 from March 2026, adding the closure. S4 and S5
+have no text.
+
+- **Form (ADR 0044, accepted November 7, 2026).**
+  - Each text is a fixed template, filled from its pages, plus one whole sentence quoted
+    from a page, at most 60 words. The template is written once in `event_texts.py`:
+    `render_part`, `render_text`, `render_one_line` and `MEASURES`.
+  - The file stores the fields (`parts`, `quote`) and the rendered `text` and
+    `one_line`. Validation fails if they differ.
+  - Six texts have no quote pending an owner decision (`deviations_pending`). T1 and T3
+    have none because their pages are Chinese only.
+- **Content.** Each text states only what its cited pages published by its month said.
+  It records those pages (the publication-month Wayback snapshot where one exists), the
+  sha256 of the bytes read, and verbatim excerpts.
+- **What reaches a model.** Only `text` and `one_line`, through
+  `observation_events(payload, month)`. It returns the full text in its version's month
+  and the next, then the one-line entry for six more rounds, then nothing (ADR 0044,
+  Decision 2). It accepts only an exact `YYYY-MM` month, and refuses a file that is not
+  `frozen` with every text checked unless `require_frozen=False` is passed. That is for
+  tests and test-world development only, never a holdout run.
+- **Status.** The file is a draft, waiting for the second reader's check:
+  `docs/research/event-texts-second-reader-checklist.md`.
+
+```bash
+uv run python -m tradeflows.event_texts
+```
+
+The command validates the file and runs plan 3.5's phrase scan on `text` and `one_line`.
+The scan matches phrases in order, allowing small gaps, after punctuation and case are
+normalized. A phrase may not appear in a text shown before the month it first became
+public. The command then prints the file's sha256, for recording in runs. Two options
+extend it:
+
+- `--pages DIR` also checks every excerpt against page texts saved as `DIR/<key>.txt`.
+- `--scan PATH ...` runs TM1's scan of other 2026 text: `.py`, `.md`, `.json`, `.yaml`,
+  `.txt` and similar files, for holdout phrases and years 2025–2030.
+
 ## The primary comparator (stage 1)
 
 `tradeflows/comparator.py` chooses and freezes the baseline that C1 compares the
