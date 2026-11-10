@@ -26,6 +26,7 @@ from .config import (
     M4NotebookEpisodeConfig,
     M4PhasesEpisodeConfig,
     M4WorldEpisodeConfig,
+    RealWorldEpisodeConfig,
     config_from_dict,
     validate_reproducible_external_events,
 )
@@ -158,8 +159,11 @@ class EpisodeController:
         self.has_world_rules = isinstance(self.config, M4WorldEpisodeConfig)
         # ADR 0040: commodity phases replace the single primary turn (version 10).
         self.has_phases = isinstance(self.config, M4PhasesEpisodeConfig)
+        # Milestone 6 (ADRs 0041-0045): real units, band, F2 and P2 (version 11).
+        self.has_real_world = isinstance(self.config, RealWorldEpisodeConfig)
         self.schema_version = (
-            10 if self.has_phases
+            11 if self.has_real_world
+            else 10 if self.has_phases
             else 9 if self.has_world_rules
             else 8 if self.has_round_feedback else 7 if self.has_notebooks
             else 6 if isinstance(self.config, M4EpisodeConfig) and self.config.scenario == "changing"
@@ -231,9 +235,9 @@ class EpisodeController:
                 assert isinstance(self.config, M4EpisodeConfig)
                 assert isinstance(country, M1CountryConfig)
                 state["underlying_production"] = dict(country.production)
-                state["investment_production"] = {resource: 0 for resource in ("food", "energy")}
+                state["investment_production"] = {resource: 0 for resource in self._resources}
                 if self.config.scenario == "changing" or self.has_notebooks:
-                    state["reserve_weights"] = {resource: 0 for resource in ("food", "energy")}
+                    state["reserve_weights"] = {resource: 0 for resource in self._resources}
                     state["condition_changes"] = []
         self.histories: dict[str, list[dict[str, Any]]] = {
             country: [] for country in self.countries
@@ -268,6 +272,67 @@ class EpisodeController:
     def _m4_prompt_key(self) -> str:
         """Prompt identifier of this M4 contract version."""
         return M4_PROMPT_KEYS[self.schema_version]
+
+    @property
+    def _resources(self) -> tuple[str, ...]:
+        """Traded resources of this configuration (food/energy before version 11)."""
+        if isinstance(self.config, M1EpisodeConfig):
+            return tuple(type(self.config).RESOURCE_NAMES)
+        return ("energy",)
+
+    def _month(self, round_number: int | None = None) -> str:
+        """Calendar month of a round (version 11): one round is one month."""
+        from .real_units import month_range
+
+        assert isinstance(self.config, RealWorldEpisodeConfig)
+        number = self.round if round_number is None else round_number
+        return month_range(self.config.start_month, number)[-1]
+
+    def _band(self, series: str, round_number: int | None = None) -> Any:
+        """Public band of one series in a round (ADR 0041)."""
+        from .band_rules import SeriesBand
+
+        assert isinstance(self.config, RealWorldEpisodeConfig)
+        return SeriesBand(
+            series,
+            self._month(round_number),
+            int(self.config.reference_cents[series]),
+            tuple(self.config.trade_grids[series].quantities),
+            self.config.mmbtu_factor,
+        )
+
+    def _real_world_menu(self, actor: str) -> dict[str, dict[str, Any]]:
+        """Every legal cell over every series; phases restrict it to the slot."""
+        from .band_rules import legal_cells
+
+        menu: dict[str, dict[str, Any]] = {"HOLD": {"action_id": "HOLD", "payoff": 0.0}}
+        for series in self._resources:
+            menu.update(legal_cells(actor, self.countries[actor], self.countries, self._band(series)))
+        return dict(sorted(menu.items()))
+
+    def _comparator(
+        self, menu: dict[str, dict[str, Any]], forecasts: dict[str, float], chosen: str
+    ) -> dict[str, Any]:
+        if self.has_real_world:
+            from .band_rules import selection_reference_f2
+
+            return selection_reference_f2(menu, forecasts, chosen)
+        return selection_reference(menu, forecasts, chosen)
+
+    def _chosen_probability(self, turn: dict[str, Any], chosen: str) -> float | None:
+        if self.has_real_world:
+            if chosen == "HOLD" or chosen not in turn["offers"]:
+                return None
+            from .band_rules import forecast_key
+
+            cell = turn["offers"][chosen]
+            return turn["forecasts"].get(forecast_key(cell["partner"], cell["direction"], cell["point"]))
+        return turn["forecasts"].get(chosen)
+
+    def _slot_band(self) -> Any:
+        slot = self._slot
+        assert slot is not None and not slot.domestic
+        return self._band(slot.phase)
 
     def _build_trace_metadata(self) -> dict[str, Any]:
         provider_metadata = getattr(self.adapter, "metadata", None)
@@ -1736,6 +1801,10 @@ class EpisodeController:
         return {key: deepcopy(value) for key, value in entry.items() if key in allowed}
 
     def _restore_history_entry(self, entry: dict[str, Any]) -> dict[str, Any]:
+        if self.has_real_world:
+            # Version 11 histories are already display projections built by
+            # ``real_inputs.histories_from_turns``; replay rebuilds and compares them.
+            return deepcopy(entry)
         if self.is_m3:
             from .m3_inputs import history_entry
 
@@ -1824,6 +1893,7 @@ class EpisodeController:
                 )
                 if self.has_round_feedback else None,
                 storage=self.has_world_rules,
+                **({"resources": self._resources} if self.has_real_world else {}),
             ))
             self._notify_progress()
             _result, notebook = self._validated_stage(
@@ -1865,7 +1935,7 @@ class EpisodeController:
                 code: dict(state["reserves"]) for code, state in self.countries.items()
             }
             for state in self.countries.values():
-                for resource in ("food", "energy"):
+                for resource in self._resources:
                     state["reserves"][resource] += state["production"][resource]
         else:
             for state in self.countries.values():
@@ -2100,7 +2170,6 @@ class EpisodeController:
         slot = self._slot
         if not self.has_phases or slot is None or slot.domestic:
             return self.histories[country]
-        from .m3_inputs import histories_from_turns
 
         for index in range(self._history_indexed, len(self.turns)):
             terms = self._initiated_terms(self.turns[index])
@@ -2110,10 +2179,20 @@ class EpisodeController:
         self._history_indexed = len(self.turns)
         selected = self._history_index.get((country, slot.phase), [])[-self.config.max_history:]
         codes = list(self.countries)
+        project = self._history_projection()
         return [
-            histories_from_turns([self.turns[index]], codes, self.config.max_history)[country][0]
+            project([self.turns[index]], codes, self.config.max_history)[country][0]
             for index in selected
         ]
+
+    def _history_projection(self) -> Callable[..., dict[str, list[dict[str, Any]]]]:
+        if self.has_real_world:
+            from .real_inputs import histories_from_turns as real_histories
+
+            return real_histories
+        from .m3_inputs import histories_from_turns
+
+        return histories_from_turns
 
     def _recent_histories(self) -> dict[str, list[dict[str, Any]]]:
         """``m3_inputs.histories_from_turns`` over all turns, built from the end.
@@ -2122,8 +2201,7 @@ class EpisodeController:
         until every country is full gives the same result in time independent
         of the run's length (version 10 has many slots per round).
         """
-        from .m3_inputs import histories_from_turns
-
+        histories_from_turns = self._history_projection()
         codes = list(self.countries)
         limit = self.config.max_history
         collected: dict[str, list[dict[str, Any]]] = {code: [] for code in codes}
@@ -2159,14 +2237,19 @@ class EpisodeController:
             else:
                 used, shown = terms, "original_offer"
             buyer = initiator if terms["direction"] == "BUY" else partner
+            if self.has_real_world:
+                from .real_inputs import public_terms
+
+                shown_terms = public_terms(used)
+                amounts = {key: shown_terms[key] for key in ("amount", "unit_price", "payment_million_usd")}
+            else:
+                amounts = {key: used[key] for key in ("quantity", "unit_price", "payment")}
             result.append({
                 "commodity": terms["resource"],
                 "partner": partner if country == initiator else initiator,
                 "role": "initiator" if country == initiator else "recipient",
                 "side": "buyer" if buyer == country else "seller",
-                "quantity": used["quantity"],
-                "unit_price": used["unit_price"],
-                "payment": used["payment"],
+                **amounts,
                 "terms": shown,
                 "executed": turn.get("executed") is True,
             })
@@ -2272,9 +2355,9 @@ class EpisodeController:
             turn["comparator"] = (
                 None
                 if legal[chosen].get("kind") == "investment" or domestic
-                else selection_reference(trade_menu, turn["forecasts"], chosen)
+                else self._comparator(trade_menu, turn["forecasts"], chosen)
             )
-            turn["chosen_probability"] = turn["forecasts"].get(chosen)
+            turn["chosen_probability"] = self._chosen_probability(turn, chosen)
             if self.is_m3 and legal[chosen].get("kind") not in {"investment"} and chosen != "HOLD":
                 from .m3_inputs import public_terms
                 from .m3_rules import counter_options, project_messages
@@ -2286,9 +2369,16 @@ class EpisodeController:
                     "seller": legal[chosen]["partner"] if legal[chosen]["direction"] == "BUY" else actor,
                 }
                 recipient = offer["partner"]
-                turn["counter_offers"] = counter_options(
-                    offer, recipient, self.countries[recipient], self.config
-                )
+                if self.has_real_world:
+                    from .band_rules import counter_cells
+
+                    turn["counter_offers"] = counter_cells(
+                        offer, recipient, self.countries[recipient], self._band(offer["resource"])
+                    )
+                else:
+                    turn["counter_offers"] = counter_options(
+                        offer, recipient, self.countries[recipient], self.config
+                    )
                 turn["messages"] = [
                     project_messages(actor, recipient, "initial_offer", choice.get("message", ""))
                 ]
@@ -2365,7 +2455,6 @@ class EpisodeController:
         self, turn: dict[str, Any], legal: dict[str, dict[str, Any]], chosen: str
     ) -> None:
         """Run one initial response and, at most, one final counter response."""
-        from .m3_inputs import response_observation
         from .m3_rules import copy_terms, final_accept_legal, project_messages
         assert isinstance(self.config, M3EpisodeConfig)
 
@@ -2385,7 +2474,7 @@ class EpisodeController:
             options = ["REJECT"] + (["ACCEPT"] if accept_legal else [])
             if counter_ids:
                 options.append("COUNTER")
-            observation = response_observation(
+            observation = self._negotiation_observation(
                 self.config,
                 recipient,
                 self.countries[recipient],
@@ -2467,9 +2556,14 @@ class EpisodeController:
             return
         counter = turn["counter_offer"]
         options = ["REJECT"]
-        if final_accept_legal(self.countries[initiator], counter, initiator):
+        if self.has_real_world:
+            from .band_rules import terms_feasible
+
+            if terms_feasible(self.countries[initiator], counter, initiator):
+                options.insert(0, "ACCEPT")
+        elif final_accept_legal(self.countries[initiator], counter, initiator):
             options.insert(0, "ACCEPT")
-        observation = response_observation(
+        observation = self._negotiation_observation(
             self.config,
             initiator,
             self.countries[initiator],
@@ -2511,13 +2605,39 @@ class EpisodeController:
         self._persist_checkpoint()
         self._notify_progress()
 
+    def _negotiation_observation(self, config: Any, actor: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        """M3 response observation; version 11 builds it in real units without payoffs."""
+        if not self.has_real_world:
+            from .m3_inputs import response_observation
+
+            return response_observation(config, actor, *args, **kwargs)
+        from .real_inputs import base_observation, response_extra
+
+        kwargs.pop("conditional_payoff", None)
+        offer = kwargs["original_offer"]
+        extra = response_extra(band=self._band(offer["resource"]), **kwargs)
+        return base_observation(
+            self.config, actor, self.countries[actor], self._observation_history(actor),
+            self.round, self._month(), self._turn_index, self._turn_order, "respond", extra,
+        )
+
     def _response_options(self, recipient: str, offer: dict[str, Any]) -> list[str]:
         options = ["REJECT"]
+        if self.has_real_world:
+            from .band_rules import terms_feasible
+
+            if terms_feasible(self.countries[recipient], offer, recipient):
+                options.insert(0, "ACCEPT")
+            return options
         if self._response_observation(recipient, offer).get("accept_legal"):
             options.insert(0, "ACCEPT")
         return options
 
     def _conditional_payoff(self, actor: str, offer: dict[str, Any]) -> float:
+        if self.has_real_world:
+            from .band_rules import terms_payoff
+
+            return float(terms_payoff(self.countries[actor], offer, actor, self._band(offer["resource"])))
         from .m3_rules import conditional_payoff
 
         return conditional_payoff(self.countries[actor], offer, actor)
@@ -2558,6 +2678,9 @@ class EpisodeController:
         return deepcopy(data)
 
     def _legal_offers(self, actor: str) -> dict[str, dict[str, Any]]:
+        if self.has_real_world:
+            # ADR 0043: no investment in real-data versions; the domestic slot is skipped.
+            return self._real_world_menu(actor)
         if isinstance(self.config, M1EpisodeConfig):
             resource_offers = legal_offers(
                 actor, self.countries[actor], self.countries, self.config
@@ -2623,6 +2746,13 @@ class EpisodeController:
     def _forecast_observation(
         self, actor: str, offers: dict[str, dict[str, Any]]
     ) -> dict[str, Any]:
+        if self.has_real_world:
+            from .band_rules import forecast_keys
+            from .real_inputs import forecast_extra
+
+            return self._real_observation(
+                actor, "forecast", forecast_extra(offers, self._slot_band(), forecast_keys(offers))
+            )
         return self._base_observation(
             actor,
             "forecast",
@@ -2636,6 +2766,12 @@ class EpisodeController:
     def _selection_observation(
         self, actor: str, offers: dict[str, dict[str, Any]], forecasts: dict[str, float]
     ) -> dict[str, Any]:
+        if self.has_real_world:
+            from .real_inputs import selection_extra
+
+            return self._real_observation(
+                actor, "select", selection_extra(offers, self._slot_band(), forecasts)
+            )
         return self._base_observation(
             actor,
             "select",
@@ -2710,13 +2846,31 @@ class EpisodeController:
             },
         )
 
-    @staticmethod
-    def _forecast_schema(offers: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    def _forecast_schema(self, offers: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        if self.has_real_world:
+            from .band_rules import forecast_keys
+            from .real_inputs import forecast_schema as real_forecast_schema
+
+            return real_forecast_schema(forecast_keys(offers))
         from .m1_inputs import forecast_schema
 
         return forecast_schema(offers)
 
+    def _real_observation(self, actor: str, stage: Stage, extra: dict[str, Any]) -> dict[str, Any]:
+        """Version 11 observation: real units, own state and slot terms only."""
+        from .real_inputs import base_observation
+
+        value = base_observation(
+            self.config, actor, self.countries[actor], self._observation_history(actor),
+            self.round, self._month(), self._turn_index, self._turn_order, stage, extra,
+        )
+        return self._apply_observation_policy(self._decorate_slot_observation(value, actor, stage))
+
     def _selection_schema(self, offers: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        if self.has_real_world:
+            from .real_inputs import selection_schema as real_selection_schema
+
+            return real_selection_schema(offers, self._slot_band())
         if self.is_m3:
             from .m3_inputs import selection_schema
 
@@ -3146,6 +3300,15 @@ class EpisodeController:
     def _validate_forecast(
         self, data: dict[str, Any], offers: dict[str, dict[str, Any]]
     ) -> dict[str, float]:
+        if self.has_real_world:
+            from .band_rules import validate_forecast
+
+            if not isinstance(data, dict) or set(data) != {"forecasts"}:
+                raise ModelFailure("Forecast response must contain only a forecasts object.")
+            try:
+                return validate_forecast(offers, data["forecasts"])
+            except ValueError as error:
+                raise ModelFailure(f"Forecast is invalid: {error}.") from None
         if (
             not isinstance(data, dict)
             or set(data) != {"forecasts"}
@@ -3173,6 +3336,8 @@ class EpisodeController:
     def _validate_selection(
         self, data: dict[str, Any], offers: dict[str, dict[str, Any]]
     ) -> dict[str, Any]:
+        if self.has_real_world:
+            return self._validate_real_selection(data, offers)
         fields = {"action_id", "explanation", "message"} if self.is_m3 else {
             "action_id", "explanation"
         }
@@ -3198,6 +3363,37 @@ class EpisodeController:
             "explanation": explanation,
             **({"message": message} if self.is_m3 else {}),
         }
+
+    def _validate_real_selection(
+        self, data: dict[str, Any], offers: dict[str, dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Factored version 11 selection: one of each factor, or HOLD (ADR 0041)."""
+        from .band_rules import resolve_selection
+
+        fields = {"action", "partner", "direction", "size", "price_point", "explanation", "message"}
+        if not isinstance(data, dict) or set(data) != fields:
+            raise ModelFailure("Selection response has an invalid field set.")
+        explanation, message = data["explanation"], data["message"]
+        if not isinstance(explanation, str) or len(explanation) > 500:
+            raise ModelFailure("Selection explanation must be a short string.")
+        if not isinstance(message, str) or len(message) > 280:
+            raise ModelFailure("Trade message must be at most 280 characters.")
+        factors = ("partner", "direction", "size", "price_point")
+        if data["action"] == "HOLD":
+            if any(data[key] is not None for key in factors):
+                raise ModelFailure("HOLD must leave partner, direction, size and price_point null.")
+            if message:
+                raise ModelFailure("HOLD cannot include a bilateral message.")
+            return {"action_id": "HOLD", "explanation": explanation, "message": message}
+        if data["action"] != "OFFER":
+            raise ModelFailure("Selection action must be OFFER or HOLD.")
+        try:
+            action = resolve_selection(offers, {key: data[key] for key in factors})
+        except ValueError:
+            raise ModelFailure("Model selected a combination that is not on the legal menu.") from None
+        if self._bilateral_messages_active() and not message.strip():
+            raise ModelFailure("Trade message must contain non-whitespace text.")
+        return {"action_id": action, "explanation": explanation, "message": message}
 
     def _validate_response(
         self, data: dict[str, Any], recipient: str, offer: dict[str, Any]
@@ -3228,7 +3424,8 @@ class EpisodeController:
         buyer, seller = (actor, partner) if offer["direction"] == "BUY" else (partner, actor)
         buyer_state, seller_state = self.countries[buyer], self.countries[seller]
         resource = offer.get("resource", "energy")
-        quantity = offer["quantity"]
+        # Version 11 moves the stored volume (crude kb/d x days); others the quantity.
+        quantity = offer["volume"] if self.has_real_world else offer["quantity"]
         payment = offer["payment"]
         if (
             type(quantity) is not int
@@ -3257,7 +3454,8 @@ class EpisodeController:
                 "buyer": buyer,
                 "seller": seller,
                 "payment": offer["payment"],
-                "quantity": quantity,
+                "quantity": offer["quantity"] if self.has_real_world else quantity,
+                **({"volume": quantity, "month": self._month()} if self.has_real_world else {}),
                 **({"resource": resource} if self.is_m1 else {}),
             }
         )
@@ -3324,7 +3522,7 @@ class EpisodeController:
             if self.is_m1:
                 consumed_map = {
                     resource: min(state["reserves"][resource], state["needs"][resource])
-                    for resource in ("food", "energy")
+                    for resource in self._resources
                 }
                 for resource, amount in consumed_map.items():
                     state["reserves"][resource] -= amount
@@ -3333,10 +3531,10 @@ class EpisodeController:
                     # ADR 0033: after consumption, stock above capacity is an explicit sink.
                     from .world_rules import storage_capacity
 
-                    capacity = storage_capacity(state["needs"])
+                    capacity = storage_capacity(state["needs"], self._resources)
                     discarded = {
                         resource: max(0, state["reserves"][resource] - capacity[resource])
-                        for resource in ("food", "energy")
+                        for resource in self._resources
                     }
                     for resource, amount in discarded.items():
                         state["reserves"][resource] -= amount

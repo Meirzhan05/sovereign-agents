@@ -26,8 +26,10 @@ STORAGE_RULE = (
 )
 
 
-def storage_capacity(needs: dict[str, int]) -> dict[str, int]:
-    return {resource: STORAGE_CAPACITY_MULTIPLIER * needs[resource] for resource in RESOURCES}
+def storage_capacity(
+    needs: dict[str, int], resources: tuple[str, ...] = RESOURCES
+) -> dict[str, int]:
+    return {resource: STORAGE_CAPACITY_MULTIPLIER * needs[resource] for resource in resources}
 
 
 def apply_world_observation(value: dict[str, Any]) -> dict[str, Any]:

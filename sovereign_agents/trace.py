@@ -25,7 +25,7 @@ MAX_TRACE_BYTES = 25_000_000
 # 26-round run with five commodities and maximum-length model text is projected
 # at about 210 MB; 320 MB adds about half again. STATUS.md has the arithmetic.
 MAX_PHASE_TRACE_BYTES = 320_000_000
-_PHASE_SCHEMA_VERSIONS = (10,)
+_PHASE_SCHEMA_VERSIONS = (10, 11)
 
 
 def trace_limit(schema_version: Any) -> int:

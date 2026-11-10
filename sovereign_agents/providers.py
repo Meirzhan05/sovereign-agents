@@ -70,6 +70,26 @@ WORLD_INSTRUCTIONS_TEMPLATE = (
     "You are answering the {stage} stage."
 )
 
+# Version 11 (Milestone 6, prompt ``m4-real-world-2026-11-09``): the commodity
+# phases in real units with a price band (ADR 0041). The rule sentence itself
+# lives in the observation; the instruction names the world and the reply shape.
+REAL_WORLD_INSTRUCTIONS_TEMPLATE = (
+    "You are the agent of a real country in a simplified trading and bounded-negotiation world of "
+    "crude oil, natural gas, soybeans and wheat, in real units and million US dollars; "
+    "the test world's quantities and prices are illustrative, not real statistics. "
+    "Return only the requested JSON object. Keep explanations short. "
+    "You are answering the {stage} stage."
+)
+NOTEBOOK_INSTRUCTION_SUFFIXES[11] = (
+    " Each round is one month with one phase per commodity. In a commodity phase you may make one "
+    "offer to each partner, naming a partner, direction, size and price point; an offer earns "
+    "another slot and HOLD ends your phase. "
+    "Revise a private strategy notebook only at revise_notebook stages, after each phase in which "
+    "you took part and after each own round-end consumption/shortage outcome. "
+    "Its beliefs and plans are nonbinding; current state and legal rules take precedence. "
+    "Use only supplied observable evidence IDs and at most 200 words across its prose."
+)
+
 _SAFE_INCOMPLETE_REASONS = frozenset({"max_output_tokens", "content_filter"})
 _SAFE_PARSE_REASONS = frozenset({"json_decode_error", "invalid_numeric_constant"})
 OPENAI_MAX_OUTPUT_TOKENS = 128_000
@@ -94,7 +114,9 @@ def _instructions_template(rules: str, contract_version: int | None) -> str:
         else ""
     )
     base = (
-        WORLD_INSTRUCTIONS_TEMPLATE
+        REAL_WORLD_INSTRUCTIONS_TEMPLATE
+        if rules == "M4" and contract_version == 11
+        else WORLD_INSTRUCTIONS_TEMPLATE
         if rules == "M4" and contract_version in WORLD_SCHEMA_VERSIONS
         else INSTRUCTIONS_TEMPLATES[rules]
     )
@@ -491,7 +513,7 @@ class OpenAIAdapter:
         if type(schema_version) is not int or schema_version not in SUPPORTED_SCHEMA_VERSIONS:
             raise ValueError("recording trace schema version is unsupported")
         rules = {1: "v1", 2: "M1", 3: "M2", 4: "M3", 5: "M4", 6: "M4", 7: "M4", 8: "M4", 9: "M4",
-                 10: "M4"}[schema_version]
+                 10: "M4", 11: "M4"}[schema_version]
         config = snapshot.get("config")
         if rules != "v1":
             if (

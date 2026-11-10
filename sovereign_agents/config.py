@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, ClassVar
 
 
 @dataclass(frozen=True)
@@ -140,13 +140,15 @@ def _object(value: Any, label: str, fields: set[str], *, complete: bool = True) 
     return value
 
 
-def _resource_map(value: Any, label: str, minimum: int) -> Mapping[str, int]:
-    if not isinstance(value, Mapping) or set(value) != set(RESOURCES):
-        raise ValueError(f"{label} must contain exactly food and energy")
+def _resource_map(
+    value: Any, label: str, minimum: int, resources: tuple[str, ...] = RESOURCES
+) -> Mapping[str, int]:
+    if not isinstance(value, Mapping) or set(value) != set(resources):
+        raise ValueError(f"{label} must contain exactly {' and '.join(resources)}")
     return MappingProxyType(
         {
             resource: _integer(value[resource], f"{label}.{resource}", minimum)
-            for resource in RESOURCES
+            for resource in resources
         }
     )
 
@@ -159,6 +161,10 @@ class M1CountryConfig:
     production: Mapping[str, int]
     needs: Mapping[str, int]
     initial_credits: int
+
+    # Resources a profile holds; configuration version 11 overrides it with the
+    # five real series. Every earlier version keeps food and energy.
+    RESOURCE_NAMES: ClassVar[tuple[str, ...]] = RESOURCES
 
     def __post_init__(self) -> None:
         if (
@@ -178,7 +184,12 @@ class M1CountryConfig:
             object.__setattr__(
                 self,
                 label,
-                _resource_map(getattr(self, label), label, 1 if label == "needs" else 0),
+                _resource_map(
+                    getattr(self, label),
+                    label,
+                    1 if label == "needs" else 0,
+                    type(self).RESOURCE_NAMES,
+                ),
             )
 
     def as_dict(self) -> dict[str, Any]:
@@ -257,6 +268,12 @@ class M1EpisodeConfig:
         default_factory=lambda: {resource: TradeGrid() for resource in RESOURCES}
     )
 
+    # Traded resources and the per-actor offer bound before feasibility
+    # filtering. Version 11 overrides both (ADR 0041); earlier versions keep
+    # food/energy and 64.
+    RESOURCE_NAMES: ClassVar[tuple[str, ...]] = RESOURCES
+    MAX_OFFERS: ClassVar[int] = 64
+
     def __post_init__(self) -> None:
         _episode_limits(self.rounds, self.seed, self.max_history)
         if not isinstance(self.countries, (tuple, list)) or len(self.countries) < 2:
@@ -265,8 +282,9 @@ class M1EpisodeConfig:
             raise ValueError("countries must contain M1 country profiles")
         if len({country.code for country in self.countries}) != len(self.countries):
             raise ValueError("country codes must be unique")
-        if not isinstance(self.trade_grids, Mapping) or set(self.trade_grids) != set(RESOURCES):
-            raise ValueError("trade_grids must contain exactly food and energy")
+        resources = type(self).RESOURCE_NAMES
+        if not isinstance(self.trade_grids, Mapping) or set(self.trade_grids) != set(resources):
+            raise ValueError(f"trade_grids must contain exactly {' and '.join(resources)}")
         if any(not isinstance(grid, TradeGrid) for grid in self.trade_grids.values()):
             raise ValueError("trade_grids must contain validated TradeGrid values")
         offers = (
@@ -274,8 +292,10 @@ class M1EpisodeConfig:
             * (len(self.countries) - 1)
             * sum(len(grid.quantities) * len(grid.prices) for grid in self.trade_grids.values())
         )
-        if offers > 64:
-            raise ValueError("M1 allows at most 64 offers per actor before feasibility filtering")
+        if offers > type(self).MAX_OFFERS:
+            raise ValueError(
+                f"M1 allows at most {type(self).MAX_OFFERS} offers per actor before feasibility filtering"
+            )
         object.__setattr__(self, "countries", tuple(self.countries))
         object.__setattr__(self, "trade_grids", MappingProxyType(dict(self.trade_grids)))
 
@@ -288,7 +308,8 @@ class M1EpisodeConfig:
             "max_history": self.max_history,
             "countries": [country.as_dict() for country in self.countries],
             "trade_grids": {
-                resource: self.trade_grids[resource].as_dict() for resource in RESOURCES
+                resource: self.trade_grids[resource].as_dict()
+                for resource in type(self).RESOURCE_NAMES
             },
         }
 
@@ -822,6 +843,10 @@ class M4FullNotebookEpisodeConfig(M4NotebookEpisodeConfig):
 
     event_seed_reuse: bool | None = None
 
+    # Bound on configured quantities and credits of new runs (version 11
+    # raises it: real treasuries in $ thousand exceed 10**9).
+    MAX_MAGNITUDE: ClassVar[int] = MAX_CONFIG_MAGNITUDE
+
     def __post_init__(self) -> None:
         reuse = self.event_seed is not None if self.event_seed_reuse is None else self.event_seed_reuse
         if type(reuse) is not bool:
@@ -845,17 +870,17 @@ class M4FullNotebookEpisodeConfig(M4NotebookEpisodeConfig):
             if not isinstance(country, M1CountryConfig):
                 continue
             code = country.code
-            _integer(country.initial_credits, f"{code}.initial_credits", 0, MAX_CONFIG_MAGNITUDE)
+            _integer(country.initial_credits, f"{code}.initial_credits", 0, type(self).MAX_MAGNITUDE)
             for label in ("initial_reserves", "production", "needs"):
                 for resource, amount in getattr(country, label).items():
-                    _integer(amount, f"{code}.{label}.{resource}", 0, MAX_CONFIG_MAGNITUDE)
+                    _integer(amount, f"{code}.{label}.{resource}", 0, type(self).MAX_MAGNITUDE)
         grids = self.trade_grids if isinstance(self.trade_grids, Mapping) else {}
         for resource, grid in grids.items():
             if not isinstance(grid, TradeGrid):
                 continue
             for label in ("quantities", "prices"):
                 for term in getattr(grid, label):
-                    _integer(term, f"trade_grids.{resource}.{label}", 1, MAX_CONFIG_MAGNITUDE)
+                    _integer(term, f"trade_grids.{resource}.{label}", 1, type(self).MAX_MAGNITUDE)
 
     def as_dict(self) -> dict[str, Any]:
         return {**super().as_dict(), "version": 8, "notebook_policy": "interaction-and-round-end-v1",
@@ -1012,11 +1037,231 @@ class M4PhasesEpisodeConfig(M4WorldEpisodeConfig):
         return cls(**{item.name: getattr(base, item.name) for item in fields(base)})
 
 
+# Version 11 (ADRs 0041–0045): the version 10 phases in real units. This file
+# holds the ADR 0041 slice: five real series, a five-point band around a
+# reference price, a four-step size ladder, F2 forecasts and P2 payoffs. The
+# test world uses a constant synthetic reference price (ADR 0041
+# "Versioning"); the real-data inputs file, the world market, real series,
+# storage capacities and event texts arrive with the later Milestone 6 slices.
+REAL_WORLD_VERSION = 11
+PRICE_POLICY_V11 = "world_band"
+FORECAST_FORMAT_V11 = "F2"
+PAYOFF_VARIANT_V11 = "P2"
+WORLD_SOURCE_SYNTHETIC = "synthetic-constant"
+V11_BAND_PERCENTS = (70, 85, 100, 115, 130)
+# Provisional, unsourced approximation of million British thermal units per
+# million cubic metres of natural gas. ADR 0041 Decision 1 requires a sourced
+# factor fixed at stage 2; until then every recording labels it provisional
+# and a holdout run must refuse it.
+V11_MMBTU_PER_MCM_PROVISIONAL = "35714"
+
+
+@dataclass(frozen=True)
+class RealCountryConfig(M1CountryConfig):
+    """A country profile over the five real series (version 11).
+
+    Stocks and needs are stored volumes (kb crude, mcm gas, kt grains);
+    credits are thousand US dollars (ADR 0041 Decision 1).
+    """
+
+    RESOURCE_NAMES: ClassVar[tuple[str, ...]] = ("crude_oil", "lng", "pipeline_gas", "soybeans", "wheat")
+
+
+def _v11_grid(top: int) -> TradeGrid:
+    from .band_rules import ladder
+
+    return TradeGrid(quantities=ladder(top), prices=V11_BAND_PERCENTS)
+
+
+# Synthetic test world of version 11, in real units. These magnitudes are
+# illustrative, not statistics: they keep ADR 0032's roles (China imports,
+# the United States and Russia export, Iran exports crude and imports food)
+# so adapters can be validated on the real menu shape before any real-data
+# run. Per month: crude kb, gas mcm, grains kt; credits $ thousand.
+DEFAULT_V11_COUNTRIES = (
+    RealCountryConfig(
+        "CN",
+        "China",
+        {"crude_oil": 0, "lng": 0, "pipeline_gas": 0, "soybeans": 0, "wheat": 0},
+        {"crude_oil": 120000, "lng": 0, "pipeline_gas": 3000, "soybeans": 1500, "wheat": 11000},
+        {"crude_oil": 420000, "lng": 9000, "pipeline_gas": 9000, "soybeans": 9000, "wheat": 12000},
+        40000000,
+    ),
+    RealCountryConfig(
+        "US",
+        "United States",
+        {"crude_oil": 0, "lng": 0, "pipeline_gas": 0, "soybeans": 0, "wheat": 0},
+        {"crude_oil": 380000, "lng": 9000, "pipeline_gas": 80000, "soybeans": 10000, "wheat": 4000},
+        {"crude_oil": 360000, "lng": 1000, "pipeline_gas": 76000, "soybeans": 5000, "wheat": 2500},
+        40000000,
+    ),
+    RealCountryConfig(
+        "RU",
+        "Russia",
+        {"crude_oil": 0, "lng": 0, "pipeline_gas": 0, "soybeans": 0, "wheat": 0},
+        {"crude_oil": 330000, "lng": 3000, "pipeline_gas": 60000, "soybeans": 400, "wheat": 7000},
+        {"crude_oil": 160000, "lng": 1000, "pipeline_gas": 40000, "soybeans": 700, "wheat": 3500},
+        20000000,
+    ),
+    RealCountryConfig(
+        "IR",
+        "Iran",
+        {"crude_oil": 0, "lng": 0, "pipeline_gas": 0, "soybeans": 0, "wheat": 0},
+        {"crude_oil": 110000, "lng": 0, "pipeline_gas": 21000, "soybeans": 10, "wheat": 1000},
+        {"crude_oil": 60000, "lng": 1, "pipeline_gas": 21000, "soybeans": 250, "wheat": 1300},
+        10000000,
+    ),
+)
+DEFAULT_V11_LADDER_TOPS = {
+    "crude_oil": 2700,  # kb/d
+    "lng": 2700,  # mcm
+    "pipeline_gas": 2700,  # mcm
+    "soybeans": 2700,  # kt
+    "wheat": 900,  # kt
+}
+# Constant synthetic reference prices in cents: $/bbl, $/mmbtu, $/t.
+DEFAULT_V11_REFERENCE_CENTS = {
+    "crude_oil": 8000,
+    "lng": 1500,
+    "pipeline_gas": 1000,
+    "soybeans": 50000,
+    "wheat": 30000,
+}
+
+
+@dataclass(frozen=True)
+class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
+    """Version 11: version 10's commodity phases in real units (ADR 0041).
+
+    Keeps the phases, notebooks, one-counter negotiation and the version 9
+    storage rule; removes investment and random events (ADR 0043), so it is
+    always stable. Offers are a five-point band around ``reference_cents`` at
+    the ladder sizes in ``trade_grids`` (``prices`` there are band percents).
+    """
+
+    countries: tuple[M1CountryConfig, ...] = field(default_factory=lambda: DEFAULT_V11_COUNTRIES)
+    trade_grids: Mapping[str, TradeGrid] = field(
+        default_factory=lambda: {
+            series: _v11_grid(top) for series, top in DEFAULT_V11_LADDER_TOPS.items()
+        }
+    )
+    start_month: str = "2022-01"
+    reference_cents: Mapping[str, int] = field(
+        default_factory=lambda: dict(DEFAULT_V11_REFERENCE_CENTS)
+    )
+    mmbtu_per_mcm: str = V11_MMBTU_PER_MCM_PROVISIONAL
+    world_source: str = WORLD_SOURCE_SYNTHETIC
+
+    RESOURCE_NAMES: ClassVar[tuple[str, ...]] = RealCountryConfig.RESOURCE_NAMES
+    # ADR 0041: at most 60 menu cells per direction per slot, five series.
+    MAX_OFFERS: ClassVar[int] = 600
+    MAX_MAGNITUDE: ClassVar[int] = 10**13
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        from decimal import Decimal, InvalidOperation
+
+        from .band_rules import band_prices, ladder
+        from .real_units import check_month
+
+        if self.scenario != "stable" or self.external_events:
+            raise ValueError("version 11 has no random events (ADR 0043): scenario must be stable")
+        if any(not isinstance(country, RealCountryConfig) for country in self.countries):
+            raise ValueError("version 11 countries must be real-series profiles")
+        check_month(self.start_month)
+        if (not isinstance(self.reference_cents, Mapping)
+                or set(self.reference_cents) != set(self.RESOURCE_NAMES)):
+            raise ValueError("reference_cents must name every version 11 series")
+        for series, cents in self.reference_cents.items():
+            _integer(cents, f"reference_cents.{series}", 1, self.MAX_MAGNITUDE)
+            band_prices(cents)
+        object.__setattr__(self, "reference_cents", MappingProxyType(dict(self.reference_cents)))
+        for series, grid in self.trade_grids.items():
+            if tuple(grid.prices) != V11_BAND_PERCENTS:
+                raise ValueError(f"trade_grids.{series}.prices must be the band percents {V11_BAND_PERCENTS}")
+            if tuple(grid.quantities) != ladder(grid.quantities[-1]):
+                raise ValueError(f"trade_grids.{series}.quantities must be a four-step x3 ladder")
+        try:
+            factor = Decimal(self.mmbtu_per_mcm)
+        except (InvalidOperation, TypeError):
+            raise ValueError("mmbtu_per_mcm must be a decimal string") from None
+        if not isinstance(self.mmbtu_per_mcm, str) or not factor.is_finite() or factor <= 0:
+            raise ValueError("mmbtu_per_mcm must be a positive decimal string")
+        if self.world_source != WORLD_SOURCE_SYNTHETIC:
+            raise ValueError("this build supports only the synthetic constant-reference test world")
+
+    def _validate_world_roles(self) -> None:
+        """Version 11 keeps the four countries in order; quantities come from
+        the fixture or, in later slices, the real-data inputs file."""
+        if [country.code for country in self.countries] != ["CN", "US", "RU", "IR"]:
+            raise ValueError("version 11 requires China, United States, Russia and Iran in that order")
+
+    @property
+    def mmbtu_factor(self) -> Any:
+        from decimal import Decimal
+
+        return Decimal(self.mmbtu_per_mcm)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            **super().as_dict(),
+            "version": REAL_WORLD_VERSION,
+            "price_policy": PRICE_POLICY_V11,
+            "forecast_format": FORECAST_FORMAT_V11,
+            "payoff_variant": PAYOFF_VARIANT_V11,
+            "reserve_weight": 0,
+            "start_month": self.start_month,
+            "reference_cents": dict(self.reference_cents),
+            "mmbtu_per_mcm": self.mmbtu_per_mcm,
+            "mmbtu_per_mcm_label": "provisional",
+            "world_source": self.world_source,
+        }
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> "RealWorldEpisodeConfig":
+        """Strict round trip: rebuild from the fields, then require the same dict."""
+        if not isinstance(value, dict) or value.get("version") != REAL_WORLD_VERSION:
+            raise ValueError("real-world configuration requires version 11")
+        try:
+            config = cls(
+                rounds=value["rounds"],
+                seed=value["seed"],
+                max_history=value["max_history"],
+                countries=tuple(
+                    RealCountryConfig(**_object(item, "country", {
+                        "code", "name", "initial_reserves", "production", "needs", "initial_credits",
+                    }))
+                    for item in value["countries"]
+                ),
+                trade_grids={
+                    series: TradeGrid(**_object(grid, "trade grid", {"quantities", "prices"}))
+                    for series, grid in _object(
+                        value["trade_grids"], "trade_grids", set(cls.RESOURCE_NAMES)
+                    ).items()
+                },
+                investment_rules=InvestmentRules(**value["investment_rules"]),
+                scenario=value["scenario"],
+                event_seed=value["event_seed"],
+                event_seed_reuse=value["event_seed_reuse"],
+                start_month=value["start_month"],
+                reference_cents=value["reference_cents"],
+                mmbtu_per_mcm=value["mmbtu_per_mcm"],
+                world_source=value["world_source"],
+            )
+        except (KeyError, TypeError) as error:
+            raise ValueError(f"version 11 configuration is incomplete: {error}") from None
+        if config.as_dict() != value:
+            raise ValueError("version 11 configuration does not match its policies and fields")
+        return config
+
+
 def config_from_dict(value: dict[str, Any]) -> EpisodeConfig | M1EpisodeConfig:
     if not isinstance(value, dict):
         raise ValueError("configuration must be an object")
     _episode_limits(value.get("rounds", 12), value.get("seed", 42), value.get("max_history", 6))
     if "version" in value or "rules_version" in value:
+        if value.get("version") == REAL_WORLD_VERSION:
+            return RealWorldEpisodeConfig.from_dict(value)
         if value.get("version") == 10:
             return M4PhasesEpisodeConfig.from_dict(value)
         if value.get("version") == 9:
@@ -1057,11 +1302,15 @@ def config_from_dict(value: dict[str, Any]) -> EpisodeConfig | M1EpisodeConfig:
     return EpisodeConfig.from_dict(value)
 
 
-# Configuration versions a new run may use; version 8 stays the default.
-# Version 10 (ADR 0040) is selectable; the owner decides its default status
-# after test-world runs.
+# Configuration versions the dashboard and CLI offer for a new run; version 8
+# stays the default. Version 10 (ADR 0040) is selectable; the owner decides its
+# default status after test-world runs.
 NEW_RUN_CONFIG_VERSIONS = (8, 9, 10)
 DEFAULT_NEW_RUN_CONFIG_VERSION = 8
+# Version 11 (ADRs 0041-0045, Milestone 6) is built by ``current_m4_config``
+# for the engine and its tests only. The dashboard and CLI offer it once its
+# world-inputs file, replay views and holdout guard exist (Milestone 6 PR 6).
+ENGINE_CONFIG_VERSIONS = (*NEW_RUN_CONFIG_VERSIONS, REAL_WORLD_VERSION)
 
 
 def preset_config(
@@ -1115,8 +1364,12 @@ def current_m4_config(
     """
     if scenario not in {"stable", "changing"}:
         raise ValueError("M4 scenario must be stable or changing")
-    if type(version) is not int or version not in NEW_RUN_CONFIG_VERSIONS:
-        raise ValueError("new runs use configuration version 8, 9 or 10")
+    if type(version) is not int or version not in ENGINE_CONFIG_VERSIONS:
+        raise ValueError("new runs use configuration version 8, 9, 10 or 11")
+    if version == REAL_WORLD_VERSION:
+        if scenario != "stable":
+            raise ValueError("version 11 has no random events (ADR 0043): use stable conditions")
+        return RealWorldEpisodeConfig(rounds=rounds, seed=seed)
     kwargs: dict[str, Any] = {
         "scenario": scenario,
         "rounds": rounds,

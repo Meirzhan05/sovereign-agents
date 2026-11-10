@@ -1,0 +1,323 @@
+"""Allowlisted model inputs of configuration version 11 (ADR 0041).
+
+Every observation is built fresh from the actor's own state, the public band
+of the slot and the actor's own history. Quantities are shown in display
+units (kb, bcm, kt), prices in dollars and money in million dollars. No
+precomputed payoff appears in any request (ADR 0041 "Prompt size").
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import Any
+
+from .band_rules import BAND_PERCENTS, DIRECTIONS, SeriesBand, point_label, size_label
+from .contracts import Stage
+from .real_units import UNITS, display_quantity, dollars, million_usd, units
+
+RULE_SENTENCE = (
+    "Prices are set as a share of last month's world price; sizes are fixed steps in real units."
+)
+FORECAST_TASK = (
+    "For each partner, direction and price point, estimate the probability that an offer "
+    "at that point settles on its original terms. The same probability applies to every size."
+)
+SELECT_OBJECTIVE = (
+    "Name one partner, direction, size and price point from the legal menu, or HOLD."
+)
+RESPONSE_OBJECTIVE = "Choose only a legal negotiation response; messages do not change terms."
+SELLER_RESERVE = "A seller keeps its own current need in stock after the sale."
+BUYER_FUNDS = "A buyer must be able to pay the whole payment."
+
+
+def own_state(state: dict[str, Any], resources: tuple[str, ...]) -> dict[str, Any]:
+    """The actor's own balances in display units."""
+    return {
+        "name": state["name"],
+        "credits_million_usd": million_usd(int(state["credits"])),
+        "stock": {r: display_quantity(r, int(state["reserves"][r])) for r in resources},
+        "need": {r: display_quantity(r, int(state["needs"][r])) for r in resources},
+        "production": {r: display_quantity(r, int(state["production"][r])) for r in resources},
+    }
+
+
+def display_amounts(value: Any) -> Any:
+    """Convert stored amounts in a fact to display units, recursively.
+
+    A mapping keyed by series names becomes display strings; ``credits``
+    becomes million dollars. Everything else is copied.
+    """
+    if isinstance(value, dict):
+        if value and all(key in UNITS for key in value) and all(
+            isinstance(item, int) and not isinstance(item, bool) for item in value.values()
+        ):
+            return {key: display_quantity(key, item) for key, item in value.items()}
+        result = {}
+        for key, item in value.items():
+            if key == "credits" and isinstance(item, int) and not isinstance(item, bool):
+                result["credits_million_usd"] = million_usd(item)
+            else:
+                result[key] = display_amounts(item)
+        return result
+    if isinstance(value, list):
+        return [display_amounts(item) for item in value]
+    return deepcopy(value)
+
+
+def units_table(resources: tuple[str, ...]) -> dict[str, dict[str, str]]:
+    return {
+        series: {
+            "traded_as": "kb/d for the month" if units(series).rate else units(series).display_unit,
+            "stock_unit": units(series).display_unit,
+            "price_unit": units(series).price_unit,
+        }
+        for series in resources
+    }
+
+
+def band_view(band: SeriesBand) -> dict[str, Any]:
+    """The slot's public terms: reference price, five points and four sizes."""
+    unit = units(band.series)
+    return {
+        "commodity": band.series,
+        "month": band.month,
+        "reference_price": f"{dollars(band.reference_cents)} {unit.price_unit}",
+        "price_points": {
+            point: f"{dollars(price)} {unit.price_unit}" for point, price in band.prices.items()
+        },
+        "sizes": {
+            size_label(index): (
+                f"{size} kb/d" if unit.rate else f"{display_quantity(band.series, size)} {unit.display_unit}"
+            )
+            for index, size in enumerate(band.sizes)
+        },
+    }
+
+
+def public_terms(terms: dict[str, Any]) -> dict[str, Any]:
+    """Terms of an offer or counter as both parties may see them."""
+    series = terms["resource"]
+    unit = units(series)
+    result = {
+        "action_id": terms["action_id"],
+        "partner": terms["partner"],
+        "commodity": series,
+        "direction": terms["direction"],
+        "size": size_label(int(terms["size_index"])),
+        "amount": (
+            f"{terms['quantity']} kb/d" if unit.rate
+            else f"{display_quantity(series, int(terms['quantity']))} {unit.display_unit}"
+        ),
+        "price_point": terms["point"],
+        "unit_price": f"{dollars(int(terms['unit_price']))} {unit.price_unit}",
+        "payment_million_usd": million_usd(int(terms["payment"])),
+    }
+    for key in ("buyer", "seller"):
+        if key in terms:
+            result[key] = terms[key]
+    return result
+
+
+def rules(config: Any, resources: tuple[str, ...]) -> dict[str, Any]:
+    return {
+        "rules_version": "real-world-v11",
+        "commodities": list(resources),
+        "units": units_table(resources),
+        "price_rule": RULE_SENTENCE,
+        "price_points_percent_of_reference": {point_label(p): p for p in BAND_PERCENTS},
+        "hold_action": "HOLD",
+        "seller_reserve": SELLER_RESERVE,
+        "buyer_funds": BUYER_FUNDS,
+        "money_unit": "million US dollars",
+        "negotiation": "one recipient counter, then one initiator final response",
+        "message_limit": 280,
+        "forecast_target": "direct settlement of the original terms; counters score false",
+        "history_limit": config.max_history,
+    }
+
+
+def base_observation(
+    config: Any,
+    actor: str,
+    state: dict[str, Any],
+    history: list[dict[str, Any]],
+    round_number: int,
+    month: str,
+    turn_index: int,
+    turn_order: list[str],
+    stage: Stage,
+    extra: dict[str, Any],
+) -> dict[str, Any]:
+    resources = tuple(type(config).RESOURCE_NAMES)
+    return {
+        "country": actor,
+        "round": round_number,
+        "month": month,
+        "stage": stage,
+        "turn": {
+            "round": round_number,
+            "turn_index": turn_index + 1,
+            "turn_order": list(turn_order),
+            "actor": actor,
+            "total_turns": len(turn_order),
+        },
+        "synthetic_world": True,
+        "synthetic_data_notice": (
+            "Quantities and prices in this test world are illustrative, not statistics."
+        ),
+        "own_state": own_state(state, resources),
+        "rules": rules(config, resources),
+        "history": deepcopy(history[-config.max_history:]),
+        **deepcopy(extra),
+    }
+
+
+def forecast_extra(cells: dict[str, dict[str, Any]], band: SeriesBand, keys: list[str]) -> dict[str, Any]:
+    partners = sorted({cell["partner"] for action, cell in cells.items() if action != "HOLD"})
+    return {
+        "slot_terms": band_view(band),
+        "partners": partners,
+        "forecast_keys": list(keys),
+        "forecast_task": FORECAST_TASK,
+    }
+
+
+def legal_factors(cells: dict[str, dict[str, Any]]) -> dict[str, dict[str, list[str]]]:
+    """Per partner and direction, the sizes legal at any price point.
+
+    Lets the model see which combinations its own funds and stock allow,
+    without any payoff.
+    """
+    result: dict[str, dict[str, set[str]]] = {}
+    for action, cell in cells.items():
+        if action == "HOLD":
+            continue
+        key = f"{cell['partner']}_{cell['direction']}"
+        result.setdefault(key, {}).setdefault(size_label(cell["size_index"]), set()).add(cell["point"])
+    return {
+        key: {size: sorted(points) for size, points in sorted(sizes.items())}
+        for key, sizes in sorted(result.items())
+    }
+
+
+def selection_extra(
+    cells: dict[str, dict[str, Any]], band: SeriesBand, forecasts: dict[str, float]
+) -> dict[str, Any]:
+    return {
+        "slot_terms": band_view(band),
+        "legal_combinations": legal_factors(cells),
+        "forecasts": deepcopy(forecasts),
+        "objective": SELECT_OBJECTIVE,
+    }
+
+
+def forecast_schema(keys: list[str]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            "forecasts": {
+                "type": "object",
+                "properties": {key: {"type": "number", "minimum": 0, "maximum": 1} for key in keys},
+                "required": list(keys),
+                "additionalProperties": False,
+            }
+        },
+        "required": ["forecasts"],
+        "additionalProperties": False,
+    }
+
+
+def selection_schema(cells: dict[str, dict[str, Any]], band: SeriesBand) -> dict[str, Any]:
+    partners = sorted({cell["partner"] for action, cell in cells.items() if action != "HOLD"})
+    return {
+        "type": "object",
+        "properties": {
+            "action": {"type": "string", "enum": ["OFFER", "HOLD"]},
+            "partner": {"type": ["string", "null"], "enum": [*partners, None]},
+            "direction": {"type": ["string", "null"], "enum": [*DIRECTIONS, None]},
+            "size": {
+                "type": ["string", "null"],
+                "enum": [*(size_label(index) for index in range(len(band.sizes))), None],
+            },
+            "price_point": {
+                "type": ["string", "null"],
+                "enum": [*(point_label(p) for p in BAND_PERCENTS), None],
+            },
+            "explanation": {"type": "string", "maxLength": 500},
+            "message": {"type": "string", "maxLength": 280},
+        },
+        "required": ["action", "partner", "direction", "size", "price_point", "explanation", "message"],
+        "additionalProperties": False,
+    }
+
+
+def response_extra(
+    *,
+    phase: str,
+    original_offer: dict[str, Any],
+    initiator: str,
+    incoming_message: str,
+    response_options: list[str],
+    counter_offers: dict[str, dict[str, Any]] | None = None,
+    counter_offer: dict[str, Any] | None = None,
+    prior_messages: list[dict[str, str]] | None = None,
+    band: SeriesBand,
+) -> dict[str, Any]:
+    offer = public_terms(original_offer)
+    return {
+        "slot_terms": band_view(band),
+        "offer": {**offer, "initiator": initiator},
+        "accept_legal": "ACCEPT" in response_options,
+        "objective": RESPONSE_OBJECTIVE,
+        "response_options": list(response_options),
+        "negotiation_phase": phase,
+        "original_offer": offer,
+        "incoming_message": incoming_message,
+        "counter_offers": {
+            key: public_terms(terms) for key, terms in (counter_offers or {}).items()
+        },
+        "counter_offer": public_terms(counter_offer) if counter_offer else None,
+        "prior_messages": deepcopy(prior_messages or []),
+    }
+
+
+def histories_from_turns(
+    turns: list[dict[str, Any]], countries: list[str], limit: int
+) -> dict[str, list[dict[str, Any]]]:
+    """Each completed interaction, once, in each participant's own history."""
+    histories: dict[str, list[dict[str, Any]]] = {country: [] for country in countries}
+    for turn in turns:
+        choice = turn.get("choice") or {}
+        action = choice.get("action_id")
+        if action in (None, "HOLD"):
+            continue
+        offer = turn["offers"][action]
+        actor, partner = turn["actor"], offer["partner"]
+        for code, other, role in ((actor, partner, "initiator"), (partner, actor, "recipient")):
+            entry: dict[str, Any] = {
+                "round": turn["round"],
+                "role": role,
+                "partner": other,
+                "original_offer": public_terms(offer),
+                "counter_offer": (
+                    public_terms(turn["counter_offer"]) if turn.get("counter_offer") else None
+                ),
+                "final_offer": public_terms(turn["final_offer"]) if turn.get("final_offer") else None,
+                "executed": turn.get("executed"),
+                "messages": [
+                    {key: message[key] for key in ("speaker", "recipient", "phase", "text")}
+                    for message in turn.get("messages", [])
+                ],
+            }
+            if role == "initiator":
+                entry["forecast"] = turn.get("chosen_probability")
+                entry["decision"] = {"explanation": choice.get("explanation", "")}
+            else:
+                response = turn.get("response") or {}
+                entry["response"] = {
+                    key: response[key] for key in ("decision", "explanation") if key in response
+                }
+            histories[code].append(entry)
+        for code in histories:
+            histories[code] = histories[code][-limit:]
+    return histories

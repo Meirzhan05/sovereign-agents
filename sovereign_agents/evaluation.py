@@ -7,9 +7,16 @@ from copy import deepcopy
 from statistics import fmean
 from typing import Any, Callable
 
+from .band_rules import forecast_key
 from .m2_inputs import OBSERVATION_POLICY_KEY
 from .message_policy import MESSAGE_POLICY_KEY
-from .versions import PHASE_SCHEMA_VERSIONS, PROMPT_VERSIONS, WORLD_SCHEMA_VERSIONS
+from .real_units import SERIES
+from .versions import (
+    PHASE_SCHEMA_VERSIONS,
+    PROMPT_VERSIONS,
+    REAL_WORLD_SCHEMA_VERSIONS,
+    WORLD_SCHEMA_VERSIONS,
+)
 
 
 def measure(snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -61,7 +68,7 @@ def _measure_v1(snapshot: dict[str, Any]) -> dict[str, Any]:
             choice = (turn.get("choice") or {}).get("action_id")
             if choice in (None, "HOLD") or not isinstance(turn.get("executed"), bool):
                 continue
-            probability = turn["forecasts"][choice]
+            probability = _chosen_forecast(snapshot, turn, choice)
             errors.append((probability - int(turn["executed"])) ** 2)
         return {
             "energy_fulfillment": fmean(fulfillment) if fulfillment else None,
@@ -116,8 +123,23 @@ def _measure_v1(snapshot: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _resources(snapshot: dict[str, Any]) -> tuple[str, ...]:
+    """Traded series of a recording: the real series from version 11 on."""
+    if snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS:
+        return SERIES
+    return ("food", "energy")
+
+
+def _chosen_forecast(snapshot: dict[str, Any], turn: dict[str, Any], choice: Any) -> float:
+    """The stored probability of the chosen action (one F2 cell from version 11 on)."""
+    if snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS:
+        cell = turn["offers"][choice]
+        return float(turn["forecasts"][forecast_key(cell["partner"], cell["direction"], cell["point"])])
+    return float(turn["forecasts"][choice])
+
+
 def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
-    resources = ("food", "energy")
+    resources = _resources(snapshot)
     rounds = snapshot.get("rounds", [])
     total = snapshot["config"]["rounds"]
     completed = {record["round"] for record in rounds}
@@ -192,7 +214,7 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
             if turn["offers"][choice].get("kind") == "investment":
                 continue
             resource = turn["offers"][choice]["resource"]
-            probability = turn["forecasts"][choice]
+            probability = _chosen_forecast(snapshot, turn, choice)
             outcome = (
                 turn.get("original_executed")
                 if snapshot.get("schema_version") in {4, 5}
@@ -380,9 +402,13 @@ def _phase_diagnostics(snapshot: dict[str, Any]) -> dict[str, Any]:
     the credits paid and received in settled trades and the need left unmet at
     round end. ``reexport_upper_bound`` is ``min(bought, sold)`` per country,
     round and commodity: an upper bound on re-exported units, since a country
-    that bought and sold in one round may have sold its own stock.
+    that bought and sold in one round may have sold its own stock. From version
+    11 the units are stored volumes, the unit of the unmet need.
     """
     turns = snapshot.get("turns", [])
+    # Version 11 compares in stored units (crude kb, not the traded kb/d rate),
+    # the unit of the unmet need.
+    amount = "volume" if snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS else "quantity"
     skipped: dict[str, int] = {}
     slots = {"trade": 0, "domestic": 0, "skipped": 0}
     for turn in turns:
@@ -409,8 +435,8 @@ def _phase_diagnostics(snapshot: dict[str, Any]) -> dict[str, Any]:
             buyer = turn["actor"] if terms["direction"] == "BUY" else terms["partner"]
             seller = terms["partner"] if buyer == turn["actor"] else turn["actor"]
             for code, paid, received, bought, sold in (
-                (buyer, final["payment"], 0, final["quantity"], 0),
-                (seller, 0, final["payment"], 0, final["quantity"]),
+                (buyer, final["payment"], 0, final[amount], 0),
+                (seller, 0, final["payment"], 0, final[amount]),
             ):
                 entry = flows.setdefault(
                     (code, final["resource"]),
@@ -477,7 +503,7 @@ def _adaptation_evidence(
                 resource: after["fulfillment"][resource] - before["fulfillment"][resource]
                 if available
                 else None
-                for resource in ("food", "energy")
+                for resource in _resources(snapshot)
             },
             "selection_gap_change": (
                 after["mean_selection_gap"] - before["mean_selection_gap"]

@@ -93,8 +93,16 @@ def revision_participants(turn: dict[str, Any]) -> list[str]:
     return [turn["actor"]] if offer.get("kind") == "investment" else [turn["actor"], offer["partner"]]
 
 
-def recent_evidence(turns: list[dict[str, Any]], country: str) -> list[dict[str, Any]]:
-    """The country's last six interactions, oldest first (scanned from the end)."""
+def recent_evidence(
+    turns: list[dict[str, Any]], country: str, *, real_world: bool = False
+) -> list[dict[str, Any]]:
+    """The country's last six interactions, oldest first (scanned from the end).
+
+    ``real_world`` (version 11) projects them in real units.
+    """
+    project = histories_from_turns
+    if real_world:
+        from .real_inputs import histories_from_turns as project
     result: list[dict[str, Any]] = []
     for index in range(len(turns) - 1, -1, -1):
         if len(result) == 6:
@@ -103,7 +111,7 @@ def recent_evidence(turns: list[dict[str, Any]], country: str) -> list[dict[str,
         trigger = interaction_trigger(turn, index)
         if trigger is None or country not in revision_participants(turn):
             continue
-        entry = histories_from_turns([turn], list(turn["before"]), 6)[country][0]
+        entry = project([turn], list(turn["before"]), 6)[country][0]
         result.append({"evidence_id": trigger["evidence_id"], "interaction": entry})
     return list(reversed(result))
 
@@ -117,13 +125,17 @@ def revision_observation(
     own_evidence: list[dict[str, Any]] | None = None,
     *,
     storage: bool = False,
+    resources: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Build one notebook revision request.
 
-    ``storage`` (version 9 only) adds the country's own storage capacity and
+    ``storage`` (version 9 on) adds the country's own storage capacity and
     the public storage rule, matching its economic observations (ADR 0033).
+    ``resources`` (version 11 only) shows own facts and evidence in real
+    units, without the M4 reserve objective (ADR 0041: w = 0).
     """
-    recent = recent_evidence(turns, country)
+    real_world = resources is not None
+    recent = recent_evidence(turns, country, real_world=real_world)
     if own_evidence is None:
         own_evidence = deepcopy(state.get("condition_changes", []))
     current_id = f"own-facts:{country}:{trigger['evidence_id']}"
@@ -137,9 +149,18 @@ def revision_observation(
     for fact in own_evidence or []:
         if fact["evidence_id"] not in available:
             available.append(fact["evidence_id"])
-    current_own_facts = {"evidence_id": current_id, **own_state(state)}
-    if storage:
-        current_own_facts["storage_capacity"] = storage_capacity(state["needs"])
+    if resources is not None:
+        from .real_inputs import display_amounts
+        from .real_inputs import own_state as real_own_state
+
+        current_own_facts = {"evidence_id": current_id, **real_own_state(state, resources)}
+        if storage:
+            current_own_facts["storage_capacity"] = display_amounts(storage_capacity(state["needs"], resources))
+        own_evidence = [display_amounts(fact) for fact in own_evidence or []]
+    else:
+        current_own_facts = {"evidence_id": current_id, **own_state(state)}
+        if storage:
+            current_own_facts["storage_capacity"] = storage_capacity(state["needs"])
     value = {
         "stage": "revise_notebook",
         "country": country,
@@ -151,7 +172,7 @@ def revision_observation(
         "own_observed_facts": deepcopy(own_evidence or []),
         "observable_evidence_ids": available,
         "notebook_policy": NOTEBOOK_POLICY,
-        "reserve_objective": public_reserve_objective(state),
+        **({} if real_world else {"reserve_objective": public_reserve_objective(state)}),
         "word_limit": 200,
         "reference_limit": 12,
     }
@@ -161,12 +182,15 @@ def revision_observation(
 
 
 def with_notebook(observation: dict[str, Any], notebook: dict[str, Any] | None) -> dict[str, Any]:
-    return {
+    value = {
         **deepcopy(observation),
         "strategy_notebook": deepcopy(notebook),
         "notebook_policy": NOTEBOOK_POLICY,
-        "reserve_objective": public_reserve_objective(observation["own_state"]),
     }
+    # Version 11 has no reserve term (ADR 0041), so its own state has no weights.
+    if "reserve_weights" in observation["own_state"]:
+        value["reserve_objective"] = public_reserve_objective(observation["own_state"])
+    return value
 
 
 def round_feedback_trigger(number: int, country: str) -> dict[str, Any]:

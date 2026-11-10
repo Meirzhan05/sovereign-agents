@@ -25,15 +25,19 @@ import re
 from copy import deepcopy
 from typing import Any, NoReturn
 
-from .config import M4PhasesEpisodeConfig, config_from_dict
+from .config import M4PhasesEpisodeConfig, RealWorldEpisodeConfig, config_from_dict
 from .contracts import ModelFailure, ModelResult, Usage
 from .episode import EpisodeController
 from .m1_inputs import _exact
 from .message_policy import MESSAGE_POLICY_KEY, MESSAGE_POLICY_VERSION
 from .phases import iterate_slots, phase_order
-from .versions import PROMPT_VERSIONS
+from .versions import M4_PROMPT_KEYS, PROMPT_VERSIONS
 
 SCHEMA_VERSION = 10
+# Version 11 (Milestone 6) keeps the commodity phases and is validated the
+# same way: by replay through the engine plus engine-independent checks.
+REAL_WORLD_SCHEMA_VERSION = 11
+SCHEMA_VERSIONS = (SCHEMA_VERSION, REAL_WORLD_SCHEMA_VERSION)
 _STAGES = ("forecast", "select", "respond", "revise_notebook")
 _SAFE_FAILURE_MESSAGE = "Model request failed safely."
 # Metadata a resume may add at a request boundary; validated by the caller's
@@ -322,22 +326,27 @@ def _replay(snapshot: dict[str, Any], config: M4PhasesEpisodeConfig) -> None:
 def _check_shape(snapshot: Any) -> M4PhasesEpisodeConfig:
     if not isinstance(snapshot, dict) or type(snapshot.get("schema_version")) is not int:
         _fail("is not an object")
-    if snapshot["schema_version"] != SCHEMA_VERSION:
+    version = snapshot["schema_version"]
+    if version not in SCHEMA_VERSIONS:
         _fail("schema version is invalid")
     raw = snapshot.get("config")
     config = config_from_dict(raw) if isinstance(raw, dict) else None
-    if not isinstance(config, M4PhasesEpisodeConfig) or not _exact(config.as_dict(), raw):
+    if (
+        not isinstance(config, M4PhasesEpisodeConfig)
+        or isinstance(config, RealWorldEpisodeConfig) != (version == REAL_WORLD_SCHEMA_VERSION)
+        or not _exact(config.as_dict(), raw)
+    ):
         _fail("configuration is invalid")
     metadata = snapshot.get("metadata")
     if not isinstance(metadata, dict):
         _fail("metadata is invalid")
     for key, expected in {
-        "config_version": SCHEMA_VERSION,
+        "config_version": version,
         "rules_version": "M4",
-        "observation_version": SCHEMA_VERSION + 1,
-        "schemas_version": SCHEMA_VERSION,
-        "action_version": SCHEMA_VERSION,
-        "prompt_version": PROMPT_VERSIONS["M4-phases"],
+        "observation_version": version + 1,
+        "schemas_version": version,
+        "action_version": version,
+        "prompt_version": PROMPT_VERSIONS[M4_PROMPT_KEYS[version]],
     }.items():
         if not _exact(metadata.get(key), expected):
             _fail(f"metadata {key} is invalid")
