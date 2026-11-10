@@ -1,0 +1,373 @@
+# Open owner decisions before stage 2 and the holdout runs
+
+**Date:** November 10, 2026. **Status:** a list, not a decision. Nothing here is
+decided. It collects every open owner choice that blocks Milestone 3's stage 2
+(holdout plan, Section 7, TM6) or the holdout runs, from `STATUS.md`, the plan, the
+research records, `holdout_scoring/README.md` and the Fine-Tuning Roadmap's "Open
+decisions" table (read November 10).
+
+Each item gives:
+- **Where:** where the choice is recorded;
+- **Options:** the options as recorded there;
+- **Recommended:** the recorded recommendation, or "none recorded";
+- **Blocks:** what waits on it.
+
+Sections A and B are owner choices. Section C lists work that also blocks the runs but
+is not an owner choice, so it is not mistaken for one.
+
+## Summary
+
+| # | Decision | Blocks | Recommended |
+|---|---|---|---|
+| A1 | Confirm plan 2.7's engine column, and M1–M4 | Stage 2 (2.7, 1.1g) | Column as is; M1(a), M2(a), M3 wording, M4(a) |
+| A2 | Six quote deviations in the event texts | Stage 2 (event-text freeze) | None recorded |
+| A3 | Seven added measure types | Stage 2 (event-text freeze) | None recorded |
+| A4 | Effects reported on the page's own date (H1 v2, H4) | Stage 2 (event-text freeze) | None; the draft keeps them |
+| A5 | H2's text: keep or restore "impartially" | Stage 2 (event-text freeze) | None recorded |
+| A6 | The second reader, and freezing the event-text file | Stage 2 | — (owner's step) |
+| A7 | UANI method notes | Stage 2 (6b step 1) | Not option 3; no choice between 1 and 2 |
+| A8 | UANI vintage access route | Stage 2 (6b step 1) | None recorded |
+| A9 | UANI licence judgment or permission | Stage 2 (6b step 1); ME2's secondary | Ask UANI (the "safe route") |
+| A10 | EIA SHIP Act report record | Stage 2 (6b step 1) | — (a record to make) |
+| A11 | Conversion factors F1, F2, F4 and acceptance | Stage 2 (1.0); the engine's units | 7.32 one factor; one gas factor; EI 40 MJ/m³ |
+| A12 | Freeze the known-events list, and when | Stage 2 (6a step 6); event scores | TM6: before any run |
+| A13 | H2's anticipation label (and other "may prefer" labels) | Stage 2 (labels in 3.3) | H2: "partly anticipated" suggested; table keeps "surprise" |
+| A14 | R7/R9 search-snippet exposure | Stage 2 (TM6 blinding record) | None recorded |
+| A15 | GIIGNL's 2023 LNG share for R7/R9 | 2.7 (would change R7/R9 to enforced) | Rule as written: does not count |
+| A16 | PSD bulk-file download record | Stage 2's "nothing downloaded" statement | None recorded |
+| A17 | Rule for an empty simulated import | C1, C2 (scorer) | None recorded |
+| A18 | `holdout_scoring` readings 2–15 | C1, C2 and secondaries (scorer) | The readings as written |
+| B1 | Trade-table flags (PR #66) and missing cells | Engine inputs, so the runs | A proposal per flag |
+| B2 | Source for Russia's and Iran's 2025–2026 energy trade | Engine inputs, so the runs | None recorded |
+| B3 | Training recipe and the Q&A system turn | Country adapters, so the runs and the adapter probes | None recorded |
+| B4 | Neutral corpus: match topic shares or tags only | Neutral adapter, so the runs | None recorded |
+
+## A. Milestone 3, stage 2
+
+### A1. Plan 2.7's "Engine (ADR 0042)" column
+
+- **Where:** `docs/research/stage2-engine-column-check.md` (this PR); plan 2.7; ADR
+  0042, Decision 6.
+- **Options:** confirm the column row by row as it stands. Then decide four points the
+  check found:
+  - **M1.** H4 "as H1" also limits world-market LNG, which H4 does not score, inside
+    H3's W→CN LNG post-window. (a) Keep crude and LNG, and add a 1.1(e) note; (b)
+    crude only.
+  - **M2.** T7 and S8 count in 1.1(g) on IR→CN crude while H1/H2 close the link. (a)
+    Exclude them from 1.1(g); (b) keep them, labeled "rule-driven", and report them
+    apart; (c) no change.
+  - **M3.** S4 and S5 are never shown (no dated page). Change the column's wording to
+    say so.
+  - **M4.** R10 and R7/R9 have the same April–June window on RU→CN LNG. (a) One
+    compliance change for all three; (b) keep R10 separate, with a note.
+- **Recommended:** the column as is; M1 (a), M2 (a), M3's wording, M4 (a).
+- **Blocks:** stage 2's 2.7 confirmation; the 1.1(g) code (not built yet).
+
+### A2. Six quote deviations (event texts)
+
+- **Where:** `tradeflows/holdout_event_texts.json`, `deviations_pending`;
+  `docs/research/event-texts-second-reader-checklist.md`, "Owner decisions" 1.
+- **Options**, for each of T2, T4, T6, H1 v1, H1 v2 and H4:
+  - accept the text with no quote (a recorded deviation from ADR 0044);
+  - allow a longer text;
+  - allow a clause instead of a whole sentence;
+  - drop a part.
+
+  For T6, dropping the executive-order part would let a 16-word fact-sheet sentence
+  fit.
+- **Recommended:** none recorded.
+- **Blocks:** the event-text freeze (3.7; TM6 stage 2).
+
+### A3. Seven added measure types
+
+- **Where:** checklist, "What the file holds" and "Owner decisions" 2;
+  `tradeflows/event_texts.py`, `MEASURES`.
+- **Options:** accept the seven types the template adds to ADR 0044's seven, or revise
+  them:
+  - tariff reduction;
+  - sanctions package;
+  - reimposition of sanctions;
+  - purchase commitment;
+  - blockade;
+  - shipping disruption;
+  - membership change.
+
+  Changing them changes the template, so every text must be re-rendered.
+- **Recommended:** none recorded. The second reader checks them as item G8.
+- **Blocks:** the event-text freeze.
+
+### A4. Effects reported on the page's own date
+
+- **Where:** checklist, "Owner decisions" 3. Plan 3.7 (re-freeze 1) forbids "later
+  effects".
+- **Options:**
+  - keep H1 v2's "reduced flows" and H4's "near-standstill", as effects the page
+    reports on its own date;
+  - drop them.
+- **Recommended:** none recorded. The draft keeps them.
+- **Blocks:** the event-text freeze.
+
+### A5. H2's text: "impartially"
+
+- **Where:** checklist, H2 row.
+- **Options:** keep the draft without CENTCOM's word "impartially", or restore it.
+- **Recommended:** none recorded.
+- **Blocks:** the event-text freeze.
+
+### A6. The second reader and the freeze
+
+- **Where:** checklist, items 1–4 and "Freezing"; plan 3.7 and TM6.
+- **Options:** who the second reader is, and when the file is frozen. Freezing is the
+  owner's decision, made once every text is `checked` and A2–A5 are settled.
+- **Recommended:** —.
+- **Blocks:** stage 2; any holdout run. Every text is `not checked` and `frozen` is
+  empty.
+
+### A7. UANI method notes
+
+- **Where:** `docs/research/uani-tanker-tracker-source-record.md`, "Method notes".
+- **Options:**
+  1. Read the method text from the archived tracker page through a filter that drops
+     every line with a digit or a volume word. This needs the owner's explicit approval
+     under TM6, since the page is a data view.
+  2. Ask UANI for a methodology note.
+  3. Record the method at stage 3. This would be a deviation from TM6.
+- **Recommended:** not option 3. No choice is recorded between 1 and 2. Option 1 is "the
+  only way found to record the method at stage 2". Option 2 depends on a reply.
+- **Blocks:** 6(b) step 1; stage 2.
+
+### A8. UANI vintage access route
+
+- **Where:** UANI record, "Still to do".
+- **Options:** Wayback copies, or a copy saved by the owner in a browser. Fixed before
+  any run. The download date itself is set at stage 3.
+- **Recommended:** none recorded.
+- **Blocks:** 6(b) step 1; stage 3's download.
+
+### A9. UANI licence judgment
+
+- **Where:** UANI record, "What this means for the study".
+- **Options:**
+  - judge that using monthly figures for non-commercial research fits the terms;
+  - ask UANI for written permission;
+  - do not use the series. Then ME2's estimate-based crude secondary has no source.
+- **Recommended:** asking UANI is "the safe route". Until then the record recommends
+  keeping values outside git and out of exported packages, and reporting only derived
+  scores with UANI cited.
+- **Blocks:** 6(b) step 1; ME2's estimate-based crude secondary (ADR 0039's estimate
+  case).
+
+### A10. EIA SHIP Act report record
+
+- **Where:** UANI record, "Still to do"; STATUS, November 7 ("Not done (owner)").
+- **Options:** a record of its page, method and licence still has to be made. EIA's
+  reuse page puts its reports in the public domain. This is mainly a recording task,
+  listed because STATUS files it under the owner.
+- **Recommended:** —.
+- **Blocks:** 6(b) step 1. `estimate_crude.py` also needs its 2025 total
+  (`--ship-act-2025-total`) in the estimate case.
+
+### A11. Conversion factors
+
+- **Where:** `docs/research/conversion-factors-sources.md`, "Owner choices";
+  `tradeflows/units.py` (`STATUS` = proposed); PR #71, merged as Proposed.
+- **Options:**
+  - **F1:** one world crude factor, or factors by origin;
+  - **F2:** one gas factor for LNG and pipeline gas, or a separate pipeline-gas factor
+    if one can be sourced;
+  - **F4:** gas energy content: EI's 40 MJ/m³ gross, EIA's 1,036 Btu/cf, or CER's
+    1,000 Btu/cf;
+  - accept the record.
+- **Recommended:** F1 7.32 bbl/t, one factor; F2 CER's 1,379.56 m³/t for both; F4 EI's
+  40 MJ/m³ (37.912 million mmbtu per bcm).
+- **Blocks:** stage 2 (plan 1.0); the real-unit engine's units and gas payments (ADR
+  0041).
+
+### A12. The known-events list
+
+- **Where:** plan TM6 (stage 2) and 6(a) steps 1–6; 7.2, "The list is not frozen";
+  Roadmap ("Freeze the known-events list": after the adapter probes and the second
+  reader's check).
+- **Options:**
+  - freeze before any holdout run, as TM6 requires. This waits for the hand-graded
+    adapter probes (6a step 1), and the adapters do not exist yet;
+  - TM6's alternative: freeze after the runs but before any trace is opened, as 6(a)
+    step 6 allows. Then no trace is opened, and the scoring vintage is not downloaded,
+    until the list is committed.
+- **Recommended:** TM6, before any run. The alternative is "acceptable if the probes
+  delay the runs".
+- **Blocks:** stage 2; the event pools of 1.1(e)–(g). The training-data scans behind it
+  are done, with gaps stated in 7.2.
+
+### A13. Anticipation labels
+
+- **Where:** STATUS, November 8 ("Not done here"); event table, `anticipation`;
+  `docs/research/probe-results/2026-11-05-advance-signals-2025-sources-us-china-iran.md`.
+- **Options:**
+  - **H2:** keep "surprise" (the table and the November 3 label), or "partly
+    anticipated" (the November 5 suggestion, "borderline surprise"). Partly
+    anticipated events are reported as anticipated (owner, November 3), so this moves
+    H2 between groups. Its S8–H2 cluster is overlapping, so secondary only.
+  - **Smaller "may prefer" notes** in the same file, none changing a group:
+    - T6, T9 and H3: "surprise" suggested, the owner "may prefer" partly anticipated.
+      Each is surprise in the table;
+    - T7: anticipated suggested, the owner may keep "partly"; the table has partly;
+    - S8: anticipated suggested, "borderline partly"; the table has partly.
+- **Recommended:** H2: "partly anticipated" was suggested; nothing is decided. For the
+  rest, the table follows the suggestions or the partly note.
+- **Blocks:** the anticipated/surprise split (3.3 step 5; 7.2), fixed at stage 2.
+
+### A14. The R7/R9 search-snippet exposure
+
+- **Where:** `docs/research/r7-r9-short-term-share-search.md`, "How the search was
+  done" and "For the owner" 3; STATUS, November 8.
+- **What happened:** a subagent's search tool showed 2024 spot shares from 2025
+  publications, and 2025–2026 statements on Russian LNG, in result summaries. They were
+  not opened, recorded or used. The main session did not see them.
+- **Options:** none are recorded. By analogy with A16:
+  - (a) keep the record and take no other action;
+  - (b) also flag RU→CN LNG and pipeline gas in the results as exposed;
+  - (c) another rule.
+- **Recommended:** none recorded.
+- **Blocks:** stage 2's blinding statement (TM6).
+
+### A15. GIIGNL's 2023 LNG share for R7 and R9
+
+- **Where:** the R7/R9 search record, "For the owner" 2; Roadmap; ADR 0042, Decision 6.
+- **Options:**
+  - keep the rule as written. A stated 2024 share is required, so R7 and R9 stay text
+    only inside the window;
+  - accept a 2023 share computed from GIIGNL's June 2024 report (about 42% for the EU
+    countries it lists). That changes the rule: R7's and R9's LNG phases would be
+    enforced from April 2026 and would leave 1.1(g), and plan 2.7 would change.
+- **Recommended:** none recorded. The record says the rule as written does not count
+  it, and the Roadmap says "text only stands unless the owner accepts a 2023 share".
+- **Blocks:** A1, if accepted (the R7/R9 rows of 2.7).
+
+### A16. The PSD bulk-file download record
+
+- **Where:** plan TM6, "TM6 record: a download while choosing sources, November 5,
+  2026"; `docs/research/m6-four-commodity-sources.md`, "Blindness".
+- **Options:**
+  - (a) keep the record and read stage 2 as "no by-origin value … has been read";
+  - (b) also flag US→CN wheat in the results as exposed;
+  - (c) another rule.
+- **Recommended:** none recorded.
+- **Blocks:** stage 2's statement that no by-origin test value was downloaded.
+
+### A17. Empty simulated import
+
+- **Where:** `holdout_scoring/README.md`, reading 1 and "Not built"; STATUS, November 5
+  and 9.
+- **What happens now:** a run that imports nothing into China in a scored
+  commodity-month has no share. Every comparison touching that cell is reported "not
+  computed".
+- **Options:**
+  - drop the cell from every side and run;
+  - give the empty run all-zero shares.
+
+  Re-freeze 1's RF1, the consumable stock reset to zero in re-anchored mode, removed
+  the main cause in C1/C2's mode, but not the case itself.
+- **Recommended:** none recorded.
+- **Note:** the README asks for the rule "before stage 1 closes". Stage 1 closed
+  November 5, so the rule would now be a dated clarification of C1/C2's computation.
+  It is not a new measure.
+- **Blocks:** C1 and C2, whenever a run imports nothing in a scored cell.
+
+### A18. `holdout_scoring` readings 2–15
+
+- **Where:** `holdout_scoring/README.md`, "Readings this package had to make". On
+  November 5 STATUS counted "ten more readings" (then 2–11). Readings 12–15 were added
+  since.
+- **Options:** confirm each reading, or change it:
+  - 2: 1.4(b) withholds C2's claim;
+  - 3: between-run SD with ddof 1;
+  - 4: the sign condition on point differences, with a zero failing it;
+  - 5: percentile intervals;
+  - 6: versions bootstrapped separately with the same seed;
+  - 7: C1 cells without a comparator share leave C1 only;
+  - 8: undeclared missing references are an error;
+  - 9: the merged link's exclusions;
+  - 10: log score clipping at [0.01, 0.99];
+  - 11: ME8's "rule after window start" pool;
+  - 12: seasonal needs `R(t−12)`;
+  - 13: TM2's rule keeps R9 available. The alternative is TM2's effects list, which
+    makes R9 unavailable by listing `R9-RUCN-pipe` in `unavailable_clusters`;
+  - 14: ME2's estimate-based range;
+  - 15: the two-month comparison for every condition and mode.
+- **Recommended:** the readings as written. The scorer follows the rule in 13.
+- **Blocks:** C1, C2 and the secondaries as computed. Reading 13 decides whether one
+  clean cluster (R9 on pipeline gas) is scored.
+
+## B. The holdout runs' inputs and models
+
+These are not stage-2 items in TM6's list, but no holdout run can start without them.
+
+### B1. Trade-table flags (PR #66) and missing cells
+
+- **Where:** `docs/research/m6-four-commodity-sources.md`, "Flags for the owner" and
+  "Next steps"; STATUS, "Four-commodity trade tables"; Roadmap.
+- **Options**, each with a proposal in the sources record. The rows stay as they are
+  until decided:
+  - Iran's LNG exports: replace them with the partner mirror in every year;
+  - Iran's pipeline-gas imports: use OPEC's bulletin in every year;
+  - Iran's 2018 pipeline-gas exports (40 t against 12.3 bcm);
+  - Russia's pipeline gas 2010–2015: use the bulletin for those years too;
+  - PSD months to December 2024 from a 2024/25 marketing year (44 rows): options are on
+    the rows;
+  - China's wheat from 2025, "wheat and wheat flour": adjust or not. No flour factor is
+    applied.
+
+  The Roadmap adds the 14 cells still missing to 2024.
+- **Recommended:** the proposal under each flag.
+- **Blocks:** the engine's input series (ADR 0043: supply and need from lagged real
+  totals); the warm-up and development windows.
+
+### B2. Russia's and Iran's 2025–2026 energy trade
+
+- **Where:** m6 sources record, "Next steps"; STATUS, "Missing from 2025" (300 of 800
+  cells).
+- **Options:** labeled unofficial sources (tanker tracking, company reports), or
+  another route. OPEC's 2026 bulletin covers 2025 but holds crude exports by
+  destination, so it waits for stage 3 (TM6).
+- **Recommended:** none recorded. The record says the candidates "would need labels
+  and an owner decision".
+- **Blocks:** Russia's and Iran's supply and need in every holdout round (ADR 0043).
+
+### B3. Training recipe and the Q&A system turn
+
+- **Where:** STATUS, "Training recipe trial (Milestone 7)"; Roadmap.
+- **Options:**
+  - the recipe from the November 5–6 trial. Rank 64 at 4e-4 had the lowest loss after
+    two passes, on one seed, and the record calls the gaps small;
+  - what the Q&A examples' system turn holds (`corpus.qa_system_prompt`).
+- **Recommended:** none ("No recipe is chosen; the owner chooses").
+- **Blocks:** the country adapters, and so the country condition's runs and the
+  hand-graded adapter probes behind A12.
+
+### B4. Neutral corpus
+
+- **Where:** STATUS, "Corpus review fixes, phase1-v6"; Roadmap.
+- **Options:** match the country corpora's topic shares, or only their topic tags (as
+  now).
+- **Recommended:** none recorded.
+- **Blocks:** the neutral adapter, and so the neutral condition's runs (C2).
+
+## C. Also blocking the runs, but not owner choices
+
+Listed so they are not mistaken for open decisions:
+- the engine build for ADRs 0041–0045 (a new configuration version), with its rule
+  table (ADR 0042, Decision 5);
+- sources still to find:
+  - Russia's crude discount `δ`, and a page supporting Iran's closed crude row to `W`
+    (both ADR 0042);
+  - the band width's pre-May-2022 source (ADR 0041);
+  - storage figures (ADR 0045, `docs/research/m6-storage-capacity-sources.md`);
+- TM1's other 2026 texts: prompts, observation templates, rule and friction text, and
+  adapter recipes. Not written yet;
+- in `holdout_scoring`:
+  - the trace exporter;
+  - 1.1(e)'s response statistic;
+  - the σ_L, 1.1(f) and 1.1(g) windows, with 1.1(g)'s per-link R7/R9 dates;
+- the rule table's check of T6's rate rows against MOF's notices (engine-column check,
+  N5).
