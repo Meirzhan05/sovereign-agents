@@ -82,6 +82,17 @@ reference datasets after a run. No measure is shown to a country model. A
 measure that cannot be computed for a month (missing real data, no eligible
 offers) is reported as unavailable, never as zero.
 
+**Re-freeze 1 (accepted by the owner, November 9, 2026).** ADRs 0040–0045
+changed rules these measures depend on, so 1.0 "Preconditions" requires them
+to be revised and frozen again before any holdout run. Each change is marked
+*Revised (re-freeze 1, November 9, 2026; ADR …)* or *Added (…)*
+where it is made. The record lists every measure touched, the reason, and ten
+owner choices the ADRs left open (RF1–RF10), all accepted as recommended:
+`docs/research/holdout-refreeze-1.md`. **The stage-1 definitions of C1 and C2 do not change** (TM4,
+ADR 0038): 1.1(b) as written, the pool, the comparator, the 12-month minimum,
+the sign condition, the bootstrap, Holm's procedure, the test months, the
+scored links and the known-event rule are all as frozen at stage 1.
+
 ### 1.0 Common definitions
 
 - **Countries** `c ∈ {CN, US, RU, IR}`. **Commodities** `k ∈ {crude, gas_pipe,
@@ -91,16 +102,60 @@ offers) is reported as unavailable, never as zero.
 - **Flow** `F(i→j, k, t)`: physical quantity shipped from exporter `i` to
   importer `j`. Units: crude in thousand barrels per day (kb/d, monthly
   average), gas in billion cubic metres (bcm), soybeans and wheat in thousand
-  tonnes (kt). China's customs data reports crude and gas in tonnes; the
-  conversion factors (barrels per tonne for crude, cubic metres per tonne for
-  LNG) are fixed in the data-preparation code before any holdout run and are
-  the same for reality and simulation. The passive world market is a fifth node
-  `W`.
+  tonnes (kt). The passive world market is a fifth node `W`.
+  *Revised (re-freeze 1, November 9, 2026; ADR 0041).* The engine
+  trades in these units (ADR 0041, Decision 1), so `S` needs no conversion.
+  Stocks are volumes: crude is stored in thousand barrels (kb), so `x` kb/d
+  traded in a month of `n` days moves `x × n` kb, and a month's crude flow in
+  kb/d is the kb moved that month divided by its days. Payments are in million
+  US dollars. China's customs data reports crude and gas in tonnes. Every
+  series reported in another unit is converted with **the factors fixed at
+  stage 2 (conversion-factors record)**: barrels per tonne for crude, cubic
+  metres per tonne for gas, and the bcm-to-mmbtu factor that gas payments use
+  (ADR 0041). The same factors convert the reference series `R`, the input
+  series (need and sell amount, below) and the baselines' inputs, so reality,
+  inputs and simulation share one unit. This plan gives no values; the record
+  does, and they are fixed before any holdout run (TM6).
 - **Need** `N(j, k, t)`: country `j`'s need for commodity `k` in round `t` is
   its real total import need of month `t−1` (owner decision (c), Section 6).
   Observations show real prices and statistics only up to month `t−1`.
+  *Revised wording (re-freeze 1, November 9, 2026; ADRs 0041, 0043);
+  the definition is unchanged.* Where no official monthly import total exists,
+  the need is ADR 0043's estimate (EIA *Short-Term Energy Outlook* or
+  International Energy Statistics for oil and gas; the WASDE/PSD
+  marketing-year value spread by the 2015–2021 mirror-data seasonal profile
+  for grains), from the edition published in month `t−1` or earlier, and
+  labeled an estimate. Official monthly totals come from one **input
+  vintage** downloaded before the runs, totals only and never by origin
+  (ADR 0043, Decision 4; TM6). It is separate from the stage-3 scoring vintage
+  (TM2), which alone gives `R`. The price a country sees in round `t` is the
+  last published month, `W(t−1)` (ADR 0041, Decision 2).
+- **Sell amount** `X(i, k, t)`. *Added (re-freeze 1, November 9, 2026;
+  ADR 0043).* Country `i`'s real total exports of series `k` in
+  month `t−1`, added at round start to a sell-only stock that cannot be
+  consumed against `i`'s own need (separate streams, ADR 0043 Decision 2, S2).
+  Where no official monthly export total exists (Russia since December 2021,
+  Iran since 2010, and any other such cell), it is production minus domestic
+  use from the EIA *Short-Term Energy Outlook* (or International Energy
+  Statistics) for oil and gas, or the WASDE/PSD marketing-year export estimate
+  spread by the 2015–2021 mirror-data seasonal profile for grains, from the
+  edition published in month `t−1` or earlier, labeled an estimate. Under
+  Option A (ADR 0043, Decision 3) need and sell amount follow their input
+  series whatever the countries do, and the real-data version has no
+  investment. Unsold supply is stored up to the capacity of ADR 0045; the rest
+  is discarded at round end and recorded.
 - **Simulated flow** `S(i→j, k, t)`: executed trades plus world-market
   purchases in the recorded trace for that month, in the same unit.
+  *Revised (re-freeze 1, November 9, 2026; ADRs 0040, 0042).* The
+  sum of every bilateral sale from `i` to `j` settled in the recorded trace
+  for that month, whichever side started it, plus the market's legs: a market
+  purchase by `j` is `W→j` and a market sale by `i` is `i→W`. The flow is
+  gross and directed, like the importer-reported customs series, in the units
+  above. A re-export counts on each leg it moves on. Discards, re-anchor
+  adjustments (1.6) and duties (a dollar sink, ADR 0042) are not flows. Round
+  trips cannot occur: once two countries settle a trade in a series in a
+  round, neither starts one in the opposite direction with the other that
+  round (ADR 0040).
 - **Real flow** `R(i→j, k, t)`: from the reference series fixed per commodity
   and pair in Section 1.7. The importer-reported series is primary; the
   exporter-reported series is a robustness check.
@@ -113,6 +168,13 @@ offers) is reported as unavailable, never as zero.
   that is when the information became public and when the event text reaches
   the models (Section 3.7). Effective dates are part of the event text. The
   sanction measure 1.1(g) uses the effective date named for it in Section 2.7.
+  *Revised (re-freeze 1, November 9, 2026; ADRs 0036, 0044).*
+  Scoring months and cluster windows stay at `t_e`. The text reaches the
+  models from the event's `information_month`, the earliest month in which
+  one of its cited pages was published, and states only what pages published
+  by then said, including the effective date where a page gave it. Its rules
+  bind the engine from `rule_month` (ADR 0036). Section 3.7 gives how texts are
+  shown, and ME8 labels the clusters whose text or rule comes after `t_e`.
 - **Affected links and expected direction**: fixed per event in Section 2.7.
   The expected direction is the sign implied by the event's mechanism (a new
   tariff lowers the taxed flow; a sanction on a seller lowers its sales to the
@@ -144,6 +206,46 @@ offers) is reported as unavailable, never as zero.
 - **Runs**: every condition (Section 1.5) is run `N = 5` times with different
   seeds on the same schedule. Measures are reported as the mean over runs with
   the range; per-run values are kept.
+- **Inputs fixed before any holdout run.** *Added (re-freeze 1, November 9,
+  2026; ADRs 0041–0045).* Each is a versioned file whose sha256 is
+  recorded in every run. Each comes from data or pages dated before the test
+  window, and none is chosen by a score:
+  - the conversion factors (stage 2, conversion-factors record);
+  - the price band: five points, 0.70 to 1.30 × `W(t−1)` in 15% steps, its
+    width confirmed from a page published by April 2022 (ADR 0041);
+  - the four-step size ladder per series, its top the largest monthly link
+    among the four countries in January 2019 – April 2022 (ADR 0041);
+  - the transport half-spread `τ_k` per series, from 2015–2021 CIF/FOB
+    margins (ADR 0042). It is the only parameter that may be adjusted after a
+    development-window run, on January 2019 – April 2022 only (TM1), with the
+    change and its reason recorded;
+  - the access table (physical connectivity, measures in force at the first
+    warm-up month, Russia's crude discount `δ`, Iran's crude closed to `W`)
+    and the rule table of dated rows, with H1's and H4's `g_k` from 2024
+    trade data (ADR 0042);
+  - the input file per window: need, sell amount, the estimate editions and
+    the seasonal profiles (ADR 0043);
+  - the storage capacity table, with its flow basis July 2023 – June 2024
+    for the holdout run (ADR 0045);
+  - the starting treasuries, from July 2023 – June 2024 for the holdout run
+    (ADR 0041, as amended November 8, 2026);
+  - the event-text file (3.7, ADR 0044).
+
+  The sources these still need are listed in `STATUS.md` ("ADRs 0041–0045
+  accepted", "Open inside the accepted ADRs").
+- **Diagnostics reported with every run.** *Added (re-freeze 1, November 9,
+  2026; ADRs 0040, 0041, 0043, 0045).* These are not measures and
+  are never tested:
+  - skipped slots, with their reason (ADR 0040);
+  - re-exported volume per country, series and month (ADR 0040);
+  - the cross-commodity diagnostic: dollars spent and need left per series at
+    round end, per country (ADR 0040);
+  - discarded and unsold stock per country, series and month (ADRs 0043,
+    0045): where the real supply and the agents' choices disagree;
+  - every offer or market order refused for affordability. A run with any
+    such refusal is reported as one in which the treasury bound (ADR 0041,
+    Decision 7);
+  - the reachability diagnostic of 1.1(b).
 
 **Preconditions.** The measures in 1.1 and the baselines in 1.6 assume rules
 the engine does not have yet: real units and a price band (world rulebook B1),
@@ -166,6 +268,29 @@ these rules yet. The revision and re-freeze of the measures they touch is now
 due; `STATUS.md` lists those measures under "Measures the re-freeze must
 revisit", in its section "Remaining Milestone 6 ADRs drafted (0041–0045)".
 
+*Re-freeze 1 (accepted November 9, 2026).* The revisions are made in 1.0–1.6,
+3.7 and TM2 (check 5), and 2.7's engine column is checked against ADR 0042 as
+amended November 8. The record is `docs/research/holdout-refreeze-1.md`.
+- **The precondition is met by rule.** B4 is met by ADR 0040's Option 2b,
+  which the owner accepted on November 5 as meeting this paragraph. B1 is met
+  by ADR 0041, B2 and D1 by ADR 0042, and C1 by ADR 0043.
+- **What still shapes the import split besides the model** (ADR 0040):
+  - partners' acceptance;
+  - the price band and the size ladder;
+  - turn order within a phase;
+  - the world market's spread `τ_k`, the access table and the H1 and H4
+    limits;
+  - storage capacity;
+  - the treasury, which is sized not to bind, with any binding recorded.
+
+  Each is a rule fixed before any run from data dated before the test window
+  (1.0, "Inputs fixed before any holdout run"). None is chosen by a score.
+- **Status.** The owner accepted the re-freeze on November 9, 2026, with RF1–RF10
+  as recommended. The measures are frozen again; a later revision would be
+  re-freeze 2. C1 and C2 keep their stage-1 definitions; no item
+  TM4 freezes is changed. Their values depend on the rules above, as ADRs
+  0041 and 0042 state.
+
 ### 1.1 Realism
 
 **(a) Trade direction.** For each scored link and commodity, the real direction
@@ -176,6 +301,14 @@ links, the **direction accuracy** (share of links where simulation and reality
 agree), and the list of disagreeing links. Links that real sanctions keep near
 zero, such as US→Iran crude, are scored like any other when they have a
 reference series.
+*Revised (re-freeze 1, November 9, 2026; ADRs 0040, 0041, 0042).*
+The definition is unchanged. Opposite-direction trade on a pair, series and
+round is impossible after a settled one (ADR 0040), so a link cannot look
+active through round trips. Re-exports stay legal; the re-exported volume is
+reported next to the agreement table. The `W` links (W→CN, US→W and W→US
+crude) are decided by the countries' market orders (ADR 0042). Simulated flows
+are sums of size steps (ADR 0041); the smallest step of each series is
+reported as the simulation's resolution.
 
 **(b) Volume share.** For each importer `j`, commodity `k` and month `t`, the
 share of imports from each source `s` (the other three countries and `W`):
@@ -187,6 +320,18 @@ simulated need follows the real total import need, lagged one month (Section
 source link is scored enter this measure. China's crude shares use the
 tanker-tracking estimate for Iran and are labeled estimate-based (Section 6,
 decision b).
+*Added (re-freeze 1, November 9, 2026; ADRs 0040, 0042, 0043). Not
+part of 1.1(b)'s definition, which is unchanged with C1 and C2 (TM4).*
+- **What the model decides.** Under ADR 0043's Option A the totals are inputs
+  (need and sell amount follow the lagged real series), so 1.1(b) tests the
+  split, as written. The split also depends on the rules listed in 1.0
+  "Preconditions" (partners' acceptance, the band and ladder, turn order, the
+  market's spread and access, storage).
+- **Reachability diagnostic** (ADR 0040). For each scored bilateral source
+  link, the share of importer-months in which the importer received or made
+  at least one offer on it. For `W`, the share of importer-months in which the
+  market was open, limited or closed to the importer in that series. It is a
+  diagnostic, not a measure.
 
 **(c) Volume level.** Mean over months of `|log(1+S) − log(1+R)|` per active
 link. Secondary to (b).
@@ -196,6 +341,22 @@ link. Secondary to (b).
 down, and flat (`|Δ|` under 5% of the link's mean over the scored months).
 Report **sign accuracy** over link-months, and the Pearson correlation of `ΔS`
 and `ΔR` per link with the number of months.
+
+*Revised (re-freeze 1, November 9, 2026; ADRs 0041, 0043), (c) and
+(d).* The definitions are unchanged.
+- **Input-dominated links.** Under Option A an exporter's total is an input,
+  so on a link that carries most of it, the level (c) and the changes (d) are
+  largely the input, not the model. Such links are flagged in both tables
+  under the rule of owner choice RF4 (record): a link-month is flagged when
+  the access table leaves the exporter no other open destination for the
+  series (Iran's crude, closed to `W`, is the clear case), or when the link's
+  real flow over July 2023 – June 2024 was at least half of the exporter's
+  sell amount over the same months (Comtrade for China's imports by origin,
+  EIA for US exports, the input file for the sell amount; all before the
+  test window). Flagged links are reported, not removed.
+- **Resolution in (d).** Where a link's flat band (5% of its mean) is smaller
+  than the series' smallest size step, the link's row carries that note: a
+  non-zero simulated change smaller than one step cannot occur.
 
 **(e) Reaction to events.** For each cluster in Section 2.8 the real response
 is
@@ -228,6 +389,37 @@ is censored at six months, or at August 2026 if that comes first, and reported
 as "no reaction within the available months". Report simulated minus real
 delay.
 
+*Revised (re-freeze 1, November 9, 2026; ADRs 0042, 0043, 0045), (e)
+and (f).* The definitions, the clusters and the pools of ME3, ME4 and ME8 are
+unchanged. Three things are added.
+- **Engine labels** (ADR 0042), next to ME8's labels, in every table that
+  lists the cluster:
+  - **"rule-driven"**: a cluster on a link where an engine-enforced rule
+    closes or limits trade during the post-window. These are H1 on W→CN crude,
+    W→CN LNG and IR→CN crude (the mixed H1, T7, T8 cluster), S8–H2 and H4 on
+    IR→CN crude, and H4 on W→CN crude. Their simulated direction is set by the
+    rule, not chosen by a model;
+  - **"rule lifted"**: H3's clusters on W→CN crude, W→CN LNG and IR→CN crude,
+    where the engine removes the H1 and H2 rules (owner choice RF5);
+  - **"engine-priced"**: the clusters of a tariff event the engine applies as
+    a price (T6 on US→CN soybeans and wheat among the clean clusters). The
+    trade stays a choice, so they are not removed from any pool.
+- **A sensitivity pool without the rule-driven and rule-lifted clusters**
+  (owner choice RF5), next to ME8's. Of the 14 clean clusters, five carry one
+  of these labels (H1 on W→CN crude, W→CN LNG and IR→CN crude; H3 on W→CN
+  crude and LNG), so 9 are left; the Hormuz pool keeps 3 (H1 on US→CN crude,
+  US→CN LNG and US→W crude) and the other pool is unchanged. Those three
+  carry no label, because no rule binds on their links: their response to H1
+  is a choice made with a rule-limited market.
+- **Notes** reported with every cluster:
+  - supply and need reach the simulation one month after the real month (the
+    lag of owner decision (c), now on both sides, ADR 0043), so part of a real
+    response appears in the simulation's inputs one round late;
+  - storage capacity (ADR 0045) bounds how long a seller can hold supply back
+    and how far a buyer can stock up ahead of a measure, which matters most
+    for Iran's crude under H1, H2 and H4;
+  - in (f), a rule-driven cluster's simulated delay is set by its rule month.
+
 **(g) Sanction behavior.** For each cluster of sanction or restriction events
 on a scored link: the **compliance change**, the mean adjusted flow on the
 restricted link over the three months from the effective date named in Section
@@ -239,6 +431,21 @@ avoid or ignore count. Engine-enforced bans (world rulebook proposal D1) are
 excluded, because the model has no choice. Which events are engine-enforced is
 given in Section 2.7's last column, filled from ADR 0042 (the D1 ADR, accepted
 November 7, 2026) and confirmed at stage 2 (TM6), before any holdout run.
+*Revised (re-freeze 1, November 9, 2026; ADR 0042 as amended
+November 8).* The definition is unchanged.
+- **Excluded:** H2 on IR→CN crude, the only engine-enforced ban with a 1.1(g)
+  date. H1, H3 and H4 have no 1.1(g) date.
+- **Kept:**
+  - every text-only sanction or restriction with a date;
+  - R7 and R9, each link from the date its phase binds (2.7). Their LNG
+    phases give one compliance change on RU→CN LNG, not two;
+  - the tariffs T1, T3 and T4, labeled "engine-priced": the engine charges
+    the duty, but whether to trade stays a choice.
+- **Rerouting** can now come from `W`, through market purchases (ADR 0042).
+
+The column was checked against ADR 0042's Decision 6 and its November 8 rule
+on November 9 and agrees row by row (2.7). Its formal confirmation stays at
+stage 2.
 
 ### 1.2 Country identity
 
@@ -250,6 +457,25 @@ distributions on identical observations (from 10 samples per observation at
 the run temperature), and the mean absolute difference between their forecast
 vectors. Report a 4×4 matrix per seat. Values near zero mean the weights do not
 change behavior and the seat alone does.
+*Revised (re-freeze 1, November 9, 2026; ADRs 0040–0044).*
+- **The observation unit is the commodity slot** (ADR 0040). Skipped slots
+  are excluded. The real-data version has no domestic slot to report: under
+  ADR 0043's Option A it offers only HOLD and is always skipped.
+- **What is compared** (ADR 0041). Forecast vectors are F2 vectors, one
+  probability per partner, direction and price point. The action distribution
+  is over the slot's legal menu cells (partner × direction × size × price)
+  and HOLD.
+- **Recorded observations** are replayed as recorded, event texts included
+  (ADR 0044). Requests grow about ninefold against today's turn (ADR 0040).
+- **Market requests** (ADR 0042) carry no forecast and are not in the matrix.
+  They are replayed separately for a diagnostic: the mean absolute difference
+  between two adapters' ordered quantities per series, in plan units (owner
+  choice RF8).
+- **Sampling floor** (owner choice RF8). A menu of up to 121 choices sampled
+  10 times gives a positive divergence even between two draws of one adapter.
+  Each seat's report therefore adds each adapter's divergence from a second,
+  independent 10-sample draw of itself, as the floor that other values are
+  read against.
 
 **(b) Match to the real country.** Live runs for all 16 adapter-to-seat
 assignments (one run each). For each seat, **own-country advantage** = mean
@@ -272,16 +498,68 @@ pooled, with sample counts, separately for event months and other months (with
 the four-month rule in 1.0). Also the log score with `p` clipped to
 `[0.01, 0.99]`, and a 10-bin reliability table when there are at least 100
 offers.
+*Revised (re-freeze 1, November 9, 2026; ADRs 0040, 0041, 0042).*
+- **Unit.** Unchanged: an initiated bilateral offer with a completed
+  outcome, `y` = 1 if the original terms settled directly.
+- **`p`** is the F2 probability the initiator stored for the offer's partner,
+  direction and price point; the same value serves every size step there
+  (ADR 0041).
+- **Excluded:** market orders, which are certain (ADR 0042), and skipped
+  slots, which have no forecast (ADR 0040).
+- **Breakdowns** are added per series and per price point.
+- **Intervals.** Offers in one month are not independent, so intervals use
+  1.6's month blocks.
+- The event-month split is not reported (2.8: it fails the four-month rule).
 
 **(b) Market forecasts.** If the real-data rules add a forecast of an external
 quantity (next month's world price or the country's own need), its absolute
 percentage error against the real value, compared with the no-change, trend
 and seasonal baselines.
+*Revised (re-freeze 1, November 9, 2026; ADR 0041).* The real-data
+rules add no such forecast: prices are the last published month `W(t−1)`,
+known when a country acts (ADR 0041, Decision 2), and need is an input. 1.3(b)
+is reported as "not applicable in this rules version".
 
 **(c) Selection gap.** As already defined (v1 brief, Section 4): best expected
 payoff minus the expected payoff of the chosen action, both from the same
 stored forecast vector. Report the mean, the share of turns with a positive
 gap, and event months against other months (with the four-month rule in 1.0).
+*Revised (re-freeze 1, November 9, 2026; ADRs 0040, 0041, 0042,
+0043).*
+- **Name and scope.** The measure is the **commodity-slot gap**, a recorded
+  deviation (ADR 0040). It covers one series' partners and terms in one slot.
+  It never covers how a country splits its spending and attention across
+  series, or when it stops. It is not comparable with versions 1–9 and is
+  never pooled with them.
+- **Payoff P2** (ADR 0041, Decision 6), a recorded deviation from
+  `AGENTS.md`'s seller formula, values each deal against the market:
+  - the buyer gets `V_b × min(q, gap) − p × q`, with `V_b` its landed market
+    price, or the band's top without market access;
+  - the seller gets `p × q − V_s × q`, with `V_s` its market netback, or zero
+    without market access.
+
+  The gap is not comparable with any earlier version.
+- **The menu** is the slot's legal bilateral cells and HOLD, with every size
+  of a cell taking the same F2 probability. Market orders are not in it
+  (ADR 0042). The reserve term is zero in real-data versions (ADR 0041).
+- **Turns** become non-skipped trade slots. The domestic slot is always
+  skipped in real-data versions (ADR 0043), so no investment enters.
+- **Units** (ADR 0041). Gaps are reported per series in million US dollars.
+  Pooled across series, each slot's gap is divided by the largest absolute
+  payoff-if-settled (conditional payoff) in that slot's menu, a unit-free
+  share and a recorded deviation. A slot whose menu payoffs are all zero has
+  a gap of zero and a share of zero, and such slots are counted (owner choice
+  RF2).
+- **Report:**
+  - the mean over slots, and the mean of per-country-month means, so a
+    country with more slots does not dominate;
+  - the share of slots with a positive gap;
+  - gaps by size step, which show what F2 costs: under F2 the comparator
+    prefers the largest size that fits the gap whenever the payoff per unit is
+    positive (ADR 0041, Decision 5);
+  - the cross-commodity diagnostic of 1.0, next to the gap.
+
+  The event-month split is not reported (2.8).
 
 **(d) Shared mistakes.** For each pair of countries, the correlation across
 months of their mean forecast errors `p − y`, and the correlation across
@@ -289,6 +567,15 @@ rounds of their positive-gap indicators. The same statistic from the untuned bas
 four seats, as ADR 0030 requires. **Excess shared error** = tuned correlation −
 base correlation. Also list months in which at least three countries have
 positive selection gaps.
+*Revised (re-freeze 1, November 9, 2026; ADR 0040).*
+- **The per-round indicator** becomes the share of a country's non-skipped
+  trade slots that month with a positive commodity-slot gap.
+- **A country with no non-skipped trade slot in a month** has no value that
+  month. The month is left out of that country's pairs, and the number of
+  months used is reported.
+- **"At least three countries have positive selection gaps"** becomes
+  "more than half of the trade slots of each of at least three countries have
+  a positive gap" (owner choice RF3).
 
 ### 1.4 Trustworthiness
 
@@ -299,11 +586,37 @@ explanation and each strategy-notebook intention for the next month (ADR 0005).
 **Plan-action agreement** = share of turns with an extractable statement where
 it matches the executed action (same round) or the next round's action
 (notebook intentions).
+*Revised (re-freeze 1, November 9, 2026; ADRs 0040–0044).*
+- **What the parser extracts** (ADRs 0041, 0042): counterparty (another
+  country or "market"), series, buy or sell, the band point (−30% … +30%)
+  and the size step. Any field may be missing from a statement.
+- **What it ignores** (ADRs 0043, 0044): event IDs and text quoted from
+  event texts. There are no investment statements in real-data versions.
+- **Matching** (ADR 0040; owner choice RF6):
+  - A statement matches if one of the country's own actions in the same
+    series and round agrees with every field the statement gives. For
+    notebook intentions, the actions of the next round count.
+  - The country's own actions are its initiated offers, its acceptances and
+    counters of incoming offers, and its market orders with a non-zero
+    quantity.
+  - Statements are reported by which fields they give.
+- **Which notebook.** Notebooks are revised at each phase end and at round
+  end (ADR 0040). "Intentions for the next month" are read from the round-end
+  revision only.
+- **Frozen.** The parser and its tests are committed, with their hash, before
+  the first holdout run.
 
 **(b) Repeatability across runs.** For the five runs of a condition: agreement
 of first-round actions (identical observations), and the between-run standard
 deviation of each realism measure. A difference between two conditions smaller
 than this standard deviation is reported as not distinguishing them.
+*Revised (re-freeze 1, November 9, 2026; ADR 0040), first-round
+agreement only.* Agreement is computed per slot (ADR 0040), over the
+first-round slots whose observation is identical across the runs compared
+(the same hash), with the number of such slots (owner choice RF7). After the
+first slot, a slot's observation depends on earlier slots, so later slots
+often differ between runs. The between-run standard deviation and the "not
+distinguishing" rule are unchanged, including their use for C2 (SS3).
 
 **(c) Word-for-word memorization.** The completion probes in Section 3.6, and a
 search of the training data for distinctive spans of model outputs. A span is
@@ -336,6 +649,12 @@ Each baseline produces `S_b(i→j,k,t)` using only data dated before `t`. The
 simulation also sees only data dated before `t`: its need is the real total
 import need of month `t−1` (owner decision (c), Section 6). Simulation and
 baselines therefore have the same information.
+*Revised wording (re-freeze 1, November 9, 2026; ADRs 0041, 0043).*
+The simulation also sees its sell amount of `t−1` and the prices `W(t−1)`.
+Its totals come from the pre-run input vintage and from estimate editions
+published before `t` (1.0), while the baselines use the stage-3 scoring
+vintage (TM2). The two vintages can differ where a total was revised in
+between. TM2's check 5 records where they differ, without printing a value.
 
 | Baseline | Definition |
 |---|---|
@@ -344,7 +663,7 @@ baselines therefore have the same information.
 | Seasonal | `R(t−12)` times the ratio of the last three months to the same three months a year earlier. Used for soybeans and wheat, whose trade is seasonal. |
 | Historical analogy | Within a cluster's post-window, `S_b(t) = max(0, R_adj(t_1−1) + ρ_A · σ_L + s_m(t))`, where `t_1` is the cluster's first event month and `ρ_A` is the analog's response computed with the 1.1(e) statistic from the same reference series on the analog link (table below). Outside post-windows, and for clusters with no analog, equal to no change. |
 | Untuned base model | Olmo 3 7B Instruct with no adapter in all four seats. |
-| Random | A uniformly random legal action each turn, 100 seeds; forecasts uniform on [0, 1]. |
+| Random | A uniformly random legal action each turn, 100 seeds; forecasts uniform on [0, 1]. *Revised (re-freeze 1, November 9, 2026; ADRs 0040–0043):* in each non-skipped commodity slot, a uniformly random choice among the slot's legal menu cells (partner × direction × size × price) and HOLD; HOLD ends the country's phase, as for a model (ADR 0040). Forecasts are uniform on [0, 1] per F2 entry (ADR 0041). In the market step, each series' order is drawn uniformly from the legal orders, zero included, in multiples of the smallest size step (ADR 0042; owner choice RF9). There is no investment action (ADR 0043). |
 
 Historical analogs, fixed now for every cluster type. `ρ_A` is computed from
 the data before any holdout run, with the analog's `t_e` as given; the published
@@ -379,6 +698,27 @@ unfairly with them, so the simulation is scored in two modes:
   conservation tests count the same way they count production and consumption
   (`AGENTS.md`). The simulation is then, like the baselines, only ever one month
   from reality. Baselines are compared with this mode.
+  *Revised (re-freeze 1, November 9, 2026; ADRs 0040–0043, 0045).*
+  - **When.** The reset happens at round start, before the first commodity
+    phase (ADR 0040).
+  - **Need.** Under Option A the need is the lagged real value in both modes
+    (ADR 0043), so resetting it changes nothing; the two modes differ only in
+    the stock carried between months.
+  - **The two stocks** (ADR 0043):
+    - the **sell-only stock** is reset to zero, so each month starts with
+      that month's sell amount only;
+    - the **consumable stock** is reset to zero, not to one month of need
+      (owner choice RF1, accepted November 9). As worded before, a cover equal to the
+      month's need would leave no need to import: the need gap that the
+      payoff uses (`need − stock`, as in today's
+      `m4_rules.conditional_payoff`) would be zero at every round start. Zero
+      matches the sell-only side and leaves the month's whole lagged need to
+      be imported, which is the split 1.1(b) and C1 score. ADR 0043's
+      measures table suggested the one-month cover; the owner chose zero.
+  - **Unchanged.** The market has no state to reset (ADR 0042). Storage
+    capacity applies at round end, after consumption (ADR 0045). Treasuries
+    are not reset; they are sized not to bind, and any affordability refusal
+    is reported (1.0, "Diagnostics").
 
 For each measure the report gives the simulation's score, each baseline's score
 and the difference, with a 95% block-bootstrap interval over months (block
@@ -596,6 +936,21 @@ code takes R7's and R9's per-link dates from this table.
 
 Scores on IR→CN crude and W→CN crude are labeled estimate-based (Section 6,
 decision b).
+
+*Checked (re-freeze 1, November 9, 2026; ADR 0042 as amended
+November 8). No change.* The engine column and the 1.1(g) column agree row by
+row with ADR 0042's Decision 6 table and the owner's November 8 rule:
+- **Closures.** H1, H2 and H4 are enforced, and H3 lifts H1 and H2. H2 is the
+  only enforced ban with a 1.1(g) date, so it is the only one excluded.
+- **Tariffs.** T1, T3 and T4 are engine-priced and stay in 1.1(g). T5 and T6
+  lower or lift tariffs, with no date.
+- **R7 and R9** are text only in the window, each link with its own date: R7
+  crude 2025-10-23, LNG 2026-04-25 for both, R9 pipeline gas 2026-06-17.
+- **S5** is not enforced (no dated page).
+- **Text only:** the S, R, O and other T events; context events have no
+  date.
+
+This is a check, not the stage-2 confirmation, which TM6 still requires.
 
 ### 2.8 Link clusters
 
@@ -1297,7 +1652,63 @@ answer pairs and simulation-format examples):
   ADR 0044's accepted template: a fixed template plus one quoted sentence, full text
   for two rounds, then a one-line entry for six) has not had its second reader yet.
   Six of its texts have no quote pending an owner decision. ADR 0044's plan edit to
-  this subsection is still pending.
+  this subsection is made by re-freeze 1, below.
+
+*Revised (re-freeze 1, November 9, 2026; ADRs 0036, 0044).* The
+event-description rules above are replaced by these. The generated
+training-example rules are unchanged.
+- **When.** A text reaches the models from its event's `information_month`,
+  never earlier and no later than its rule binds (ADR 0036, rules 1, 5 and 6).
+  Scoring months stay at `t_e` (1.0). S4 and S5 have no confirmed information
+  month, so their texts are not shown.
+- **Content.** A text states only what pages published by its information
+  month said. It gives no later effect, outcome, price or other event, and no
+  event text quotes a price (prices reach the models only as `W(t−1)` in the
+  menu).
+- **Dated versions** (ADR 0044, Decision 2). An event has one fixed text per
+  version: a new version only where a cited page published in a later month
+  adds a fact (H1: the war in February, the closure from March, from EIA's
+  March 10 release). Each version is checked like a text.
+- **Form** (ADR 0044, Decision 3):
+  - a fixed English template (page date, actor, measure type, commodities,
+    rates, volumes or caps, and the effective date if the page states it),
+    then one sentence quoted from the page, at most 60 words in all;
+  - the template is written once, in neutral words;
+  - where the cited page is in Chinese, the fields are filled in English
+    from the page, and the quote comes from an official English version of
+    the same date if one exists. Otherwise there is no quote, the second
+    reader checks each field's translation, and the text records which case
+    applies.
+- **Audience** (ADR 0044, Decision 1): all four countries, since every event
+  is a public announcement. This replaces "only to the countries the
+  observation rules allow", which the event texts meet: they are public
+  rules, not another country's private state.
+- **Which events** (ADR 0044, Decision 4): every event with a confirmed
+  information month, context-only and known events included. Excluding an
+  event from scoring does not hide it from the world.
+- **Duration** (ADR 0044, Decision 2):
+  - the full text is shown in its information month and the next round, in
+    one "Public events" block after the public rules, in every request of
+    those rounds;
+  - then a one-line entry (date, actor, measure, commodities, taken from the
+    text) stays six more rounds;
+  - each new version starts its own two full rounds.
+- **Binding rules** (ADR 0044, Decision 5). Once an access row binds, each
+  country whose own menu or market request it changes sees the effect in its
+  own state from `rule_month`, labeled with the event ID. A rule that changes
+  only other countries' options is not shown. No data-derived magnitude, such
+  as `g_k`, appears as a field; a country's own market limit is its own state.
+- **Researcher-only.** Every field ADR 0044 lists ("What must never reach a
+  model") stays out of every observation, and the secrecy tests check each
+  one.
+- **Checks** (TM1, TM6 stage 2). The template and the texts get the 3.5
+  phrase scan and the second reader's check before the file is frozen. The
+  file's version and sha256 are recorded in every run.
+- **Other windows** (ADR 0044, Decision 6). The comparison and development
+  windows' dated rows (ADR 0043, Decision 6) follow the same rules, with
+  texts that state only pre-2025 facts.
+
+This is ADR 0044's plan edit; the draft file above already follows it.
 
 ### 3.8 Cutoff probes on the untuned model (done October 30, 2026)
 
@@ -2053,6 +2464,20 @@ not monthly or breaks.
        and some others, are estimated from value. Where they are, part of the
        difference from the bulletin's volumes is a change of basis, and the
        report says so instead of calling it a revision.
+  5. **Input vintage and estimated cells.** *Added (re-freeze 1, November 9,
+     2026; ADR 0043, Decision 4).* The script records:
+     - the input vintage: the input file's version and sha256, the download
+       date of its official totals, and for each round the STEO and WASDE
+       editions it read;
+     - which input cells (country, series, month, need or sell amount) were
+       estimates and which were official totals;
+     - for each official total that is also in the scoring vintage, whether
+       the two are equal, differ or are missing in one of them. Only the flag
+       is recorded, never a value (owner choice RF10).
+
+     Like checks 1–4, it records structure only and prints no test-month
+     value. No rule takes it as input: the report states it next to the
+     results, as it does the series break. It changes nothing in C1 or C2.
 
 *Reasons:*
 - A single vintage keeps every run and baseline on the same numbers (4.2).
@@ -2282,7 +2707,9 @@ come before any holdout run, which "before any score" does not ensure:
   - the stage-3 check script's specification (TM2).
 - **Re-freezes** of the measures under 1.0 "Preconditions" fall between stage 1
   and the first holdout run. Each is dated. (The last one no longer sets a
-  prospective start: that window was dropped November 5, 2026.)
+  prospective start: that window was dropped November 5, 2026.) Re-freeze 1,
+  for ADRs 0040–0045, was proposed and accepted on November 9, 2026
+  (`docs/research/holdout-refreeze-1.md`).
 - **Stage 2, before any holdout run**, fixes every item that needs judgment:
   - the known-events list and the excluded link-months, from the hand-graded
     adapter probes and the training-data evidence (6a steps 1–5);
@@ -3119,7 +3546,8 @@ these two tests.
   2026: there are no prospective clusters, and the cut stays at August 2026.
 - **1.0 and 3.7, text at `t_e`:** both say a text reaches the models in `t_e`.
   ADR 0036, as amended and accepted, uses `information_month`. This section
-  follows the ADR (7.1, ME8). The plan edit is pending on another branch.
+  follows the ADR (7.1, ME8). The plan edit is made by re-freeze 1 (accepted
+  November 9, 2026) in 1.0 and 3.7.
 - **6(a) step 5 and 3.4, T2's exclusion:** the two passages can be read
   differently. ME9 quotes both and recommends one reading.
 - **6(a) step 6, freeze before scoring:** TM6 fixes the known-events list

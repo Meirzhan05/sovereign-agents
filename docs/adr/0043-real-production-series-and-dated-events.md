@@ -291,6 +291,13 @@ The holdout event table covers 2025–2026. The pre-cutoff comparison (November
 
 1.1(a), (g), 1.2, 1.3(a)–(b), (d), 1.4(b)–(c) and 1.5 do not change.
 
+> **Re-freeze 1 (owner, November 9, 2026; RF1).** The one-month cover
+> suggested above is not used. Under S2 the consumable stock holds only
+> imported units, so a cover equal to the month's need makes the need gap
+> (`need − stock`) zero at every round start, and re-anchored runs would give
+> no reason to import. Plan 1.6 resets the consumable stock to zero, as it
+> does the sell-only stock (`docs/research/holdout-refreeze-1.md`, RF1).
+
 ## Prompt size (rulebook E3)
 
 Own state gains two numbers per series (need this month and sell amount) with
