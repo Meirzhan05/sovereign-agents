@@ -1832,11 +1832,25 @@ scored: 3,898 to 9,216 tokens a month. Code: `probes/cutoff_steo.py`. Record:
   pages, mostly question-and-answer sites) name the STEO. None names a 2025
   edition, and the years near each mention are 2024 or earlier. The lower
   loss on the March–June 2025 reports is therefore not explained by those
-  reports, or pages naming them, being in the STEM-Heavy Crawl. Paraphrased
-  EIA forecasts (457 documents name the Energy Information Administration,
-  not read) and undated sets are not ruled out. The reading above is
-  unchanged except that this route is now unlikely. Details:
+  reports, or pages naming them, being in the STEM-Heavy Crawl. Undated sets
+  are not ruled out. The reading above is unchanged except that this route
+  is now unlikely. Details:
   `docs/research/probe-results/2026-11-09-eia-steo-stem-heavy.md`.
+- ~~Read the 457 documents naming the Energy Information Administration for
+  unnamed spring 2025 STEO forecasts.~~ **Done November 10, 2026**
+  (`probes/eia_read.py`). The 457 are 361 distinct documents. A mechanical
+  filter (years from 2025 on, 2025 month-years, STEO, forecast wording near an
+  EIA mention) left 137 to read in full. Eight model readers read them, and
+  the lead session checked 16 verdicts. **None reports a 2025 STEO, named or
+  not, or any EIA figure published in 2025.** Twenty state old EIA forecasts
+  reaching 2025 or later; the only STEO one is the July 2024 edition's Brent
+  forecast to early 2025. Four are undated EIA forecasts that are not spring
+  2025 STEO text: two "this winter" forecasts and two long-range projections.
+  The low loss on the March–June 2025 reports therefore has no explanation in
+  the STEM-Heavy Crawl's EIA text. The reading above (no step at December
+  2024; a hand-placed rise after June 2025) is unchanged. No label, measure
+  or holdout month changes. Details:
+  `docs/research/probe-results/2026-11-10-eia-named-documents-read.md`.
 - Repeat the probes on the neutral and country adapters (Milestone 7).
 
 ## 4. Holdout window
