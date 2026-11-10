@@ -23,6 +23,7 @@ event table only. Raw snapshots and built trade tables stay outside git, under
     crude_monthly.csv  eia_check.csv  summary.json  manifest.json
   tradeflows/world_prices/<Pink Sheet snapshot date>/
     world_prices_monthly.csv  manifest.json
+  world_inputs/world_inputs_<window>_<build date>.json   (below, "World inputs")
 ```
 
 First slice: crude oil (HS 2709) among China, Russia and the United States, January
@@ -542,6 +543,111 @@ record's table against the module and fails if another module in `tradeflows` as
 factor itself. The archived source copies are saved under
 `~/sovereign-agents-data/raw/conversion_factors/2026-11-09/` with sidecars and a
 manifest.
+
+## World inputs (Milestone 6, configuration version 11)
+
+`world_inputs.py` turns the built tables into the one file the version-11 engine loads
+for a window (ADRs 0041–0045 as accepted November 7, 2026, amended November 8). It
+reads the four-commodity tables, the world prices, two saved legal texts and, for
+holdout windows, the holdout event table; conversion factors and payments come from
+`units.py` (section above). No network except `--download-legal`.
+
+```bash
+uv run python -m tradeflows.world_inputs --window development --download-legal
+```
+
+```bash
+uv run python -m tradeflows.world_inputs --window development
+```
+
+A custom window: `--name <name> --kind development|holdout|comparison --warmup
+YYYY-MM:YYYY-MM --run YYYY-MM:YYYY-MM --base YYYY-MM:YYYY-MM`. Presets: `development`
+(warm-up July–December 2021, run January–April 2022, base July 2020 – June 2021; the
+owner's November 9 choice for the Milestone 6 timed run) and `holdout` (warm-up July–
+December 2024, test January 2025 – August 2026, base July 2023 – June 2024). Only a
+holdout window may reach 2025; a development window stays inside January 2019 – April
+2022 (TM1).
+
+```
+~/sovereign-agents-data/
+  raw/world_inputs/legal/
+    ecfr_31cfr560.201_<first warm-up month>-01.xml   31 CFR 560.201 as then in force
+    fr_2022-05232_eo14066.txt                        Executive Order 14066 (87 FR 13625)
+    <file>.source.json
+  world_inputs/world_inputs_<window>_<build date>.json
+```
+
+**Cells.** Every value is `{value, unit, label, source}`, with a `reason` when the
+label is `provisional`. Labels: `reported` (as the source reports it), `mirror`
+(partners' records), `estimated` (converted, derived or set by an accepted rule),
+`provisional` (no source yet, or one that does not meet the accepted rule).
+`provisional_count` counts the provisional cells, `provisional_by_section` splits them,
+and `provisional` lists each path and reason. A holdout run must refuse to start while
+any remain (owner, November 9, 2026).
+
+**What it holds.**
+
+- `need` and `sell` per country, series and round month `t`: total imports and exports
+  of month `t − 1` (ADR 0043 S2). Crude in kb/d for the month (ADR 0041 Decision 1), with
+  `source_volume_kb`; gas in bcm; grains in kt. The table's `method`, status, volume
+  label and note are kept on each cell. Labels: a partner mirror is `mirror`; a total
+  spread from an annual or marketing-year figure (Comtrade annual records, OPEC's
+  bulletin, USDA PSD) is `provisional` unless it is a zero from an annual filing, since
+  ADR 0043 wants an estimate as published before month `t` (Decision 4) and a seasonal
+  profile (Decision 5), and neither is downloaded or built; a missing total is
+  `provisional` with no value.
+- `world_price`: `W(t − 1)`, the Pink Sheet primary series of month `t − 1` (Brent,
+  Japan LNG, Europe TTF as the pipeline-gas proxy, soybeans, US HRW wheat), with its
+  basis. Soybeans carry the 2025-01 basis break (CIF Rotterdam to FOB US Gulf), used as
+  published.
+- `parameters`: the band (±30% in 15% steps, `provisional` until its pre-May-2022
+  source is found); the size ladder (the largest monthly flow on an import row among
+  the four in January 2019 – April 2022, to one significant figure, divided by 3, 9 and
+  27); `transport_half_spread` (`τ_k`: half the median CIF/FOB ratio minus one over
+  partner-years 2015–2021, from China's own CIF records and the partner's own export
+  records summed by year; negative or absent values are `provisional`); `δ` for Russian
+  crude (`provisional`, no source); `w = 0`; and, for holdout windows, `g_k`
+  (`provisional`: the tables hold no Gulf-origin shares).
+- `conversion_factors`: `units.py`'s mmbtu per bcm (37.912 million, gross), barrels per
+  tonne and cubic metres per tonne, with the record's version; also mmbtu per million m³
+  for the engine's gas unit. `provisional` while `units.STATUS` is `proposed`, `estimated`
+  once the owner accepts the record. Treasuries use the same factor for gas bills and
+  carry the same label and reason.
+- `treasury`: 2 × run length × the mean monthly import bill over the base months, in
+  US$ million. Run length is the number of rounds the engine plays, warm-up included
+  (10 for the development window). A month's bill is its imports times the same month's
+  Pink Sheet price (the price the engine pairs with that need in the next round). Months
+  without an import total are left out per series and the months used are recorded; a
+  series with none in the base months uses the latest earlier months with one, labeled.
+- `storage_capacity` per country and `crude_oil`, `gas` (LNG and pipeline gas
+  together), `soybeans`, `wheat`: ADR 0045's days of use × the mean daily (need + sell)
+  over the base months, in kb, bcm or kt. Days that await the second reader's recheck,
+  the grain lower bounds from the October 2026 PSD download, and the two open gas cells
+  (Russia, Iran; 90 days meanwhile) are `provisional`; the 90-day crude defaults are
+  `estimated`.
+- `access`: one row per directed pair, series and round month that is not plain open;
+  anything unlisted is open. Grounds: physical connectivity (no pipeline on US↔CN, IR↔CN,
+  US↔RU, US↔IR, RU↔IR; no LNG export from Iran), `provisional` until each cites a page;
+  measures in force at the first warm-up month (31 CFR 560.201, Iranian goods into the
+  US, `reported`; Iran's crude to W closed and China's tariffs on US goods entered as
+  open, both `provisional`; for holdout windows Russia's crude netback discounted by
+  `δ`); dated rows (Executive Order 14066 closes RU→US crude and LNG from 2022-03,
+  `reported`; for holdout windows the engine-enforced events of ADR 0042 Decision 6
+  from each `Event.rule_month`: H1, H2 and H4 close IR→CN crude, H1 and H4 limit W's
+  crude and LNG to every buyer, H3 lifts H1 and H2, T1 and T3–T6 set China's tariffs on
+  the listed US goods, rates `provisional` until the rule table exists). The most
+  restrictive ground sets the state; each row lists its grounds.
+- `manifest`: every file read with its sha256 and size (paths under the data root shown
+  as `<data>/…`), the input builds' versions and commits, the event table's identity,
+  the months read and the code commit. `content_sha256` is the sha256 of the canonical
+  JSON of everything but itself and the build date, so a rebuild from the same inputs
+  and code gives the same hash. An existing file of the same name and different content
+  is replaced only with `--force`.
+
+**Months read.** The base months, month `t − 1` for every round, and, only for a
+treasury fallback, earlier months. A cell for round `t` never reads month `t` or later;
+the totals reader refuses any other month. The ladder and `τ_k` read fixed pre-May-2022
+spans of the by-origin table (ADRs 0041, 0042).
 
 ## The holdout event table
 
