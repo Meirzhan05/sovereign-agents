@@ -267,7 +267,7 @@ def _sign(delta: float, band: float) -> str:
     return UP if delta > 0 else DOWN
 
 
-def _pearson(xs: Sequence[float], ys: Sequence[float]) -> float | None:
+def pearson(xs: Sequence[float], ys: Sequence[float]) -> float | None:
     n = len(xs)
     if n < 2:
         return None
@@ -331,7 +331,7 @@ def level_and_change_run(
         change[name] = {
             "months": len(plan.change_months),
             "sign_accuracy": link_hits / len(plan.change_months) if plan.change_months else None,
-            "pearson": _pearson(ds, dr),
+            "pearson": pearson(ds, dr),
         }
     return {
         "level": level,

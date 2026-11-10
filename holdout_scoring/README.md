@@ -42,6 +42,17 @@ One command writes one JSON result, so stage 3 needs no ad-hoc Python:
 | `reachability` | `--offers` | 1.1(b)'s reachability diagnostic: per scored bilateral source link the share of importer-months with an offer; with `--access`, the market's states for `W` links |
 | `event_responses` | `--clusters` | 1.1(e) and (f) per cluster (σ_L, ρ_R, real class and expected match, real delay) and per condition (ρ_S, direction agreement, ratio, expected match, delays), each pool's mean over runs, engine labels and re-freeze 1's notes |
 | `sanctions` | `--sanctions` | 1.1(g) compliance change and rerouting, real and per run; excluded and engine-priced rows labeled |
+| `forecast_accuracy` | `--offers` | 1.3(a): Brier and log scores per country and pooled with counts, per series and per price point, the reliability table from 100 offers, the month-block interval; primary and on all link-months |
+| `market_forecasts` | always | 1.3(b): "not applicable in this rules version" |
+| `slot_gap` | `--slots`, `--menus` | 1.3(c): the commodity-slot gap per series in $ million, the pooled share (mean over slots and of country-month means), the share positive, by chosen size step |
+| `shared_mistakes` | `--offers`, `--slots`, `--menus` | 1.3(d): pair correlations of mean forecast errors and of positive-gap shares, months used, RF3's month list, excess over the untuned condition |
+| `first_round_agreement` | `--slots` | 1.4(b) per slot over identical first-round observations (RF7) |
+| `diagnostics` | `--slots` (with `--round-end`, `--refusals`) | 1.0's diagnostics per run: skipped slots, re-exports, cross-commodity spending and need left, discarded and unsold stock, affordability refusals and the treasury-bound flag |
+| `plan_agreement` | `--statements`, `--actions` | 1.4(a): agreement over parsed statements (RF6), by the fields they give |
+| `swap_panel` | `--swap-samples`, `--swap-forecasts` (`--swap-market`) | 1.2(a): per seat, the Jensen–Shannon matrix with the sampling floor on the diagonal (RF8), forecast differences and the market diagnostic |
+
+TM2's stage-3 check script, with check 5, is a separate command
+(`python -m holdout_scoring.tm2_checks --help`, below).
 
 The 1.1 additions follow `docs/research/holdout-refreeze-1.md` and plan 1.1 as
 revised there. Every value is per run with the mean and range over runs
@@ -217,6 +228,51 @@ holdout run"); this package reads them and records their sha256.
   `X(i, k, t)` from the input file (ADR 0043), for RF4's July 2023 – June 2024
   window.
 
+### Slot-level extracts: `slots.csv`, `menus.csv`, `round_end.csv`, `refusals.csv`
+
+Scoring extracts of the version-10 real-data trace (ADR 0040); the exporter is
+not built. Columns and rules are in `slots.py` and `diagnostics.py`:
+
+- `slots.csv`: `condition, mode, run, slot_id, month, round, country, series,
+  skipped, observation_hash, chosen` (series a commodity or `domestic`; a
+  skipped slot records `HOLD`);
+- `menus.csv`: `condition, mode, run, slot_id, cell, partner, direction,
+  size_step, price_point, probability, payoff_if_settled` per legal bilateral
+  cell; one F2 probability per partner, direction and price point is
+  enforced; payoffs are P2 in $ million; HOLD is implicit with payoff zero;
+- `round_end.csv`: `condition, mode, run, month, country, series, spent_musd,
+  need_left, discarded, unsold`;
+- `refusals.csv`: `condition, mode, run, month, country, series, action`
+  (`offer` or `market_order`).
+
+### 1.4(a) and 1.2(a) inputs
+
+- `statements.csv`: `condition, mode, run, round, country, source, revision,
+  series, text`, with `source` `selection` (`series` the slot's) or `notebook`
+  (only `revision` `round_end` is read).
+- `actions.csv`: `condition, mode, run, round, country, series, kind,
+  counterparty, direction, band_point, size_step, quantity`, `kind` one of
+  `initiated`, `accepted`, `countered`, `market` (counterparty `market`,
+  dropped at quantity zero); `direction` is the country's own side.
+- `swap_samples.csv` (`seat, observation, adapter, draw, sample, choice`, ten
+  samples per draw, draws 1 and 2), `swap_forecasts.csv` (`seat, observation,
+  adapter, entry, probability`), `swap_market.csv` (`seat, observation,
+  adapter, series, quantity`): extracts of the swap replay, which needs the
+  models and is not run here.
+
+### TM2's check script (`tm2_checks.py`)
+
+Structure only; no test-month value is printed (check 4 refuses any month from
+January 2025). Inputs, each optional: `--eia-china-row` (`month, cell`, check
+1), `--tanker` (`series, month, cell`, check 2), `--bulletin-cells`
+(`commodity, origin, period, cell`, check 3, a combined value's period written
+`YYYY-01-02`), `--comtrade-2024` and `--bulletin-2024` (`commodity, origin,
+month, value`, check 4), and for check 5 `--input-manifest` (JSON with
+`version`, `sha256`, `official_download_date`, `editions`), `--input-cells`
+(`country, series, month, kind, basis, value`) and `--scoring-totals`
+(`country, series, month, kind, value`). Check 1 gives the rule's outcome
+(US→W crude scored or not, and the cluster to list as unavailable).
+
 ### `sanctions.csv` — 1.1(g)'s rows (plan 2.7)
 
 `row_id, events, exporter, importer, commodity, effective_date, engine`: one
@@ -243,6 +299,15 @@ LNG phases). Under ADR 0039's fallback IR→CN crude rows are given on `OTHER`.
 | `responses.py` | 1.0's seasonal term and σ_L; 1.1(e)'s response, direction agreement, ratio and expected-direction match; 1.1(f)'s delay; pooled per run over every ME3, ME4, ME8 and RF5 pool |
 | `sanctions.py` | 1.1(g)'s compliance change and rerouting (from `W` too, ADR 0042); excluded and engine-priced rows |
 | `report.py` | mean over runs with the range, per-run values kept |
+| `slots.py` | slot and menu extracts; P2 payoffs; 1.3(c)'s commodity-slot gap and pooled share (RF2), report lines |
+| `forecast_accuracy.py` | 1.3(a) with breakdowns, reliability and the month-block interval |
+| `shared_mistakes.py` | 1.3(d) with RF3's month list and the excess over untuned |
+| `plan_parser.py` | 1.4(a): the fixed rule-based parser and RF6's matching |
+| `slot_agreement.py` | 1.4(b)'s first-round agreement per slot (RF7) |
+| `swap_panel.py` | 1.2(a)'s matrices, sampling floor and market diagnostic (RF8) |
+| `random_policy.py` | 1.6's random draws: menu cell or HOLD, F2-uniform forecasts, RF9's market orders |
+| `diagnostics.py` | 1.0's diagnostics |
+| `tm2_checks.py` | TM2's stage-3 check script, checks 1–5 (RF10) |
 | `jan_feb.py` | TM2 check 3: the window rule (`tm2_window`; `tm2_band` for 1.1f), the window mean with a combined pair, the cluster windows and the two-month post-window minimum after the drop, and the labeled two-month comparison |
 | `estimate_crude.py` | ME2's estimate-based crude secondary (ADR 0039 estimate case only): the as-is and SHIP-Act-scaled values, `W = OTHER − IR`, per-condition pooled errors, crude-only C1 and C2 at 95%, the range and the "not distinguishable" label; never read by C1 or C2 |
 
@@ -250,7 +315,8 @@ LNG phases). Under ADR 0039's fallback IR→CN crude rows are given on `OTHER`.
 
 The plan and ADRs leave these points open. Each is a reading, stated so the
 owner can confirm or change it before stage 1 closes (13–15 added November 9;
-16–27 added November 10 with the 1.1 measures of re-freeze 1).
+16–27 added November 10 with the 1.1 measures of re-freeze 1, 28–40 with the
+other measures).
 
 1. **A simulated run that imports nothing** into China in a scored
    commodity-month has no share. BA2 gives a rule for baselines only, so no
@@ -387,6 +453,64 @@ owner can confirm or change it before stage 1 closes (13–15 added November 9;
     cluster "not computed" with the month named (the windows reach back to
     2022); a missing simulated month is an incomplete run and is refused.
 
+28. **1.3(a).** An offer's link is seller → buyer, from `direction`; the
+    primary result leaves out offers on excluded link-months, and is "not
+    computed" for offers without `direction` or `scope` when the rules list
+    exclusions. The interval's circle is the months with a scored offer; its
+    statistic is the mean over runs of each run's pooled Brier score; a draw
+    in which some run has no offer is redrawn and counted, and a run with no
+    scored offer at all leaves the interval "not computed". Reliability bins
+    are `[0.0, 0.1)` … `[0.9, 1.0]`.
+29. **1.3(c) months.** The gap uses every test month: a slot spans several
+    partner links, and the plan gives no rule for excluded link-months at
+    slot level. **This needs an owner rule** if slots on excluded links are to
+    leave the primary result. "Gaps by size step" groups slots by the chosen
+    cell's step (HOLD separately) and reports the pooled share, since
+    dollars differ by series. Ties in the best action do not change the gap.
+30. **1.3(d).** Months are the test months, with excluded link-months kept
+    (as reading 29). Correlations are per run, then the mean over runs; the
+    excess is a condition's mean minus the untuned condition's mean in the
+    same mode, for `neutral` and `country` alike. A constant series has no
+    correlation ("not computed"). RF3 counts a country's non-skipped trade
+    slots, as the indicator does.
+31. **RF6's series.** A selection explanation that names no series takes its
+    slot's series; a notebook intention that names none matches any series.
+32. **A statement** is a sentence with a buy or sell verb; each sentence gives
+    at most one, and agreement is over statements. The number of texts is
+    reported with it.
+33. **The parser's vocabulary** (`plan_parser.py`) is this package's: country
+    names and adjectives, upper-case `US`, `U.S.`, `USA` (lower-case "us" is a
+    pronoun), "market"; crude or oil, pipeline gas, LNG, soybeans or soy,
+    wheat ("gas" alone names no series); buy, purchase, import, acquire; sell,
+    export; a signed percent among ADR 0041's five points, or "at the
+    reference price" for 0; "step n", "smallest" and "largest". It must be
+    checked against the real-data prompt wording before it is frozen with
+    its hash (1.4a).
+34. **Negation** ("not", "no", "never", "avoid", "won't", "don't",
+    "refuse") drops the sentence: it states no action.
+35. **Ambiguity.** A sentence naming two values of one field (two
+    counterparties, two series, two band points or steps), or a percent that
+    is not a band point, gives no statement.
+36. **1.4(b).** A slot agrees when every run of the condition chose the same
+    action. Skipped slots, and a hash that occurs twice in one run, are left
+    out.
+37. **1.2(a).** The Jensen–Shannon divergence is in bits (base 2, between 0
+    and 1). The matrix covers the adapters in the samples file. The forecast
+    difference is the mean over a vector's entries, then over observations;
+    vectors with different entries are refused. The market diagnostic uses
+    observations both adapters answered, an unordered series counting as
+    zero.
+38. **The random baseline's draws** are fixed here; the legal limits of a
+    market order (need, storage, stock, access and affordability) come from
+    the engine. Each seed's generator is `SeedSequence([seed, stream])`.
+39. **TM2's script.** A test month absent from the EIA file counts as not a
+    number. Check 5 calls two totals equal within a relative 10⁻⁹; a scoring
+    total whose input cell is an estimate gets no flag (only official totals
+    are compared, RF10). Check 2 lists test months only.
+40. **1.0's diagnostics** cover the test months; affordability refusals count
+    in any month of the run, so a refusal in the warm-up also marks the run as
+    one in which the treasury bound.
+
 ## Not built
 
 - an exporter from engine traces to `simulated_flows.csv` and `offers.csv`
@@ -395,6 +519,10 @@ owner can confirm or change it before stage 1 closes (13–15 added November 9;
   `measure_inputs.json`) and `offers.csv`'s `direction`, `price_point` and
   `size_step` columns: the real-data engine (ADRs 0040–0045) does not produce
   them yet;
+- the slot, menu, round-end, refusal, statement, action and swap extracts
+  (the real-data trace does not exist yet), the swap replay itself (it needs
+  the adapters on Stetson) and the random baseline's 100 runs (they need the
+  real-data engine; `random_policy.py` fixes the draws only);
 - 1.6's historical-analogy baseline (it uses 1.1(e)'s statistic on the analog
   links; not in re-freeze 1's list);
 - a rule for an empty simulated import (reading 1: still "not computed");
