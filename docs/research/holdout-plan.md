@@ -1825,8 +1825,18 @@ scored: 3,898 to 9,216 tokens a month. Code: `probes/cutoff_steo.py`. Record:
 
 **Still to do for this item:**
 
-- A direct test: count STEM-Heavy Crawl documents from eia.gov, or quoting the
-  Short-Term Energy Outlook, by crawl month.
+- ~~A direct test: count STEM-Heavy Crawl documents from eia.gov, or quoting the
+  Short-Term Energy Outlook, by crawl month.~~ **Done November 10, 2026**
+  (`probes/eia_scan.py`, all 6,423,651 documents in both mixes, no shard
+  failed). The crawl has no eia.gov page. Seventeen documents (ten distinct
+  pages, mostly question-and-answer sites) name the STEO. None names a 2025
+  edition, and the years near each mention are 2024 or earlier. The lower
+  loss on the March–June 2025 reports is therefore not explained by those
+  reports, or pages naming them, being in the STEM-Heavy Crawl. Paraphrased
+  EIA forecasts (457 documents name the Energy Information Administration,
+  not read) and undated sets are not ruled out. The reading above is
+  unchanged except that this route is now unlikely. Details:
+  `docs/research/probe-results/2026-11-09-eia-steo-stem-heavy.md`.
 - Repeat the probes on the neutral and country adapters (Milestone 7).
 
 ## 4. Holdout window
