@@ -16,7 +16,13 @@ Reads the documented inputs (``README.md``) and writes one JSON result:
   ``--ship-act-2025-total``); under the fallback it says why it is unavailable;
 - ``event_pools``: the ME3, ME4 and ME8 pools, with ``--clusters``, and each
   measure's pool means with ``--cluster-values``; clusters that TM2's window
-  rule leaves with fewer than two post-window months are unavailable.
+  rule leaves with fewer than two post-window months are unavailable;
+- ``links``: 1.1(a) direction, (c) level and (d) change, primary and on all
+  link-months, with re-exports, resolution and RF4's flag, with
+  ``--measure-inputs`` (the flag also needs ``--access`` and ``--sell-amounts``);
+- ``reachability``: 1.1(b)'s reachability diagnostic, with ``--offers``;
+- ``event_responses``: 1.1(e) and (f) per cluster and pooled, with ``--clusters``;
+- ``sanctions``: 1.1(g), with ``--sanctions``.
 
 Every bootstrap uses ``--seed``, which is recorded in the result with the
 input files' sha256. Nothing is downloaded, so stage 3 needs no ad-hoc code.
@@ -50,6 +56,16 @@ from holdout_scoring.inputs import (
     sha256_file,
 )
 from holdout_scoring.jan_feb import cluster_windows, tm2_unavailable_clusters, two_month_comparison
+from holdout_scoring.links import link_report
+from holdout_scoring.measure_inputs import (
+    load_access,
+    load_measure_inputs,
+    load_sell_amounts,
+    scored_links,
+)
+from holdout_scoring.reachability import reachability_report
+from holdout_scoring.responses import event_report
+from holdout_scoring.sanctions import load_sanctions, sanction_report
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -71,6 +87,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--ship-act-2025-total", type=float,
                         help="ADR 0039 estimate case: the EIA SHIP Act figure as the IR→CN "
                              "crude total over 2025, in reference units (decision b step 4)")
+    parser.add_argument("--measure-inputs", type=Path,
+                        help="measure_inputs.json: adds 1.1(a), (c) and (d)")
+    parser.add_argument("--access", type=Path, help="access.csv (ADR 0042's access table)")
+    parser.add_argument("--sell-amounts", type=Path, help="sell_amounts.csv (ADR 0043's input)")
+    parser.add_argument("--sanctions", type=Path, help="sanctions.csv: adds 1.1(g)")
     parser.add_argument("--out", type=Path, required=True, help="result JSON to write")
     args = parser.parse_args(argv)
     if args.cluster_values and not args.clusters:
@@ -103,8 +124,23 @@ def main(argv: Sequence[str] | None = None) -> int:
             reference, simulation, rules, comparator, ship_act_2025_total=args.ship_act_2025_total,
             seed=args.seed, replicates=args.replicates),
     }
+    links = scored_links(rules.adr0039_case)
+    access = load_access(args.access) if args.access else None
+    sell = load_sell_amounts(args.sell_amounts) if args.sell_amounts else None
+    for name, path in (("access", args.access), ("sell_amounts", args.sell_amounts),
+                       ("measure_inputs", args.measure_inputs), ("sanctions", args.sanctions)):
+        if path:
+            payload[f"{name}_sha256"] = sha256_file(path)
+    if args.measure_inputs:
+        payload["links"] = link_report(reference, simulation, rules, links,
+                                       load_measure_inputs(args.measure_inputs), access, sell)
+    if args.sanctions:
+        payload["sanctions"] = sanction_report(load_sanctions(args.sanctions), reference,
+                                               simulation, rules)
     if args.offers:
-        payload["forecasts"] = forecast_report(load_offers(args.offers))
+        offers = load_offers(args.offers)
+        payload["forecasts"] = forecast_report(offers)
+        payload["reachability"] = reachability_report(offers, links, access)
         payload["offers_sha256"] = sha256_file(args.offers)
     if args.clusters:
         clusters = load_clusters(args.clusters)
@@ -114,6 +150,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         pools["tm2_windows"] = {cid: {"pre": w.pre.to_dict(), "post": w.post.to_dict()}
                                 for cid, w in cluster_windows(clusters, reference).items()}
         payload["event_pools"] = pools
+        payload["event_responses"] = event_report(
+            clusters, reference, simulation, rules,
+            tm2_unavailable=tm2_unavailable_clusters(clusters, reference))
         payload["clusters_sha256"] = sha256_file(args.clusters)
         if args.cluster_values:
             payload["cluster_values_sha256"] = sha256_file(args.cluster_values)

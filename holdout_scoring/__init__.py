@@ -15,4 +15,10 @@ Modules:
 - :mod:`holdout_scoring.clusters` — cluster windows and the ME3, ME4 and ME8 pools;
 - :mod:`holdout_scoring.jan_feb` — TM2 check 3: combined January–February values;
 - :mod:`holdout_scoring.estimate_crude` — ME2's estimate-based crude secondary (ADR 0039).
+- :mod:`holdout_scoring.measure_inputs` — scored links and the engine's fixed inputs;
+- :mod:`holdout_scoring.links` — 1.1(a), (c) and (d) with re-freeze 1's additions;
+- :mod:`holdout_scoring.reachability` — 1.1(b)'s reachability diagnostic;
+- :mod:`holdout_scoring.responses` — 1.1(e) and (f) per cluster and pooled;
+- :mod:`holdout_scoring.sanctions` — 1.1(g);
+- :mod:`holdout_scoring.report` — means over runs with the range.
 """

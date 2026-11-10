@@ -38,6 +38,14 @@ One command writes one JSON result, so stage 3 needs no ad-hoc Python:
 | `estimate_based_crude` | always; computed only in ADR 0039's estimate case, with `--ship-act-2025-total` | ME2's four-source crude shares with decision (b)'s two values and their range, labeled secondary; under the fallback, `available: false` and the reason |
 | `event_pools` | `--clusters` | ME3, ME4 and ME8 pools and labels; with `--cluster-values`, each measure's mean over each pool; `tm2_windows` and `tm2_unavailable_clusters` from TM2's window rule |
 | `comparator_record` | always | the BA1 record's `what`, `rules`, `computed`, `window` and source manifest |
+| `links` | `--measure-inputs` | 1.1(a) direction tables, accuracy and disagreeing links, re-exported volume, resolution; 1.1(c) level and 1.1(d) sign accuracy and correlations; RF4's input-dominated flag (needs `--access` and `--sell-amounts`); each on the remaining link-months (primary) and on all link-months |
+| `reachability` | `--offers` | 1.1(b)'s reachability diagnostic: per scored bilateral source link the share of importer-months with an offer; with `--access`, the market's states for `W` links |
+| `event_responses` | `--clusters` | 1.1(e) and (f) per cluster (σ_L, ρ_R, real class and expected match, real delay) and per condition (ρ_S, direction agreement, ratio, expected match, delays), each pool's mean over runs, engine labels and re-freeze 1's notes |
+| `sanctions` | `--sanctions` | 1.1(g) compliance change and rerouting, real and per run; excluded and engine-priced rows labeled |
+
+The 1.1 additions follow `docs/research/holdout-refreeze-1.md` and plan 1.1 as
+revised there. Every value is per run with the mean and range over runs
+(plan 1.0).
 
 `--seed` is required and is written into every bootstrap result with numpy's
 version and bit generator (PCG64), next to the sha256 of each input file.
@@ -95,7 +103,7 @@ given in the file must agree with it.
 | `condition` | `untuned`, `neutral`, `country` (`gpt-6-luna` is no longer a condition: owner decision, November 5, 2026) |
 | `mode` | `free_running` or `re_anchored` (1.6) |
 | `run` | integer seed index; exactly five per compared condition and mode, with the same numbers (plan 1.0, ME5), or scoring refuses |
-| `exporter`, `importer`, `commodity`, `month`, `value` | executed trades plus world-market purchases in that month |
+| `exporter`, `importer`, `commodity`, `month`, `value` | every bilateral sale settled in that month, whichever side started it, plus market purchases `W→j` and market sales `i→W` (re-freeze 1, plan 1.0 `S`); gross and directed; no discards, re-anchor adjustments or duties; crude in kb/d |
 
 A link with no row in a month the run has rows for is a zero (no trade); a
 month with no row at all is an incomplete run and is refused. The simulation's
@@ -153,7 +161,7 @@ record's `computed`, `window` and source manifest go into the result.
 ### `offers.csv` — forecasts for BA3
 
 `condition, mode, run, seq, month, round, initiator, responder, forecast,
-executed, scope, history_through`. `executed` is `1`, `0` or blank (not
+executed, scope, history_through, direction, price_point, size_step`. `executed` is `1`, `0` or blank (not
 completed). `month` and `round` are validated: a round is a positive integer,
 holds one month within a run, and never decreases with `seq`. Only offers in
 the test window are scored; warm-up offers stay in the history later offers
@@ -167,19 +175,57 @@ interactions in the same scope, plus the country's own interactions earlier in
 the same round in other commodities (the engine's compact same-round list).
 Without it, the history is the last six interactions overall.
 
+Added for re-freeze 1 (all optional): `direction` is the initiator's side
+(`buy` or `sell`), which 1.1(b)'s reachability diagnostic needs; `price_point`
+is the band point as a signed percent of `W(t−1)` (for example `-15`) and
+`size_step` the ladder step counting from 1 (ADR 0041), for 1.3(a)'s
+breakdowns. `forecast` is the F2 probability at the offer's partner, direction
+and price point; market orders and skipped slots have no row.
+
 ### `clusters.csv` — the event clusters (ME3, ME4, ME8)
 
 `cluster_id, exporter, importer, commodity, events (;-separated), event_group,
 first_event_month, last_event_month, expected (+, -, mixed), overlapping
 (yes/no), removed (yes/no: contains a known event), anticipation,
-information_month, rule_month (blank when no rule binds on the link)`.
+information_month, rule_month (blank when no rule binds on the link),
+engine_label`. `engine_label` (optional, re-freeze 1, ADR 0042, RF5) is
+`rule-driven`, `rule lifted`, `engine-priced` or blank. It joins ME8's labels;
+the `without_rule_driven_or_lifted` pool (with its Hormuz and other parts)
+leaves out the first two, and engine-priced clusters stay in every pool.
 
 ### `cluster_values.csv` — per-cluster values to pool (optional)
 
 `cluster_id, measure, value`: one row per cluster and measure, for example
 `direction_agreement` as 1 or 0. A blank value is unavailable: the cluster
 counts in its pool but is not averaged. Every id must be in `clusters.csv`.
-1.1(e)'s statistic that produces these values is not built here.
+`event_responses` computes 1.1(e)'s values itself and pools them per run;
+this file remains for any other per-cluster value.
+
+### `measure_inputs.json`, `access.csv`, `sell_amounts.csv` — fixed engine inputs
+
+Files the engine fixes before any run (plan 1.0, "Inputs fixed before any
+holdout run"); this package reads them and records their sha256.
+
+- `measure_inputs.json`: `{"smallest_step": {"crude": …, "gas_pipe": …,
+  "gas_lng": …, "soy": …, "wheat": …}}`, each series' smallest ladder step in
+  plan units (ADR 0041), the resolution of 1.1(a) and (d).
+- `access.csv`: `exporter, importer, commodity, month, state`, the access
+  table (ADR 0042, Decision 5) with `state` one of `open`, `tariff`,
+  `limited`, `discounted`, `closed`. A pair, series and month the flag needs
+  but the table lacks is refused, never assumed open.
+- `sell_amounts.csv`: `country, commodity, month, value`, the sell amount
+  `X(i, k, t)` from the input file (ADR 0043), for RF4's July 2023 – June 2024
+  window.
+
+### `sanctions.csv` — 1.1(g)'s rows (plan 2.7)
+
+`row_id, events, exporter, importer, commodity, effective_date, engine`: one
+row per scored link of a sanction or restriction event with a 1.1(g) date
+(R7 and R9 one row per link and phase), `effective_date` as `YYYY-MM-DD`, and
+`engine` one of `text only`, `engine-priced` (T1, T3, T4) or `excluded` (H2,
+the one engine-enforced ban with a date). Rows on the same link whose dates
+fall in the same month are merged into one compliance change (R7's and R9's
+LNG phases). Under ADR 0039's fallback IR→CN crude rows are given on `OTHER`.
 
 ## What each module does
 
@@ -190,14 +236,21 @@ counts in its pool but is not averaged. Every id must be in `clusters.csv`.
 | `bootstrap.py` | SS3: circular blocks of three, shared month draws, runs resampled, empty replicates redrawn and counted; 1.6's months-only version (2,000 replicates by default) |
 | `confirmatory.py` | re-anchored C1 and C2, Holm (97.5% then 95%), 12-month minimum, sign condition without pipeline gas, 1.4(b) for C2; secondary versions per series, sub-period and series × sub-period with TM3's label; free-running C2 as a secondary result |
 | `forecasts.py` | BA3 base rate from the six-interaction history; Brier and log scores |
-| `clusters.py` | windows (cut at August 2026), availability, ME3 pools, ME4 set, ME8 labels and sensitivity pools |
+| `clusters.py` | windows (cut at August 2026), availability, ME3 pools, ME4 set, ME8 labels and sensitivity pools; re-freeze 1's engine labels and the pool without rule-driven and rule-lifted clusters (RF5) |
+| `measure_inputs.py` | plan 1.7's scored links; the simulation's `OTHER` crude; the smallest steps, access table and sell amounts |
+| `links.py` | 1.1(a) direction with the round-trip rule, re-exports (`min(bought, sold)`, the engine's upper bound) and resolution; 1.1(c) level; 1.1(d) change with the resolution note; RF4's input-dominated flag |
+| `reachability.py` | 1.1(b)'s reachability diagnostic (ADR 0040), not a measure |
+| `responses.py` | 1.0's seasonal term and σ_L; 1.1(e)'s response, direction agreement, ratio and expected-direction match; 1.1(f)'s delay; pooled per run over every ME3, ME4, ME8 and RF5 pool |
+| `sanctions.py` | 1.1(g)'s compliance change and rerouting (from `W` too, ADR 0042); excluded and engine-priced rows |
+| `report.py` | mean over runs with the range, per-run values kept |
 | `jan_feb.py` | TM2 check 3: the window rule (`tm2_window`; `tm2_band` for 1.1f), the window mean with a combined pair, the cluster windows and the two-month post-window minimum after the drop, and the labeled two-month comparison |
 | `estimate_crude.py` | ME2's estimate-based crude secondary (ADR 0039 estimate case only): the as-is and SHIP-Act-scaled values, `W = OTHER − IR`, per-condition pooled errors, crude-only C1 and C2 at 95%, the range and the "not distinguishable" label; never read by C1 or C2 |
 
 ## Readings this package had to make
 
 The plan and ADRs leave these points open. Each is a reading, stated so the
-owner can confirm or change it before stage 1 closes (13–15 added November 9).
+owner can confirm or change it before stage 1 closes (13–15 added November 9;
+16–27 added November 10 with the 1.1 measures of re-freeze 1).
 
 1. **A simulated run that imports nothing** into China in a scored
    commodity-month has no share. BA2 gives a rule for baselines only, so no
@@ -274,13 +327,76 @@ owner can confirm or change it before stage 1 closes (13–15 added November 9).
     computed even when the rules also list the months as unavailable, since a
     listing is how combined months used to be declared.
 
+16. **Scored months of a link (1.1a–d).** The test months whose series is
+    available, that are not half of a combined January–February value and,
+    in the primary result, are not excluded link-months (6a step 5). The
+    secondary result keeps the excluded link-months. A missing reference
+    value no rule declares is an error (as reading 8).
+17. **"Active link" in 1.1(c) and (d)** means a link whose real direction is
+    active under 1.1(a), on the same months.
+18. **An open destination (RF4)** is any access state but `closed` (tariff,
+    limited and discounted are open with other terms).
+19. **RF4's flow criterion** compares totals over July 2023 – June 2024: the
+    link's twelve monthly real values summed against the exporter's twelve
+    sell amounts (in plan units; crude's kb/d months are summed without day
+    weights, a ratio of means). A zero sell-amount total flags nothing. Only
+    links whose exporter is one of the four countries can be flagged: `W` and
+    the merged `OTHER` link have no single exporter with a sell amount.
+20. **Reachability** counts the 20 test months; any offer counts, whatever
+    its outcome; `W` reports the share of months in each access state the
+    table uses; links into `W` have no importer that receives offers and are
+    not listed.
+21. **1.1(d)'s change** `Δ(t)` needs a usable `t − 1`: a value, not combined,
+    not unavailable and (primary) not excluded; December 2024, a warm-up
+    month, gives January 2025's change. The flat band is 5% of the link's
+    real mean over its scored months, applied to `ΔS` and `ΔR` alike; a change
+    is flat when `|Δ|` is strictly below it. The Pearson correlation is "not
+    computed" when either series of changes is constant.
+22. **The seasonal term.** A "year of non-zero data" is a calendar year of
+    2015–2024 with at least one non-zero month; means use the months present.
+    An adjusted link with no value for some calendar month makes its cluster
+    "not computed".
+23. **`σ_L = 0` (1.1e).** The difference in link units is reported; its
+    direction is its sign, flat only at exactly zero (the 0.05 threshold is in
+    `σ_L` units, which do not exist here). The cluster leaves the ratio.
+24. **1.1(f)'s delay.** The band's SD is the sample SD (`ddof = 1`, as reading
+    3); "leaves the band" means strictly outside it; the search covers the
+    first event month and the five after it (delays 0–5; six is censored),
+    cut at August 2026, with months of a combined pair dropped as in the band;
+    a band with fewer than two months after the drop is "not computed".
+    Simulated minus real delay is reported only when both react.
+25. **1.1(g).** One compliance change per link and effective month. The after
+    window is the effective month and the two after it, the before window the
+    three months before it (cut nowhere: an after window past August 2026 is
+    "not computed"). `σ_L` is the mean real flow over the 24 months before the
+    before window, the cluster rule applied to the effective month. Flows are
+    seasonally adjusted as in 1.1(e). **Rerouting** is the sum of the other
+    sources' changes in mean adjusted flow over the same windows divided by
+    the restricted link's fall: net changes, so the share can be negative or
+    above one; with no fall there is no lost volume and no share. The other
+    sources are `W` and the other countries in China's split for the ADR 0039
+    case (three-source crude in the fallback).
+26. **Engine labels come from `clusters.csv`.** RF5 names IR→CN and W→CN
+    crude clusters; under ADR 0039's fallback the fixture labels the merged
+    `OTHER` H1–T7–T8 cluster "rule-driven" and H3 "rule lifted", since both of
+    the merged links carry those rules. The stage-2 cluster file decides.
+27. **1.1(e) pools** are means of per-cluster values per run, then the mean
+    over runs with the range; a cluster with no value counts in its pool but
+    is not averaged (as `cluster_values.csv`). The ratio pools the per-cluster
+    ratios. A missing reference value in a cluster's windows makes that
+    cluster "not computed" with the month named (the windows reach back to
+    2022); a missing simulated month is an incomplete run and is refused.
+
 ## Not built
 
 - an exporter from engine traces to `simulated_flows.csv` and `offers.csv`
   (waits on the real-data engine);
-- 1.1(e)'s response statistic (the pools take per-cluster values; revised in
-  re-freeze 1, `docs/research/holdout-refreeze-1.md`), and the σ_L, 1.1(f) and 1.1(g) windows
-  themselves (`tm2_window` and `tm2_band` take any window);
+- the engine files the 1.1 measures read (`access.csv`, `sell_amounts.csv`,
+  `measure_inputs.json`) and `offers.csv`'s `direction`, `price_point` and
+  `size_step` columns: the real-data engine (ADRs 0040–0045) does not produce
+  them yet;
+- 1.6's historical-analogy baseline (it uses 1.1(e)'s statistic on the analog
+  links; not in re-freeze 1's list);
 - a rule for an empty simulated import (reading 1: still "not computed");
 - a second estimate source: decision (b) gives a two-source range, but only
   UANI is listed (ADR 0039).

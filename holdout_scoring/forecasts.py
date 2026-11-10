@@ -39,6 +39,8 @@ from pathlib import Path
 from holdout_scoring.inputs import CONDITIONS, COUNTRIES, MODES, InputError, RunKey
 from holdout_scoring.months import TEST_MONTHS, parse_month
 
+DIRECTIONS = ("buy", "sell")
+"""The initiator's side of an offer."""
 HISTORY_LENGTH = 6
 NO_HISTORY_RATE = 0.5
 LOG_CLIP = (0.01, 0.99)
@@ -58,6 +60,9 @@ class Offer:
     executed: bool | None
     scope: str = ""
     history_through: int | None = None
+    direction: str = ""
+    price_point: int | None = None
+    size_step: int | None = None
 
     @property
     def run_key(self) -> RunKey:
@@ -99,6 +104,16 @@ def offers_from_rows(rows: Iterable[Mapping[str, str]], source: str = "rows") ->
             raise InputError(f"{where}: {exc}") from exc
         through_raw = (row.get("history_through") or "").strip()
         through = int(through_raw) if through_raw else None
+        direction = (row.get("direction") or "").strip()
+        if direction not in ("", *DIRECTIONS):
+            raise InputError(f"{where}: direction must be blank, 'buy' or 'sell'")
+        try:
+            point = _optional_int(row.get("price_point"))
+            step = _optional_int(row.get("size_step"))
+        except ValueError as exc:
+            raise InputError(f"{where}: price_point and size_step must be integers") from exc
+        if step is not None and step < 1:
+            raise InputError(f"{where}: size_step counts from 1 (the smallest step)")
         key = ((condition, mode, run), seq)
         if key in seen:
             raise InputError(f"{where}: duplicate seq {seq} in run {condition}/{mode}/{run}")
@@ -109,10 +124,16 @@ def offers_from_rows(rows: Iterable[Mapping[str, str]], source: str = "rows") ->
                 month=month, round=round_number, initiator=initiator, responder=responder,
                 forecast=forecast, executed=None if raw_exec == "" else raw_exec == "1",
                 scope=(row.get("scope") or "").strip(), history_through=through,
+                direction=direction, price_point=point, size_step=step,
             )
         )
     _check_rounds(out, source)
     return out
+
+
+def _optional_int(raw: str | None) -> int | None:
+    text = (raw or "").strip()
+    return int(text) if text else None
 
 
 def _check_rounds(offers: Sequence[Offer], source: str) -> None:

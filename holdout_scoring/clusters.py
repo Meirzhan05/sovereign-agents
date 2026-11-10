@@ -21,7 +21,14 @@ Pools over the **clean** clusters (not overlapping, not removed, available):
   their own link, and the primary pool without them;
 - ME8: "text after window start" (``information_month`` after the first event
   month) and "rule after window start" (``rule_month`` after it), with their
-  lags, and the sensitivity pools without them.
+  lags, and the sensitivity pools without them;
+- engine labels (ADR 0042; re-freeze 1, owner choice RF5), from the optional
+  ``engine_label`` column, next to ME8's labels: "rule-driven" (an
+  engine-enforced rule closes or limits trade on the link during the
+  post-window), "rule lifted" (H3: the engine removes those rules) and
+  "engine-priced" (a tariff the engine applies as a price). One sensitivity
+  pool leaves out the rule-driven and rule-lifted clusters; engine-priced
+  clusters stay in every pool.
 """
 
 from __future__ import annotations
@@ -40,6 +47,11 @@ SURPRISE = "surprise"
 ANTICIPATED = "anticipated"
 TOO_SMALL = "too small to compare"
 SCOPE_NOTE = "labels measure public signals up to December 2024 only (plan 3.3, step 5)"
+RULE_DRIVEN = "rule-driven"
+RULE_LIFTED = "rule lifted"
+ENGINE_PRICED = "engine-priced"
+ENGINE_LABELS = (RULE_DRIVEN, RULE_LIFTED, ENGINE_PRICED)
+"""ADR 0042's labels with RF5's "rule lifted" (plan 1.1e, re-freeze 1)."""
 
 
 @dataclass(frozen=True)
@@ -56,6 +68,7 @@ class Cluster:
     anticipation: str
     information_month: str
     rule_month: str | None
+    engine_label: str = ""
 
     @property
     def pre_window(self) -> list[str]:
@@ -89,6 +102,8 @@ class Cluster:
             out.append(f"text after window start ({self.text_lag} month lag)")
         if self.rule_lag:
             out.append(f"rule after window start ({self.rule_lag} month lag)")
+        if self.engine_label:
+            out.append(self.engine_label)
         return tuple(out)
 
 
@@ -130,6 +145,9 @@ def clusters_from_rows(rows: Iterable[Mapping[str, str]], source: str = "rows") 
         expected = row["expected"].strip()
         if expected not in DIRECTIONS:
             raise InputError(f"{where}: expected must be one of {DIRECTIONS}")
+        engine_label = (row.get("engine_label") or "").strip()
+        if engine_label not in ("", *ENGINE_LABELS):
+            raise InputError(f"{where}: engine_label must be blank or one of {ENGINE_LABELS}")
         events = tuple(e.strip() for e in row["events"].split(";") if e.strip())
         if not events:
             raise InputError(f"{where}: a cluster needs at least one event")
@@ -147,6 +165,7 @@ def clusters_from_rows(rows: Iterable[Mapping[str, str]], source: str = "rows") 
                 anticipation=row["anticipation"].strip(),
                 information_month=months["information_month"],
                 rule_month=rule_raw or None,
+                engine_label=engine_label,
             )
         )
     return out
@@ -201,6 +220,8 @@ class Pools:
     without_text_after_and_me4: list[str]
     without_text_or_rule_after: list[str]
     without_text_or_rule_after_and_me4: list[str]
+    rule_driven_or_lifted: list[str]
+    without_rule_driven_or_lifted: list[str]
     labels: dict[str, tuple[str, ...]]
 
 
@@ -221,6 +242,7 @@ def pools(
     me4 = set(_ids(me4_set(primary, rules)))
     text_after = {c.cluster_id for c in primary if c.text_lag}
     rule_after = {c.cluster_id for c in primary if c.rule_lag and not c.text_lag}
+    by_rule = {c.cluster_id for c in primary if c.engine_label in (RULE_DRIVEN, RULE_LIFTED)}
     by_group: dict[str, list[str]] = {}
     for c in primary:
         by_group.setdefault(c.event_group, []).append(c.cluster_id)
@@ -248,6 +270,8 @@ def pools(
         without_text_after_and_me4=keep(text_after | me4),
         without_text_or_rule_after=keep(text_after | rule_after),
         without_text_or_rule_after_and_me4=keep(text_after | rule_after | me4),
+        rule_driven_or_lifted=[i for i in _ids(primary) if i in by_rule],
+        without_rule_driven_or_lifted=keep(by_rule),
         labels={c.cluster_id: c.labels() for c in primary if c.labels()},
     )
 
@@ -330,8 +354,14 @@ def pool_report(
         for name in ("primary", "overlapping", "hormuz", "other", "me4", "without_me4",
                      "text_after", "rule_after", "without_text_after",
                      "without_text_after_and_me4", "without_text_or_rule_after",
-                     "without_text_or_rule_after_and_me4")
+                     "without_text_or_rule_after_and_me4", "rule_driven_or_lifted",
+                     "without_rule_driven_or_lifted")
     }
+    hormuz = set(result.hormuz)
+    named["without_rule_driven_or_lifted, hormuz"] = [
+        i for i in result.without_rule_driven_or_lifted if i in hormuz]
+    named["without_rule_driven_or_lifted, other"] = [
+        i for i in result.without_rule_driven_or_lifted if i not in hormuz]
     named |= {f"event_group {g}": ids for g, ids in result.by_event_group.items()}
     named |= {f"other pool, {a}": ids for a, ids in result.anticipation_in_other.items()}
     report: dict[str, object] = {
