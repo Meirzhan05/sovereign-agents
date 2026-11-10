@@ -297,6 +297,12 @@ forecasts as of its October 2026 release, spread evenly over each marketing year
 
 ## Conversion factors (to be frozen at TM6 stage 2)
 
+*Superseded as the record of these factors by
+[`conversion-factors-sources.md`](conversion-factors-sources.md) (November 9, 2026,
+proposed): the crude factor's source of record is the 2021 Yearbook (the 2023 edition's
+PDF dates from December 2025, after the cutoff; same value), and the gas energy
+factor for ADR 0041 is added. The values below are unchanged.*
+
 | Factor | Value | Source (saved in the snapshot) |
 |---|---|---|
 | Barrels per ton of crude | 7.32 | UN Energy Statistics Yearbook 2023, Table II (biased low for light crudes; README, World prices) |

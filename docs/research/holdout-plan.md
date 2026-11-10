@@ -2730,7 +2730,9 @@ come before any holdout run, which "before any score" does not ensure:
     waits for the second reader and the owner's six quote decisions
     (`docs/research/event-texts-second-reader-checklist.md`). TM1's other texts for
     the real-data runs are not written yet;
-  - the unit conversion factors (1.0);
+  - the unit conversion factors (1.0). Proposed November 9, 2026, with ADR 0041's
+    bcm-to-mmbtu factor, in `docs/research/conversion-factors-sources.md` (code:
+    `tradeflows/units.py`); three owner choices are open there;
   - the tanker-tracking sources' pages, method notes and licenses (6b step 1),
     recorded from their documentation, not their data views. UANI's pages and terms
     are recorded (`docs/research/uani-tanker-tracker-source-record.md`). Its method

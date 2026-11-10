@@ -21,8 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-import tradeflows
 from corpus import data_root
+from tradeflows import units
 
 SLICE = "four_commodities"
 
@@ -79,34 +79,20 @@ BY_NAME = {c.name: c for c in COMMODITIES}
 
 # --- Conversion factors (fixed before any holdout run: holdout plan 1.0, TM6 stage 2) --
 
-# The crude slice's factor (one constant for both slices), cited with this snapshot's file.
-BARRELS_PER_TONNE = tradeflows.BARRELS_PER_TONNE
+# Every factor lives in ``tradeflows.units`` (source record
+# docs/research/conversion-factors-sources.md; proposed until the owner accepts). The
+# build reads the CER numbers from the saved page and refuses a page that no longer
+# states them. The snapshot's UNSD file is a later edition stating the same 7.32.
+BARRELS_PER_TONNE = units.BARRELS_PER_TONNE
 BARRELS_PER_TONNE_SOURCE = (
-    f"{tradeflows.BARRELS_PER_TONNE_SOURCE} (unsd/energy_statistics_yearbook_2023_table_ii.pdf)"
+    f"{units.BARRELS_PER_TONNE_SOURCE}; snapshot copy of the later edition: "
+    "unsd/energy_statistics_yearbook_2023_table_ii.pdf"
 )
-# Canada Energy Regulator, Energy conversion tables, Liquefied Natural Gas (LNG):
-# "1.0 Cubic metres (m³) natural gas | 7.2487 x 10^-4 Tonnes (t) LNG". The build reads
-# the number from the saved page and refuses a page that no longer states it. Cubic
-# metres at 101.325 kPa and 15 °C (the page's volume table). The page says the values
-# are approximations that vary with reference conditions and feed gas composition.
-TONNES_LNG_PER_M3_GAS = 7.2487e-4
-M3_GAS_PER_TONNE = 1 / TONNES_LNG_PER_M3_GAS
-M3_GAS_PER_TONNE_SOURCE = (
-    "Canada Energy Regulator, Energy conversion tables, Liquefied Natural Gas (LNG): "
-    "1.0 cubic metre of natural gas = 7.2487 x 10^-4 tonnes of LNG, so 1 tonne = "
-    f"{M3_GAS_PER_TONNE:.1f} cubic metres of natural gas (15 °C, 101.325 kPa); "
-    "approximate, varies with feed gas composition (cer/conversion-tables.html). Applied "
-    "to pipeline gas too: a tonne of gas of the same composition is the same volume "
-    "whether it travels liquefied or by pipeline"
-)
-# The same page's volume table: "1.0 Cubic feet (cf) natural gas (@ 14.73 psia and 60° F) =
-# 0.028317 Cubic metres (m³) (@ 101.325 kPaa and 15° C)". Used for EIA's US gas totals.
-M3_PER_CUBIC_FOOT = 0.028317
-M3_PER_CUBIC_FOOT_SOURCE = (
-    "Canada Energy Regulator, Energy conversion tables, Volume: 1.0 cubic foot of natural "
-    "gas (14.73 psia, 60 °F) = 0.028317 cubic metres (101.325 kPa, 15 °C) "
-    "(cer/conversion-tables.html); applied to EIA's million cubic feet"
-)
+TONNES_LNG_PER_M3_GAS = units.TONNES_LNG_PER_M3_GAS
+M3_GAS_PER_TONNE = units.M3_GAS_PER_TONNE
+M3_GAS_PER_TONNE_SOURCE = f"{units.M3_GAS_PER_TONNE_SOURCE} (cer/conversion-tables.html)"
+M3_PER_CUBIC_FOOT = units.M3_PER_CUBIC_FOOT
+M3_PER_CUBIC_FOOT_SOURCE = f"{units.M3_PER_CUBIC_FOOT_SOURCE} (cer/conversion-tables.html)"
 GACC_QUANTITY_TONNES = 10_000  # GACC's quantity unit "10000T"
 GACC_VALUE_USD = 1_000  # GACC's "Unit:US$1,000"
 PSD_TONNES = 1_000  # PSD's "(1000 MT)"

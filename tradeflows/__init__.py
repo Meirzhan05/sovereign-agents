@@ -13,6 +13,11 @@ from pathlib import Path
 
 from corpus import data_root
 
+# Barrels per metric ton of crude: held in ``tradeflows.units`` with every other
+# conversion factor (holdout plan 1.0, TM6 stage 2; proposed until the owner accepts).
+from tradeflows.units import BARRELS_PER_TONNE as BARRELS_PER_TONNE
+from tradeflows.units import BARRELS_PER_TONNE_SOURCE as BARRELS_PER_TONNE_SOURCE
+
 YEAR = 2024
 HS_CODE = "2709"
 COMMODITY = "crude_oil"
@@ -21,15 +26,6 @@ COMMODITY = "crude_oil"
 # this mapping against the snapshot of Comtrade's partnerAreas reference file.
 M49_TO_ISO3 = {156: "CHN", 643: "RUS", 842: "USA"}
 COUNTRIES = tuple(M49_TO_ISO3.values())
-
-# Barrels per metric ton of conventional crude oil at average specific gravity:
-# UN Energy Statistics Yearbook 2023, Table II (snapshot in the raw folder).
-BARRELS_PER_TONNE = 7.32
-BARRELS_PER_TONNE_SOURCE = (
-    "UN Energy Statistics Yearbook 2023, Table II 'Selected conversion factors for crude "
-    "oil and oil products': conventional crude oil (average specific gravity), 7.32 "
-    "barrels per metric ton"
-)
 
 
 def slice_name(year: int = YEAR) -> str:

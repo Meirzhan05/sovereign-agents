@@ -111,8 +111,10 @@ The engine's country codes are the ISO 3166-1 alpha-2 forms (`CN`, `RU`, `US`).
    recorded a shipment, the importer's zero is kept, the row's `note` says so, and
    `summary.json` lists those months per link (none in 2024).
 3. **Conversion.** Tonnes and barrels convert at **7.32 barrels per metric ton**, the
-   UN Energy Statistics Yearbook 2023 factor for conventional crude oil of average
-   specific gravity (Table II, snapshotted with the data). A converted volume is
+   UN Energy Statistics Yearbook factor for conventional crude oil of average specific
+   gravity (Table II; source of record the 2021 edition, the snapshot saves the 2023
+   edition, which states the same value). The factor is held in `tradeflows/units.py`
+   ([Conversion factors](#conversion-factors-tm6-stage-2)). A converted volume is
    `estimated`, and so is any amount the reporter flagged as estimated. In 2024 every
    non-zero record carried both units, so no volume needed conversion. Dollar values
    are never converted or filled, and `summary.json` totals them per basis rather than
@@ -210,8 +212,9 @@ exceptions are the project's own glosses:
    crude table.
 3. **Conversion factors.**
    - USD/bbl to USD/t: × 7.32 barrels per metric ton (UN Energy Statistics Yearbook
-     2023, Table II, conventional crude oil of average specific gravity). This is the crude table's
-     factor, from the PDF in the crude snapshot.
+     2021, Table II, conventional crude oil of average specific gravity; the crude
+     snapshot saves the 2023 edition, same value). This is the crude table's factor,
+     `tradeflows.units.BARRELS_PER_TONNE`.
 
      **This factor biases Brent's price per ton low.** The same row of Table II gives
      1,164 litres per ton, about 0.86 t per cubic metre. Brent is a light crude (38° API
@@ -495,11 +498,12 @@ month `t − 1` (ADR 0031).
 6. **Labels**: `reported` (the row's own reporter, or its own JODI or GACC total),
    `mirror` (the partner's record), `estimated` (converted, spread, flagged estimated
    by the reporter, or clipped).
-7. **Conversion factors** (holdout plan 1.0; to be frozen at TM6 stage 2). Each
-   factor's source is saved in the snapshot and recorded in the build manifest.
-   - Crude: **7.32 barrels per metric ton**, UN Energy Statistics Yearbook 2023,
-     Table II (the crude slice's factor; biased low for light crudes, see
-     [World prices](#rules-1)).
+7. **Conversion factors** (holdout plan 1.0; proposed at TM6 stage 2, see
+   [Conversion factors](#conversion-factors-tm6-stage-2)). Each factor's source is
+   saved in the snapshot and recorded in the build manifest.
+   - Crude: **7.32 barrels per metric ton**, UN Energy Statistics Yearbook 2021,
+     Table II (the crude slice's factor; the snapshot saves the 2023 edition, same
+     value; biased low for light crudes, see [World prices](#rules-1)).
    - LNG and pipeline gas: **1 metric ton = 1,379.5 cubic metres of natural gas**,
      the inverse of the Canada Energy Regulator's "1.0 cubic metre of natural gas =
      7.2487 × 10⁻⁴ tonnes of LNG" (Energy conversion tables, LNG section; cubic metres
@@ -513,6 +517,31 @@ month `t − 1` (ADR 0031).
    - EIA's million cubic feet: × 10⁶ × **0.028317** cubic metres per cubic foot (Canada
      Energy Regulator, volume section: 14.73 psia and 60 °F to 101.325 kPa and 15 °C).
    - Dollars are never converted.
+
+## Conversion factors (TM6 stage 2)
+
+`tradeflows/units.py` is the one place that holds every unit conversion factor. The
+crude and four-commodity tables, the world prices and the engine's real-unit version
+(ADR 0041, not built) import from it, so reality and simulation use the same numbers
+(holdout plan 1.0). The source record is
+[`docs/research/conversion-factors-sources.md`](../docs/research/conversion-factors-sources.md):
+the value, the page it comes from (published by December 2024, archived copy, sha256),
+the alternatives and the owner's choices. **Status: proposed** until the owner accepts
+the record (`units.STATUS`).
+
+| Factor | Value | Source |
+|---|---|---|
+| Barrels per tonne of crude | 7.32 | UN Energy Statistics Yearbook 2021, Table II |
+| Cubic metres of gas per tonne (LNG and pipeline gas) | 1 / 7.2487 × 10⁻⁴ = 1,379.56 | Canada Energy Regulator, LNG section (15 °C, 101.325 kPa) |
+| Cubic metres per cubic foot | 0.028317 | Canada Energy Regulator, volume section |
+| Million mmbtu per bcm (gross) | 40 MJ/m³ × 0.9478 mmbtu/GJ × 10³ = 37.912 | Energy Institute Statistical Review 2024 (GCV standard); CER energy terms |
+
+`units` also has the conversions to the plan's units (kb/d with calendar days, bcm, kt)
+and ADR 0041's payments in $ million. `tradeflows/tests/test_units.py` checks the
+record's table against the module and fails if another module in `tradeflows` assigns a
+factor itself. The archived source copies are saved under
+`~/sovereign-agents-data/raw/conversion_factors/2026-11-09/` with sidecars and a
+manifest.
 
 ## The holdout event table
 

@@ -335,8 +335,9 @@ BRENT_PER_T_NOTE = (
     "per barrel where the records report barrels."
 )
 GAS_CONVERSION_NOTE = (
-    "Gas prices stay in USD/mmbtu: no snapshot holds a sourced factor for million British "
-    "thermal units per metric ton of gas, so usd_per_t is blank."
+    "Gas prices stay in USD/mmbtu, the reference series' unit, so usd_per_t is blank. "
+    "Gas payments convert volumes instead: bcm x tradeflows.units.MMBTU_PER_BCM (gross "
+    "calorific value; proposed at TM6 stage 2, docs/research/conversion-factors-sources.md)."
 )
 
 
