@@ -8,8 +8,15 @@ Reads the documented inputs (``README.md``) and writes one JSON result:
 - ``free_running_c2``: free-running C2, secondary, when the simulation file has
   free-running runs;
 - ``forecasts``: BA3's base rate with Brier and log scores, with ``--offers``;
+- ``two_month_comparison``: each combined January–February value in the test
+  window against the simulation's two-month total, labeled secondary (TM2
+  check 3; always, empty when nothing is combined);
+- ``estimate_based_crude``: ME2's four-source crude shares with decision (b)'s
+  two values, secondary, in ADR 0039's estimate case only (needs
+  ``--ship-act-2025-total``); under the fallback it says why it is unavailable;
 - ``event_pools``: the ME3, ME4 and ME8 pools, with ``--clusters``, and each
-  measure's pool means with ``--cluster-values``.
+  measure's pool means with ``--cluster-values``; clusters that TM2's window
+  rule leaves with fewer than two post-window months are unavailable.
 
 Every bootstrap uses ``--seed``, which is recorded in the result with the
 input files' sha256. Nothing is downloaded, so stage 3 needs no ad-hoc code.
@@ -31,8 +38,10 @@ from holdout_scoring.confirmatory import (
     free_running_c2,
     secondary_versions,
 )
+from holdout_scoring.estimate_crude import estimate_based_crude
 from holdout_scoring.forecasts import forecast_report, load_offers
 from holdout_scoring.inputs import (
+    ESTIMATE,
     derive_other_origins,
     load_comparator,
     load_reference,
@@ -40,6 +49,7 @@ from holdout_scoring.inputs import (
     load_simulation,
     sha256_file,
 )
+from holdout_scoring.jan_feb import cluster_windows, tm2_unavailable_clusters, two_month_comparison
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -58,6 +68,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--clusters", type=Path, help="clusters.csv: adds the event pools")
     parser.add_argument("--cluster-values", type=Path,
                         help="cluster_values.csv: adds each measure's pool means (needs --clusters)")
+    parser.add_argument("--ship-act-2025-total", type=float,
+                        help="ADR 0039 estimate case: the EIA SHIP Act figure as the IR→CN "
+                             "crude total over 2025, in reference units (decision b step 4)")
     parser.add_argument("--out", type=Path, required=True, help="result JSON to write")
     args = parser.parse_args(argv)
     if args.cluster_values and not args.clusters:
@@ -67,6 +80,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     simulation = load_simulation(args.simulation)
     rules = load_rules(args.rules)
     comparator = load_comparator(args.comparator)
+    if rules.adr0039_case == ESTIMATE and args.ship_act_2025_total is None:
+        parser.error("the ADR 0039 estimate case needs --ship-act-2025-total (decision b step 4)")
     sides = build_re_anchored_sides(reference, simulation, rules, comparator)
     report = confirmatory_tests(reference, simulation, rules, comparator, seed=args.seed,
                                 replicates=args.replicates, prepared=sides)
@@ -83,6 +98,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         "adr0039_case": rules.adr0039_case,
         "comparator": dict(comparator.choice),
         "comparator_record": dict(comparator.metadata),
+        "two_month_comparison": two_month_comparison(reference, simulation, rules),
+        "estimate_based_crude": estimate_based_crude(
+            reference, simulation, rules, comparator, ship_act_2025_total=args.ship_act_2025_total,
+            seed=args.seed, replicates=args.replicates),
     }
     if args.offers:
         payload["forecasts"] = forecast_report(load_offers(args.offers))
@@ -90,7 +109,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.clusters:
         clusters = load_clusters(args.clusters)
         values = load_cluster_values(args.cluster_values, clusters) if args.cluster_values else None
-        payload["event_pools"] = pool_report(clusters, rules, values)
+        pools = pool_report(clusters, rules, values,
+                            tm2_unavailable=tm2_unavailable_clusters(clusters, reference))
+        pools["tm2_windows"] = {cid: {"pre": w.pre.to_dict(), "post": w.post.to_dict()}
+                                for cid, w in cluster_windows(clusters, reference).items()}
+        payload["event_pools"] = pools
         payload["clusters_sha256"] = sha256_file(args.clusters)
         if args.cluster_values:
             payload["cluster_values_sha256"] = sha256_file(args.cluster_values)

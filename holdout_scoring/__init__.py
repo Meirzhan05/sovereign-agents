@@ -12,5 +12,7 @@ Modules:
 - :mod:`holdout_scoring.bootstrap` — SS3's circular block bootstrap;
 - :mod:`holdout_scoring.confirmatory` — C1, C2, Holm, SS1, 1.4(b), TM3;
 - :mod:`holdout_scoring.forecasts` — BA3's base rate with Brier and log scores;
-- :mod:`holdout_scoring.clusters` — cluster windows and the ME3, ME4 and ME8 pools.
+- :mod:`holdout_scoring.clusters` — cluster windows and the ME3, ME4 and ME8 pools;
+- :mod:`holdout_scoring.jan_feb` — TM2 check 3: combined January–February values;
+- :mod:`holdout_scoring.estimate_crude` — ME2's estimate-based crude secondary (ADR 0039).
 """

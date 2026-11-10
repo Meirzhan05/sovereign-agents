@@ -4,7 +4,8 @@ The scoring pipeline for the holdout test: China's import-share error and its
 pool, the 1.6 baselines, C1 and C2 with Holm's procedure and their bootstrap,
 BA3's forecast baseline and the event-measure pools. It follows the holdout
 plan (Section 1 and Section 7: ME1–ME9, BA1–BA4, SS1, SS3, TM2, TM3) and ADRs
-0038 and 0039.
+0038 and 0039. It also gives TM2 check 3's labeled two-month comparison and
+window rule, and ME2's estimate-based crude secondary.
 
 **It has never seen real test data.** Every test runs on synthetic flows or on
 design facts restated from the plan (the cluster list of 7.2 and the excluded
@@ -33,7 +34,9 @@ One command writes one JSON result, so stage 3 needs no ad-hoc Python:
 | `secondary` | always | re-anchored versions per series, sub-period, series × sub-period |
 | `free_running_c2` | free-running runs in the simulation file | free-running C2, full pool and without pipeline gas |
 | `forecasts` | `--offers` | BA3 per condition/mode, per country and pooled: Brier and log scores of the model and the base rate, mean over runs with the range |
-| `event_pools` | `--clusters` | ME3, ME4 and ME8 pools and labels; with `--cluster-values`, each measure's mean over each pool |
+| `two_month_comparison` | always (empty `pairs` when nothing is combined) | each combined January–February value in the test window against the simulation's two-month total, labeled secondary (TM2 check 3) |
+| `estimate_based_crude` | always; computed only in ADR 0039's estimate case, with `--ship-act-2025-total` | ME2's four-source crude shares with decision (b)'s two values and their range, labeled secondary; under the fallback, `available: false` and the reason |
+| `event_pools` | `--clusters` | ME3, ME4 and ME8 pools and labels; with `--cluster-values`, each measure's mean over each pool; `tm2_windows` and `tm2_unavailable_clusters` from TM2's window rule |
 | `comparator_record` | always | the BA1 record's `what`, `rules`, `computed`, `window` and source manifest |
 
 `--seed` is required and is written into every bootstrap result with numpy's
@@ -67,11 +70,23 @@ Flows are in reference units (plan 1.0); shares make the unit cancel.
 (`derive_other_origins`, which the entry point always applies). Months before
 the test window must be present for every baseline input (15 months back for
 seasonal). A combined January–February value is split by days before it goes
-in (`split_combined_jan_feb`, TM2 check 3) and its rows are flagged
-`combined`. Flagged months serve as baseline inputs only: a score refuses them
-unless the rules list that series-month in `unavailable_series_months`. In the ADR 0039
-estimate case, the four-source crude shares (a secondary result) read `IR→CN`
-and `W→CN` crude rows built from the estimate.
+in (`split_combined_jan_feb`, TM2 check 3) and both its rows are flagged
+`combined` (a January flagged without its February, or the reverse, is
+refused). TM2 then fixes every use (`jan_feb.py`):
+
+- **Scores:** both months are unavailable for that series in every score. A
+  cell with any combined source is dropped with the reason "combined
+  January–February value: unavailable in every score (TM2 check 3)"; the rules
+  need not list it (they may, and the reason is then the rule's).
+- **Labeled comparison:** the combined value against the simulation's
+  two-month total (`two_month_comparison` in the result).
+- **Inputs:** baselines and seasonal terms use the split values.
+- **Windows:** `tm2_window` and `tm2_band` apply the window rule to any window;
+  the event pools apply it to the cluster windows.
+
+In the ADR 0039 estimate case, `IR→CN crude` rows hold the tanker-tracking
+estimate. `W→CN crude` is derived as `OTHER − IR` (decision b step 3); `W` rows
+given in the file must agree with it.
 
 ### `simulated_flows.csv` — simulated flows `S`
 
@@ -103,14 +118,19 @@ still to be written.
 ```
 
 - `adr0039_case` (required): `fallback` or `estimate`, from the stage-3
-  coverage check (ADR 0039 item 3).
+  coverage check (ADR 0039 item 3). The estimate case also needs
+  `--ship-act-2025-total`: the EIA SHIP Act figure as IR→CN crude summed over
+  the twelve months of 2025, in reference units (decision b step 4; the caller
+  converts the published annual figure).
 - `excluded_link_months`: the known-event exclusions fixed at stage 2 (plan
   6a step 5, ME9's category reading). `OTHER` inherits the months of `IR→CN`
   and `W→CN` crude (ADR 0039 item 7).
 - `unavailable_series_months`: series-months unavailable in every score, from
-  the stage-3 check script (for example combined January–February values).
+  the stage-3 check script. Combined January–February values no longer need
+  listing: the `combined` flag drops them.
 - `unavailable_clusters` (optional): cluster ids a stage-3 rule makes
-  unavailable (for example TM2's window rule); they leave every event pool.
+  unavailable; they leave every event pool. TM2's window rule is applied by
+  the scorer from the `combined` flags and needs no listing.
 
 ### The comparator — the frozen BA1 record
 
@@ -171,11 +191,13 @@ counts in its pool but is not averaged. Every id must be in `clusters.csv`.
 | `confirmatory.py` | re-anchored C1 and C2, Holm (97.5% then 95%), 12-month minimum, sign condition without pipeline gas, 1.4(b) for C2; secondary versions per series, sub-period and series × sub-period with TM3's label; free-running C2 as a secondary result |
 | `forecasts.py` | BA3 base rate from the six-interaction history; Brier and log scores |
 | `clusters.py` | windows (cut at August 2026), availability, ME3 pools, ME4 set, ME8 labels and sensitivity pools |
+| `jan_feb.py` | TM2 check 3: the window rule (`tm2_window`; `tm2_band` for 1.1f), the window mean with a combined pair, the cluster windows and the two-month post-window minimum after the drop, and the labeled two-month comparison |
+| `estimate_crude.py` | ME2's estimate-based crude secondary (ADR 0039 estimate case only): the as-is and SHIP-Act-scaled values, `W = OTHER − IR`, per-condition pooled errors, crude-only C1 and C2 at 95%, the range and the "not distinguishable" label; never read by C1 or C2 |
 
 ## Readings this package had to make
 
 The plan and ADRs leave these points open. Each is a reading, stated so the
-owner can confirm or change it before stage 1 closes.
+owner can confirm or change it before stage 1 closes (13–15 added November 9).
 
 1. **A simulated run that imports nothing** into China in a scored
    commodity-month has no share. BA2 gives a rule for baselines only, so no
@@ -223,13 +245,42 @@ owner can confirm or change it before stage 1 closes.
     modules share `baseline_forecasts/` and a test checks they need the same
     input months.
 
+13. **TM2's window rule, applied as written, keeps R9 available.** R9's
+    post-window on pipeline gas is 2026-01 – 03 (`t_e` 2026-01, plan 2.8). It
+    holds both months of the 2026 pair, so the rule ("a window that contains
+    both months of a pair uses the combined value") keeps the combined value
+    with March: three months, so R9 stays available. TM2's list of effects
+    says instead that R9 "keeps only March 2026 and becomes unavailable"; both
+    were written in the same revision (commit 75b32df). The scorer follows the
+    rule. If the owner adopts the effects list, list `R9-RUCN-pipe` in
+    `unavailable_clusters`. A combined pair counts as two months toward the
+    two-month minimum. Every other effect TM2 lists (the H1 windows, T9's
+    pre-window and σ_L window) follows the rule and is tested.
+14. **ME2's estimate-based range.** With UANI the only listed series, the two
+    values are the series as published and scaled so its 2025 total equals the
+    SHIP Act figure; `W` is derived again from each. The **reference range** is
+    the pooled four-source share error between the two reference values; a
+    condition is labeled "not distinguishable from reality" when its mean
+    error under at least one value is below it. This reads "a simulation that
+    differs from reality by less than this range" in favor of not claiming a
+    difference. A scaled estimate above China's other-origins crude in any
+    month makes that value (and the range) not computed, with the months
+    listed; no value is clipped. Crude-only C1 and C2 use the frozen
+    comparator choice for crude on the four sources, as secondary versions.
+15. **The two-month comparison** is computed for every condition and mode in
+    the simulation file, per run with the mean and range. Crude uses the
+    official three-source split. A pair with an excluded link-month in either
+    month is not computed, as is one whose real two-month total is zero. It is
+    computed even when the rules also list the months as unavailable, since a
+    listing is how combined months used to be declared.
+
 ## Not built
 
-- the labeled comparison of a combined January–February value with the
-  simulation's two-month total (TM2 check 3); such months are refused unless
-  declared unavailable;
-- ME2's four-source, estimate-based crude shares as a secondary comparison
-  (the cell functions accept `crude_sources="four"` in the estimate case, but
-  no comparison or range from decision b step 4 is assembled);
-- an exporter from engine traces to `simulated_flows.csv` and `offers.csv`;
-- 1.1(e)'s response statistic (the pools take per-cluster values).
+- an exporter from engine traces to `simulated_flows.csv` and `offers.csv`
+  (waits on the real-data engine);
+- 1.1(e)'s response statistic (the pools take per-cluster values; revised in
+  re-freeze 1, `docs/research/holdout-refreeze-1.md`), and the σ_L, 1.1(f) and 1.1(g) windows
+  themselves (`tm2_window` and `tm2_band` take any window);
+- a rule for an empty simulated import (reading 1: still "not computed");
+- a second estimate source: decision (b) gives a two-source range, but only
+  UANI is listed (ADR 0039).

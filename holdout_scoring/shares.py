@@ -25,11 +25,11 @@ month weighs by its number of remaining series. A crude cell averages over three
 sources and every other cell over four, so the same total absolute share
 distance weighs 4/3 as much in a crude cell.
 
-A combined January–February value (flagged ``combined`` in the reference) may
-only enter a score if the stage-3 rules list that series-month as unavailable;
-otherwise :func:`remaining_cells` refuses (TM2 check 3). The labeled
-comparison of the combined value with the simulation's two-month total is not
-built.
+A combined January–February value (flagged ``combined`` in the reference)
+makes both months unavailable for that series in every score (TM2 check 3):
+:func:`remaining_cells` drops the cell with that reason. The labeled comparison
+of the combined value with the simulation's two-month total is in
+:mod:`holdout_scoring.jan_feb`.
 """
 
 from __future__ import annotations
@@ -55,6 +55,7 @@ from holdout_scoring.inputs import (
 from holdout_scoring.months import TEST_MONTHS
 
 THREE = "three"
+COMBINED_REASON = "combined January–February value: unavailable in every score (TM2 check 3)"
 FOUR = "four"
 
 Cell = tuple[str, str]
@@ -176,10 +177,8 @@ def remaining_cells(
                 if (link(s, commodity), month) in reference.combined
             ]
             if combined:
-                raise InputError(
-                    f"{commodity} {month} holds a combined January–February value for "
-                    f"{combined}; list it in unavailable_series_months (TM2 check 3)"
-                )
+                dropped[cell] = COMBINED_REASON + " for " + ", ".join(f"{s}→CN" for s in combined)
+                continue
             missing = [
                 s for s in sources(commodity, crude_sources)
                 if reference.value(link(s, commodity), month) is None

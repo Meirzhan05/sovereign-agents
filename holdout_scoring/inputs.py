@@ -170,6 +170,13 @@ def reference_from_rows(rows: Iterable[Mapping[str, str]], source: str = "rows")
             if month[5:] not in ("01", "02"):
                 raise InputError(f"{where}: only January and February can be combined")
             combined.add((link, month))
+    for flagged, month in sorted(combined):
+        partner = month[:5] + ("02" if month.endswith("-01") else "01")
+        if (flagged, partner) not in combined:
+            raise InputError(
+                f"{source}: {flagged} {month} is flagged combined but {partner} is not; a "
+                "combined January–February value is split into both months (TM2 check 3)"
+            )
     return ReferenceTable(series=series, combined=frozenset(combined))
 
 

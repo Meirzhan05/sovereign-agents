@@ -315,9 +315,16 @@ def pool_report(
     clusters: Sequence[Cluster],
     rules: ScoringRules,
     values: Mapping[str, Mapping[str, float | None]] | None = None,
+    tm2_unavailable: Iterable[str] = (),
 ) -> dict[str, object]:
-    """ME3, ME4 and ME8 pools as plain data, with each measure's mean over each pool."""
-    result = pools(clusters, rules, rules.unavailable_clusters)
+    """ME3, ME4 and ME8 pools as plain data, with each measure's mean over each pool.
+
+    ``tm2_unavailable`` adds the clusters that TM2's January–February window rule
+    leaves with fewer than two post-window months
+    (:func:`holdout_scoring.jan_feb.tm2_unavailable_clusters`).
+    """
+    tm2 = sorted(set(tm2_unavailable))
+    result = pools(clusters, rules, set(rules.unavailable_clusters) | set(tm2))
     named: dict[str, list[str]] = {
         name: getattr(result, name)
         for name in ("primary", "overlapping", "hormuz", "other", "me4", "without_me4",
@@ -332,6 +339,7 @@ def pool_report(
         "anticipation_label": result.anticipation_label,
         "labels": {cid: list(labels) for cid, labels in result.labels.items()},
         "unavailable_clusters": sorted(rules.unavailable_clusters),
+        "tm2_unavailable_clusters": tm2,
     }
     if values:
         report["means"] = {
