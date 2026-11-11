@@ -2049,7 +2049,11 @@ China's customs data attributes relabeled Iranian crude to other origins
    reproduction and commercial use, so whether the figures may be used (or UANI's
    permission) is also the owner's call. Of the two live URLs requested, `sitemap.xml`
    answered with a Cloudflare challenge; the tracker page was not requested. The SHIP
-   Act report has no record yet. No tracker figure has been opened (Section 5).
+   Act report's record (November 10, 2026:
+   `docs/research/eia-ship-act-source-record.md`) has its statute, pages, edition
+   headers and licence. It has no method notes: they are in the report, which was not
+   opened, so the owner must choose how they are recorded. No tracker figure has been
+   opened (Section 5).
 2. **Label.** Every score that uses the series (IR→CN crude, China's crude
    shares, every IR→CN cluster) is labeled **estimate-based** in every table.
    These scores are never pooled with official-data scores without that label.

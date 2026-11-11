@@ -184,7 +184,9 @@ class Event:
         ADR 0042, so no engine rule uses this month).
 
         An owner decision can set ``rule_month_override``, with its reason in
-        ``rule_month_note``, without changing the plan's dates; no event has one yet."""
+        ``rule_month_note``, without changing the plan's dates. Overrides and their
+        reasons are recorded per event in ``holdout_events.json``
+        (``rule_month_override`` and ``rule_month_note``)."""
         return self.rule_month_override or (self.compliance_date or self.effective_date)[:7]
 
     def informs_by(self, month: str) -> bool:

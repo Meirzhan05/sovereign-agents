@@ -208,9 +208,107 @@ Proposed: (a). It is the same reasoning the owner applied to R7 and R9 on Novemb
   crude and LNG rates), the rule table must carry those rows. Then T6 would move an
   unscored price. That is for the rule table to check against MOF's notices; it does
   not change the column.
-- **N6. A stale docstring.** `Event.rule_month` in `tradeflows/events.py` says "no
+
+  **Checked November 10, 2026: T6 needs no rows beyond soybeans and wheat.** See
+  "N5: China's November 2025 notices" below.
+- **N6. A stale docstring.** `Event.rule_month` in `tradeflows/events.py` said "no
   event has one yet" for `rule_month_override`, but H1 has one (since November 4). This
-  is a code comment, not a column error. It is left for a code change.
+  was a code comment, not a column error. **Fixed November 10, 2026:** the docstring
+  now names no event. It says that overrides and their reasons are recorded per event
+  in `tradeflows/holdout_events.json` (`rule_month_override`, `rule_month_note`), so it
+  cannot go stale again.
+
+### N5: China's November 2025 notices
+
+**What was read.** On November 10, 2026, these MOF pages were read:
+
+- the two notices of November 5, 2025 behind T6;
+- the notices they amend, 2025 No. 2 and No. 4, and 2025 No. 1 for T1's rates. No. 1's
+  and No. 2's annexes list the goods by tariff line; No. 4 has no annex;
+- T4's notices No. 5 and No. 6, and T5's notice No. 7 of May 13, 2025, which first
+  suspended the 24%;
+- the notice of August 12, 2025 (No. 8, T5's extension);
+- MOF's Tariff Department policy list.
+
+They are event pages and tariff lists, not trade volumes. Raw copies are under
+`~/sovereign-agents-data/raw/mof_us_tariff_notices/2026-11-10/`, with a manifest of
+URLs and sha256. They were copied to Stetson and match byte for byte.
+
+**The notices** (all State Council Tariff Commission notices on goods originating in
+the United States):
+
+| Notice | Date, in force | What it does | URL |
+|---|---|---|---|
+| 2025 No. 9 | November 5, 2025; from 13:01, November 10, 2025 | Stops the added tariffs of 2025 No. 2 (T3, March 4) | https://gss.mof.gov.cn/gzdt/zhengcefabu/202511/t20251105_3975755.htm |
+| 2025 No. 10 | November 5, 2025; from 13:01, November 10, 2025 | Adjusts 2025 No. 4: keeps the 10% added rate and keeps the 24% suspended for one more year | https://gss.mof.gov.cn/gzdt/zhengcefabu/202511/t20251105_3975756.htm |
+| 2025 No. 8 (T5's extension) | August 12, 2025; from 12:01, August 12, 2025 | Adjusts No. 4 the same way, for 90 days | https://gss.mof.gov.cn/gzdt/zhengcefabu/202508/t20250812_3969806.htm |
+| 2025 No. 2 (T3) | March 4, 2025; from March 10, 2025 | Adds 15% on chicken, wheat, corn and cotton (annex 1) and 10% on sorghum, soybeans, pork and others (annex 2) | https://gss.mof.gov.cn/gzdt/zhengcefabu/202503/t20250304_3959228.htm |
+| 2025 No. 7 (T5) | May 13, 2025; from 12:01, May 14, 2025 | Cuts No. 4's rate from 34% to 10%, suspends the other 24% for 90 days, and stops No. 5's and No. 6's increases | https://gss.mof.gov.cn/gzdt/zhengcefabu/202505/t20250513_3963684.htm |
+| 2025 No. 6 (T4) | April 11, 2025; from April 12, 2025 | Raises No. 4's rate (as raised by No. 5) from 84% to 125% | https://gss.mof.gov.cn/gzdt/zhengcefabu/202504/t20250411_3961823.htm |
+| 2025 No. 5 (T4) | April 9, 2025; from 12:01, April 10, 2025 | Raises No. 4's rate from 34% to 84% | https://gss.mof.gov.cn/gzdt/zhengcefabu/202504/t20250409_3961684.htm |
+| 2025 No. 4 | April 4, 2025; from 12:01, April 10, 2025 | Adds 34% on **all** goods originating in the United States, on top of the rate otherwise applied (goods shipped before then and imported by May 13 exempt) | https://gss.mof.gov.cn/gzdt/zhengcefabu/202504/t20250404_3961451.htm |
+| 2025 No. 1 (T1) | February 4, 2025; from February 10, 2025 | Adds 15% on coal and LNG (annex 1) and 10% on crude, farm machinery, large cars and pickups (annex 2) | https://www.mof.gov.cn/zhengwuxinxi/caizhengxinwen/202502/t20250204_3955222.htm |
+
+**No. 4 and its changes, which every engine good carries.** No. 4 adds its rate to
+**all** goods originating in the United States, so it applies to all five engine goods
+and has no annex:
+
+- **April 2025 (T4).** No. 5 raised the rate to 84% and No. 6 to 125%.
+- **May 14, 2025 (T5).** No. 7 set it to 10% from 12:01, with the other 24% suspended
+  for 90 days, and stopped No. 5's and No. 6's increases. No. 7 does not touch No. 1
+  or No. 2.
+- **Since then.** No. 8 (August 12, 2025, 90 days) and No. 10 (November 10, 2025, one
+  year) each kept the 10% and extended the suspension.
+
+Reading Nos. 4 to 7 confirmed the rows below and the T5 finding; no conclusion changed.
+
+**Each engine good** (added rates only; the MFN rate is not part of ADR 0042's tariff
+rows):
+
+| Good | Tariff line in No. 1's and No. 2's annexes | Changed by T6's notices? | From |
+|---|---|---|---|
+| Crude | 27090000, on No. 1's 10% list | **No.** No. 9 does not touch No. 1. No. 10 keeps the 10% under No. 4 and extends the suspension of the 24%, so the rate in force does not change. | — |
+| LNG | 27111100, on No. 1's 15% list | **No.** As for crude. | — |
+| Pipeline gas | 27112100 is on neither No. 1's nor No. 2's lists | **No.** Only No. 4's rate (all US goods) applies: 10% since No. 7, kept by No. 10. | — |
+| Soybeans | 12019011 and 12019019, on No. 2's 10% list | **Yes.** No. 9 stops No. 2's 10%. No. 4's 10% remains. | 13:01, November 10, 2025 (rule month 2025-11) |
+| Wheat | 1001xxxx (four lines) and wheat flour and meal, on No. 2's 15% list | **Yes.** No. 9 stops No. 2's 15%. No. 4's 10% remains. | 13:01, November 10, 2025 (rule month 2025-11) |
+
+**What MOF's list shows after T6.** The Tariff Department's policy list was read for
+the period from August 2025 to November 2026. It has no Tariff Commission notice on US
+goods between November 5, 2025 and November 9, 2026:
+
+- **T1 stays in force.** By that list, T1's added 10% on crude and 15% on LNG stay in
+  force through the window. The Commission's list is the only place checked; other
+  ministries' pages were not.
+- **After the window.** A notice of November 9, 2026, titled as an adjustment of the
+  added tariffs on US goods, falls after the window. It was not opened.
+- **Not read.** The "2026 tariff adjustment scheme" of December 29, 2025 sets MFN and
+  provisional rates from January 1, 2026. MFN rates are outside ADR 0042's tariff rows,
+  so it was not read.
+
+**Result: the rule table needs no T6 rows beyond soybeans and wheat.** T6's products in
+the event table (`1201`, `1001`) are the right ones.
+
+**What these pages settle in the event table's notes** (findings; the event table and
+plan 2.7 were not changed):
+
+1. **T1's note.** It says whether the 15% and 10% still apply after the November 2025
+   notices "is not confirmed". They do apply: neither No. 9 nor No. 10 touches No. 1,
+   and nor did No. 7.
+2. **T5's note.** It says the August 2025 extension "was not verified". It is verified:
+   No. 7 (May 14, 2025, 90 days), then No. 8 (August 12, 2025, 90 days), then No. 10
+   (November 10, 2025, one year to November 10, 2026). So No. 4's added rate is 10%,
+   with 24% suspended, from 12:01, May 14, 2025 through the end of the window.
+3. **T6's note.** It says the plan "does not give the effective dates" of No. 9 and
+   No. 10. Both are in force from 13:01, November 10, 2025, the date the table already
+   uses.
+4. **The rule table.** T5's suspension must not lapse after No. 7's 90 days: without
+   No. 8 and No. 10 the rate on all US goods would have risen by 24 points in August
+   2025.
+
+**For the owner:** closing these notes and choosing how the rule table encodes T5's
+suspension are owner choices. They are filed as **A19** in
+`docs/research/stage2-owner-decisions.md`.
 
 ## What the owner confirms
 

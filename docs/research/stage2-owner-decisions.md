@@ -28,7 +28,7 @@ is not an owner choice, so it is not mistaken for one.
 | A7 | UANI method notes | Stage 2 (6b step 1) | Not option 3; no choice between 1 and 2 |
 | A8 | UANI vintage access route | Stage 2 (6b step 1) | None recorded |
 | A9 | UANI licence judgment or permission | Stage 2 (6b step 1); ME2's secondary | Ask UANI (the "safe route") |
-| A10 | EIA SHIP Act report record | Stage 2 (6b step 1) | — (a record to make) |
+| A10 | EIA SHIP Act report: method notes (record made Nov 10) | Stage 2 (6b step 1) | Options 1 and 2, with approval |
 | A11 | Conversion factors F1, F2, F4 and acceptance | Stage 2 (1.0); the engine's units | 7.32 one factor; one gas factor; EI 40 MJ/m³ |
 | A12 | Freeze the known-events list, and when | Stage 2 (6a step 6); event scores | TM6: before any run |
 | A13 | H2's anticipation label (and other "may prefer" labels) | Stage 2 (labels in 3.3) | H2: "partly anticipated" suggested; table keeps "surprise" |
@@ -37,6 +37,7 @@ is not an owner choice, so it is not mistaken for one.
 | A16 | PSD bulk-file download record | Stage 2's "nothing downloaded" statement | None recorded |
 | A17 | Rule for an empty simulated import | C1, C2 (scorer) | None recorded |
 | A18 | `holdout_scoring` readings 2–15 | C1, C2 and secondaries (scorer) | The readings as written |
+| A19 | T6's MOF notices (N5): close the T1, T5, T6 event notes; encode T5's suspension | Event table; the rule table (ADR 0042 Decision 5), so the runs | Close the notes; (a) T5's rows with no end date in the window |
 | B1 | Trade-table flags (PR #66) and missing cells | Engine inputs, so the runs | A proposal per flag |
 | B2 | Source for Russia's and Iran's 2025–2026 energy trade | Engine inputs, so the runs | None recorded |
 | B3 | Training recipe and the Q&A system turn | Country adapters, so the runs and the adapter probes | None recorded |
@@ -159,11 +160,34 @@ is not an owner choice, so it is not mistaken for one.
 
 ### A10. EIA SHIP Act report record
 
-- **Where:** UANI record, "Still to do"; STATUS, November 7 ("Not done (owner)").
-- **Options:** a record of its page, method and licence still has to be made. EIA's
-  reuse page puts its reports in the public domain. This is mainly a recording task,
-  listed because STATUS files it under the owner.
-- **Recommended:** —.
+- **Where:** `docs/research/eia-ship-act-source-record.md` (November 10, 2026); UANI
+  record, "Still to do".
+- **Done.** The record holds:
+  - the statute: P.L. 118-50, Division J, Sec. 4 (22 U.S.C. 8573), an annual EIA report
+    with Iran's barrels exported per year, in total and to China;
+  - the landing page and the three files' URLs, with their HEAD headers (size,
+    Last-Modified, ETag) and the archive's capture history and content digests, so
+    stage 3 can check the file it downloads. These dates are not publication dates;
+    the 2025 file was online before its Last-Modified date and was later replaced;
+  - EIA's reuse page (public domain, credit with the publication date; licensed
+    material excepted).
+
+  Raw copies are on the Mac and on Stetson, matched byte for byte. No edition of the
+  report was opened.
+- **Options (what is left):**
+  - **Method notes.** No separate method page exists, so the method is in the
+    reports. The record gives three options:
+    1. read the 2024 file, whose bytes match the archive's capture of October 18,
+       2024, so they predate the window;
+    2. read the current edition through a digit and volume-word filter, with TM6
+       approval;
+    3. defer to stage 3, a deviation.
+  - **Vortexa.** Whether the report marks its Vortexa-based tables as licensed
+    material, checked when the report is opened.
+  - **The unit rule.** The rule for converting the published annual figure into
+    `--ship-act-2025-total`'s reference units, fixed before the runs.
+- **Recommended:** options 1 and 2 for the method notes, both with the owner's
+  approval. Option 3 is not recommended.
 - **Blocks:** 6(b) step 1. `estimate_crude.py` also needs its 2025 total
   (`--ship-act-2025-total`) in the estimate case.
 
@@ -299,6 +323,30 @@ is not an owner choice, so it is not mistaken for one.
 - **Blocks:** C1, C2 and the secondaries as computed. Reading 13 decides whether one
   clean cluster (R9 on pipeline gas) is scored.
 
+### A19. T6's MOF notices: event-table notes and T5's suspension
+
+- **Where:** `docs/research/stage2-engine-column-check.md`, "N5: China's November 2025
+  notices" (November 10, 2026); `tradeflows/holdout_events.json` (T1, T5 and T6
+  notes); ADR 0042, Decision 5.
+- **Found:** T6's notices (2025 No. 9 and No. 10, in force from 13:01, November 10,
+  2025) change only soybeans and wheat, so the rule table needs no T6 rows beyond them.
+  T1's added rates on crude and LNG stay in force. No. 4's added rate on all US goods is
+  10%, with 24% suspended, from 12:01, May 14, 2025 (No. 7) through the window (No. 8,
+  then No. 10).
+- **Options:**
+  - **The three event-table notes.** Close each from the notices, or leave it open:
+    - T1: "not confirmed" whether its rates still apply. They apply.
+    - T5: the August extension "was not verified". It is No. 8.
+    - T6: the effective dates are "not given". Both are 13:01, November 10, 2025.
+  - **T5's suspension in the rule table**, which must not lapse after No. 7's 90 days:
+    - **(a)** give T5's rows no end date in the window, citing No. 8 and No. 10;
+    - **(b)** end T5's suspension after 90 days, and add T6 rows (and No. 8 rows)
+      for crude, LNG and pipeline gas that renew it with no change in rate.
+- **Recommended:** close the three notes; (a), which is simpler and gives the same
+  rates.
+- **Blocks:** the event table's notes (the stage-2 event freeze); the rule table's
+  tariff rates (ADR 0042 Decision 5), so the runs.
+
 ## B. The holdout runs' inputs and models
 
 These are not stage-2 items in TM6's list, but no holdout run can start without them.
@@ -355,19 +403,47 @@ These are not stage-2 items in TM6's list, but no holdout run can start without 
 
 ## C. Also blocking the runs, but not owner choices
 
-Listed so they are not mistaken for open decisions:
-- the engine build for ADRs 0041–0045 (a new configuration version), with its rule
-  table (ADR 0042, Decision 5);
-- sources still to find:
+Listed so they are not mistaken for open decisions. State of `master` at `0c90afe`
+(PRs #74–#79), from `STATUS.md`:
+
+- **The engine.**
+  - **Built:** configuration version 11 (PR #74) builds ADR 0041: real units, the
+    price band, F2 forecasts and P2 payoffs. It is engine-only, and no model has run
+    it.
+  - **Built:** `tradeflows/world_inputs.py` (Milestone 6 PR 2, #79) builds the
+    world-inputs file for the development window. Nothing in the engine reads it
+    yet, and no holdout file was built.
+  - **Still to build:**
+    - ADR 0042's world market (Milestone 6 PR 3) and its rule table (Decision 5:
+      tariff rates, `g_k`);
+    - ADR 0043–0045's real series, storage and event texts in the engine (PRs 4–5);
+    - the world-inputs loader, replay views and holdout guard that let the dashboard
+      and CLI offer version 11 (PR 6).
+- **Sources still to find:**
   - Russia's crude discount `δ`, and a page supporting Iran's closed crude row to `W`
     (both ADR 0042);
   - the band width's pre-May-2022 source (ADR 0041);
   - storage figures (ADR 0045, `docs/research/m6-storage-capacity-sources.md`);
-- TM1's other 2026 texts: prompts, observation templates, rule and friction text, and
-  adapter recipes. Not written yet;
-- in `holdout_scoring`:
-  - the trace exporter;
-  - 1.1(e)'s response statistic;
-  - the σ_L, 1.1(f) and 1.1(g) windows, with 1.1(g)'s per-link R7/R9 dates;
-- the rule table's check of T6's rate rows against MOF's notices (engine-column check,
-  N5).
+  - a vintage source or seasonal profile for the totals the world inputs spread
+    evenly (ADR 0043).
+- **TM1's other 2026 texts:** prompts, observation templates, rule and friction text,
+  and adapter recipes. Not written yet.
+- **In `holdout_scoring`:**
+  - **Built**, on synthetic data:
+    - 1.1(e)'s response statistic and σ_L, and 1.1(f) (`responses.py`, PR #76);
+    - 1.1(g)'s compliance change and rerouting, with R7's and R9's LNG phases merged
+      per link (`sanctions.py`, PR #76);
+    - the rest of re-freeze 1's list (PR #78).
+  - **Still unbuilt:**
+    - the trace exporter, and every extract these measures read: flows with market
+      sales, offers' new columns, slots, menus, round-end, refusals, statements,
+      actions, the access table, sell amounts and smallest steps. They wait on the
+      real-data engine;
+    - the swap replay, which needs the adapters;
+    - the random baseline's 100 runs, which need the engine;
+    - 1.6's historical-analogy baseline.
+  - **Inputs not yet written:** `sanctions.csv`, which restates plan 2.7 per link
+    with R7's and R9's dates (R9's pipeline gas is 2026-06-17), and the other scorer
+    inputs. They are written when the scorer is run.
+- **The rule table's check of T6's rows (engine-column check, N5).** Done November 10,
+  2026: T6 changes only soybeans and wheat. The owner choices it raised are **A19**.
