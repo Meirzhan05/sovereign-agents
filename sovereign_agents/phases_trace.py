@@ -29,6 +29,7 @@ from .config import M4PhasesEpisodeConfig, RealWorldEpisodeConfig, config_from_d
 from .contracts import ModelFailure, ModelResult, Usage
 from .episode import EpisodeController
 from .m1_inputs import _exact
+from .market_rules import market_flows
 from .message_policy import MESSAGE_POLICY_KEY, MESSAGE_POLICY_VERSION
 from .phases import iterate_slots, phase_order
 from .versions import M4_PROMPT_KEYS, PROMPT_VERSIONS
@@ -39,6 +40,8 @@ SCHEMA_VERSION = 10
 REAL_WORLD_SCHEMA_VERSION = 11
 SCHEMA_VERSIONS = (SCHEMA_VERSION, REAL_WORLD_SCHEMA_VERSION)
 _STAGES = ("forecast", "select", "respond", "revise_notebook")
+# Version 11 adds the world-market request (ADR 0042).
+_REAL_WORLD_STAGES = (*_STAGES, "market")
 _SAFE_FAILURE_MESSAGE = "Model request failed safely."
 # Metadata a resume may add at a request boundary; validated by the caller's
 # provider-provenance checks, so the replay leaves them out of its comparison.
@@ -378,7 +381,8 @@ def _check_shape(snapshot: Any) -> M4PhasesEpisodeConfig:
             _fail(f"{key} are invalid")
     codes = [country.code for country in config.countries]
     for request in snapshot["requests"]:
-        if request.get("stage") not in _STAGES or request.get("country") not in codes:
+        stages = _REAL_WORLD_STAGES if version == REAL_WORLD_SCHEMA_VERSION else _STAGES
+        if request.get("stage") not in stages or request.get("country") not in codes:
             _fail("request identity is invalid")
     for key in ("countries", "histories", "notebooks"):
         if not isinstance(snapshot.get(key), dict):
@@ -444,7 +448,10 @@ def _check_invariants(snapshot: dict[str, Any], config: M4PhasesEpisodeConfig) -
     invested = sum(
         project["cost"] for state in countries.values() for project in state["investments"]
     )
-    if sum(state["credits"] for state in countries.values()) + invested != initial:
+    # Version 11: the world market and duties are explicit sources and sinks (ADR 0042).
+    flows = market_flows(snapshot["events"], ())
+    if (sum(state["credits"] for state in countries.values()) + invested
+            != initial + flows["received"] - flows["paid"] - flows["duties"]):
         _fail("credits are not conserved")
     for state in countries.values():
         if state["credits"] < 0 or any(value < 0 for value in state["reserves"].values()):

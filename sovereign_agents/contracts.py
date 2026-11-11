@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
-Stage = Literal["forecast", "select", "respond", "revise_notebook"]
+Stage = Literal["forecast", "select", "respond", "revise_notebook", "market"]
 FailureCategory = Literal[
     "connection",
     "timeout",

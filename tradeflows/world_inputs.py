@@ -620,10 +620,13 @@ def legal_rules(window: Window, sources: Sources) -> list[Rule]:
 
 STATE_RANK = {"open": 0, "tariff": 1, "discounted": 2, "limited": 3, "closed": 4}
 # States that carry a number: a tariff rate, a market limit or a netback discount.
+# The same strings as the engine's ``sovereign_agents.market_rules.PARAMETER_UNITS``
+# (a test checks it). A limit is in the engine's stock units, not a need's flow
+# units: crude kb (a kb/d need times the days of the month), gas mcm (not bcm).
 PARAMETER_UNIT = {
-    "tariff": "ad valorem share",
-    "limited": "units of the series in the round",
+    "tariff": "ad valorem rate (0.25 is 25%; rates of 1 or more are allowed)",
     "discounted": "share of W",
+    "limited": "stored units of the series in the round (kb, mcm or kt)",
 }
 
 
@@ -754,7 +757,8 @@ def event_rules(window: Window, events: list[Event]) -> list[Rule]:
             for series in (CRUDE, LNG):
                 rules.append(
                     Rule(f"event_{key}", "dated", WORLD, buyer, series, "limited", None,
-                         PROVISIONAL, source(event) + "; limit (1 - g_k) x the buyer's lagged need",
+                         PROVISIONAL, source(event) + "; limit (1 - g_k) x the buyer's lagged need, "
+                         "converted to stored units (kb, mcm or kt) for the round month",
                          G_REASON, event.rule_month, ends.get(key, ""), (key,))
                 )  # fmt: skip
     for key in CHINA_TARIFFS:
@@ -827,7 +831,8 @@ def access_table(window: Window, rules: list[Rule]) -> dict[str, Any]:
         "states": {
             "open": "no effect",
             "tariff": "the importer pays p x (1 + parameter); the duty goes to a sink (T-a)",
-            "limited": "the market supplies or absorbs at most parameter units in the round",
+            "limited": "the market supplies or absorbs at most parameter stored units (kb, mcm "
+            "or kt) in the round",
             "discounted": "the seller's market netback is W x (1 - tau - parameter)",
             "closed": "no trade",
         },

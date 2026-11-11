@@ -11,7 +11,7 @@ PROMPT_VERSIONS = {
     "M4-full-notebooks": "m4-full-notebooks-2026-10-11",
     "M4-world": "m4-world-2026-10-26",
     "M4-phases": "m4-phases-2026-11-05",
-    "M4-real-world": "m4-real-world-2026-11-09",
+    "M4-real-world": "m4-real-world-2026-11-10",
 }
 
 # Prompt key of each M4 contract (configuration and trace schema) version. The

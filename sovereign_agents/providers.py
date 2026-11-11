@@ -15,6 +15,7 @@ from .versions import (
     M4_SCHEMA_VERSIONS,
     NOTEBOOK_SCHEMA_VERSIONS,
     PROMPT_VERSIONS,
+    REAL_WORLD_SCHEMA_VERSIONS,
     SUPPORTED_SCHEMA_VERSIONS,
     WORLD_SCHEMA_VERSIONS,
 )
@@ -70,7 +71,7 @@ WORLD_INSTRUCTIONS_TEMPLATE = (
     "You are answering the {stage} stage."
 )
 
-# Version 11 (Milestone 6, prompt ``m4-real-world-2026-11-09``): the commodity
+# Version 11 (Milestone 6, prompt ``m4-real-world-2026-11-10``): the commodity
 # phases in real units with a price band (ADR 0041). The rule sentence itself
 # lives in the observation; the instruction names the world and the reply shape.
 REAL_WORLD_INSTRUCTIONS_TEMPLATE = (
@@ -83,7 +84,8 @@ REAL_WORLD_INSTRUCTIONS_TEMPLATE = (
 NOTEBOOK_INSTRUCTION_SUFFIXES[11] = (
     " Each round is one month with one phase per commodity. In a commodity phase you may make one "
     "offer to each partner, naming a partner, direction, size and price point; an offer earns "
-    "another slot and HOLD ends your phase. "
+    "another slot and HOLD ends your phase. After the commodity phases, a market stage lets you "
+    "buy or sell at the world market in whole steps. "
     "Revise a private strategy notebook only at revise_notebook stages, after each phase in which "
     "you took part and after each own round-end consumption/shortage outcome. "
     "Its beliefs and plans are nonbinding; current state and legal rules take precedence. "
@@ -602,6 +604,9 @@ class OpenAIAdapter:
         return len(encoded) + len(schema_bytes) + len(instructions_bytes)
 
     def _allowed_stages(self) -> frozenset[str]:
+        if self.contract_version in REAL_WORLD_SCHEMA_VERSIONS:
+            # Version 11 adds the world-market request (ADR 0042).
+            return frozenset({"forecast", "select", "respond", "revise_notebook", "market"})
         if self.contract_version in NOTEBOOK_SCHEMA_VERSIONS:
             return frozenset({"forecast", "select", "respond", "revise_notebook"})
         return frozenset({"forecast", "select", "respond"})

@@ -11,20 +11,23 @@ comparator reuses the exact stored forecast vector.
   below; the top is the largest 2019 – April 2022 link to one significant
   figure (computed in the world-inputs file). Lower steps are the top divided
   by 3, 9 and 27, rounded half-even to a whole traded unit.
-- **Legality:** the buyer can pay, and the seller's stock after the sale still
-  covers its own protected need.
+- **Legality:** the buyer can pay, with any duty, and the seller's stock after
+  the sale still covers its own protected need. A pair closed by the access
+  table (ADR 0042) offers no cell; a tariff adds a duty the importer pays on
+  top of the payment (T-a, a sink), shown on the cell.
 - **F2 forecasts (Decision 5):** one probability per partner, direction and
   price point; every size at that point uses the same stored probability.
 - **P2 payoffs (Decision 6, a recorded deviation from ``AGENTS.md``):**
   buyer ``V_b * min(q, gap) - p * q`` with ``V_b`` the landed market price (or
   the band top with no market access, and for units beyond a market limit);
   seller ``p * q - V_s * q`` with ``V_s`` the market netback (or zero with no
-  market access). The reserve term is zero in real-data versions.
+  market access, and for units beyond a market limit, mirroring the buyer).
+  The reserve term is zero in real-data versions.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Any
@@ -42,7 +45,7 @@ FORECAST_FORMAT = "F2"
 PAYOFF_VARIANT = "P2"
 
 
-def _round_half_even(value: Decimal) -> int:
+def round_half_even(value: Decimal) -> int:
     return int(value.quantize(Decimal(1), rounding=ROUND_HALF_EVEN))
 
 
@@ -57,7 +60,7 @@ def band_prices(reference_cents: int, percents: Iterable[int] = BAND_PERCENTS) -
         raise ValueError("reference price must be a positive integer number of cents")
     prices: dict[str, int] = {}
     for percent in percents:
-        price = _round_half_even(Decimal(reference_cents) * Decimal(percent) / Decimal(100))
+        price = round_half_even(Decimal(reference_cents) * Decimal(percent) / Decimal(100))
         if price < 1:
             raise ValueError("a band point rounds to zero cents")
         prices[point_label(percent)] = price
@@ -71,7 +74,7 @@ def ladder(top: int, steps: int = LADDER_STEPS, ratio: int = LADDER_RATIO) -> tu
     if isinstance(top, bool) or not isinstance(top, int) or top < 1:
         raise ValueError("ladder top must be a positive integer")
     sizes = tuple(
-        _round_half_even(Decimal(top) / Decimal(ratio**power)) for power in reversed(range(steps))
+        round_half_even(Decimal(top) / Decimal(ratio**power)) for power in reversed(range(steps))
     )
     if sizes[0] < 1 or len(set(sizes)) != len(sizes):
         raise ValueError(f"ladder top {top} is too small for {steps} distinct steps")
@@ -132,17 +135,31 @@ class SeriesBand:
 class MarketAlternative:
     """A country's own world-market alternative in one series (ADR 0042).
 
-    ``None`` prices mean no market access on that side. ``buy_limit`` is the
-    stored volume the country may still buy from the market this round, where
-    a rule limits it.
+    ``None`` prices mean no market access on that side. ``buy_limit`` and
+    ``sell_limit`` are the stored volumes the country may buy from, or sell to,
+    the market this round, where a ``limited`` row applies.
     """
 
     landed_cents: int | None = None
     netback_cents: int | None = None
     buy_limit: int | None = None
+    sell_limit: int | None = None
 
 
 NO_MARKET = MarketAlternative()
+
+# ``(exporter, importer) -> (closed, tariff rate)`` for one series and month
+# (ADR 0042 access table); ``None`` means every pair is open.
+PairAccess = Callable[[str, str], tuple[bool, Decimal]]
+
+
+def _pair(access: PairAccess | None, exporter: str, importer: str) -> tuple[bool, Decimal]:
+    return (False, Decimal(0)) if access is None else access(exporter, importer)
+
+
+def duty(payment: int, rate: Decimal) -> int:
+    """The importer's duty on a payment, in $ thousand (ADR 0042 T-a: paid to a sink)."""
+    return round_half_even(Decimal(payment) * rate) if rate else 0
 
 
 def buyer_payoff(
@@ -161,10 +178,16 @@ def buyer_payoff(
 
 
 def seller_payoff(band: SeriesBand, volume: int, payment: int, market: MarketAlternative) -> int:
-    """``p * q - V_s * q`` in $ thousand (P2); ``V_s = 0`` with no market access."""
+    """``p * q - V_s * q`` in $ thousand (P2).
+
+    ``V_s = 0`` with no market access, and for units beyond a market sell
+    limit: the market could not have absorbed them (ADR 0041 Decision 6
+    states this for the buyer's limit; the seller's mirrors it).
+    """
     if market.netback_cents is None:
         return payment
-    return payment - band.value(volume, market.netback_cents)
+    at_market = volume if market.sell_limit is None else min(volume, max(0, market.sell_limit))
+    return payment - band.value(at_market, market.netback_cents)
 
 
 def size_label(size_index: int) -> str:
@@ -195,6 +218,7 @@ def counter_cells(
             if size_index == original["size_index"] and point == original["point"]:
                 continue
             payment = band.payment(quantity, price)
+            rate = Decimal(str(original.get("tariff_rate", "0")))
             terms = {
                 "action_id": f"COUNTER_{size_label(size_index)}_{point}",
                 "kind": "counter",
@@ -209,6 +233,8 @@ def counter_cells(
                 "point": point,
                 "unit_price": price,
                 "payment": payment,
+                "duty": duty(payment, rate),
+                "tariff_rate": str(rate),
             }
             if not terms_feasible(own_state, terms, recipient):
                 continue
@@ -218,9 +244,9 @@ def counter_cells(
 
 
 def terms_feasible(state: Mapping[str, Any], terms: Mapping[str, Any], actor: str) -> bool:
-    """Own feasibility of a party to the terms: buyer pays, seller keeps its need."""
+    """Own feasibility of a party to the terms: buyer pays (with any duty), seller keeps its need."""
     if terms["buyer"] == actor:
-        return int(state["credits"]) >= int(terms["payment"])
+        return int(state["credits"]) >= int(terms["payment"]) + int(terms.get("duty", 0))
     series = terms["resource"]
     return int(state["reserves"][series]) - int(terms["volume"]) >= int(state["needs"][series])
 
@@ -236,7 +262,8 @@ def terms_payoff(
     series = terms["resource"]
     if terms["buyer"] == actor:
         gap = int(state["needs"][series]) - int(state["reserves"][series])
-        return buyer_payoff(band, int(terms["volume"]), int(terms["payment"]), gap, market)
+        paid = int(terms["payment"]) + int(terms.get("duty", 0))
+        return buyer_payoff(band, int(terms["volume"]), paid, gap, market)
     return seller_payoff(band, int(terms["volume"]), int(terms["payment"]), market)
 
 
@@ -251,11 +278,12 @@ def legal_cells(
     partners: Iterable[str],
     band: SeriesBand,
     market: MarketAlternative = NO_MARKET,
+    access: PairAccess | None = None,
 ) -> dict[str, dict[str, Any]]:
     """The legal menu of one commodity slot, HOLD included, sorted by ID.
 
     Uses only the actor's own state: credits in $ thousand, ``reserves`` and
-    ``needs`` in stored units.
+    ``needs`` in stored units, and its own pairs in the access table.
     """
     series = band.series
     credits = int(own_state["credits"])
@@ -266,17 +294,25 @@ def legal_cells(
     for partner in partners:
         if partner == actor:
             continue
+        routes = {
+            "BUY": _pair(access, partner, actor),
+            "SELL": _pair(access, actor, partner),
+        }
         for size_index, quantity in enumerate(band.sizes):
             volume = band.volume(quantity)
             for point, price in band.prices.items():
                 payment = band.payment(quantity, price)
                 for direction in DIRECTIONS:
-                    if direction == "BUY" and credits < payment:
+                    closed, rate = routes[direction]
+                    if closed:
+                        continue
+                    paid_duty = duty(payment, rate)
+                    if direction == "BUY" and credits < payment + paid_duty:
                         continue
                     if direction == "SELL" and stock - volume < need:
                         continue
                     payoff = (
-                        buyer_payoff(band, volume, payment, gap, market)
+                        buyer_payoff(band, volume, payment + paid_duty, gap, market)
                         if direction == "BUY"
                         else seller_payoff(band, volume, payment, market)
                     )
@@ -292,6 +328,8 @@ def legal_cells(
                         "point": point,
                         "unit_price": price,
                         "payment": payment,
+                        "duty": paid_duty,
+                        "tariff_rate": str(rate),
                         "payoff": float(payoff),
                     }
     return dict(sorted(cells.items()))

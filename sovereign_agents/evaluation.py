@@ -155,6 +155,11 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
         consumed worldwide; a window pools those units over its total need. The
         bound ignores the trading rules (one offer per country per round, 1- or
         3-unit trades, sellers keep their own need), so it may not be reachable.
+        Version 11 adds the world market as an outside source (ADR 0042): what
+        it could have supplied each country at its market step, within that
+        country's access, limits and the credits it then held, whether or not
+        the country bought. Each series' capacity assumes all those credits go
+        to it, so the bound stays an upper bound.
         """
         result: dict[str, float | None] = {}
         for resource in resources:
@@ -167,6 +172,8 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
                     round_need,
                     sum(
                         state["produced"][resource] + state["opening_reserves"][resource]
+                        # Version 11: what the world market could have supplied (ADR 0042).
+                        + state.get("market", {}).get("available", {}).get(resource, 0)
                         for state in states
                     ),
                 )
@@ -434,8 +441,9 @@ def _phase_diagnostics(snapshot: dict[str, Any]) -> dict[str, Any]:
             final = turn.get("final_offer") or terms
             buyer = turn["actor"] if terms["direction"] == "BUY" else terms["partner"]
             seller = terms["partner"] if buyer == turn["actor"] else turn["actor"]
+            # Version 11: a tariffed buyer also pays the duty (ADR 0042, T-a).
             for code, paid, received, bought, sold in (
-                (buyer, final["payment"], 0, final[amount], 0),
+                (buyer, final["payment"] + final.get("duty", 0), 0, final[amount], 0),
                 (seller, 0, final["payment"], 0, final[amount]),
             ):
                 entry = flows.setdefault(

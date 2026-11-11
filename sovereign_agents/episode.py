@@ -301,13 +301,53 @@ class EpisodeController:
             self.config.mmbtu_factor,
         )
 
+    @property
+    def _access_table(self) -> tuple[Any, ...]:
+        """The configuration's access rows (ADR 0042), validated once."""
+        cached = getattr(self, "_access_cache", None)
+        if cached is None:
+            assert isinstance(self.config, RealWorldEpisodeConfig)
+            cached = self._access_cache = self.config.access_table
+        return cached
+
+    def _pair_access(self, series: str) -> Callable[[str, str], tuple[bool, Any]]:
+        """``(exporter, importer) -> (closed, tariff rate)`` for one series this round."""
+        from .market_rules import access_state
+
+        month = self._month()
+
+        def lookup(exporter: str, importer: str) -> tuple[bool, Any]:
+            found = access_state(self._access_table, exporter, importer, series, month)
+            return found.closed, found.tariff_rate
+
+        return lookup
+
+    def _market_terms(self, actor: str, series: str) -> Any:
+        from .market_rules import market_terms
+
+        assert isinstance(self.config, RealWorldEpisodeConfig)
+        return market_terms(actor, self._band(series), self.config.tau(series), self._access_table)
+
+    def _market_alternative(self, actor: str, series: str) -> Any:
+        """The actor's own market outside option for P2 (ADR 0041 Decision 6)."""
+        from .band_rules import MarketAlternative
+        from .market_rules import landed_with_duty
+
+        terms = self._market_terms(actor, series)
+        return MarketAlternative(
+            landed_with_duty(terms), terms.sell_cents, terms.buy_limit, terms.sell_limit
+        )
+
     def _real_world_menu(self, actor: str) -> dict[str, dict[str, Any]]:
         """Every legal cell over every series; phases restrict it to the slot."""
         from .band_rules import legal_cells
 
         menu: dict[str, dict[str, Any]] = {"HOLD": {"action_id": "HOLD", "payoff": 0.0}}
         for series in self._resources:
-            menu.update(legal_cells(actor, self.countries[actor], self.countries, self._band(series)))
+            menu.update(legal_cells(
+                actor, self.countries[actor], self.countries, self._band(series),
+                self._market_alternative(actor, series), self._pair_access(series),
+            ))
         return dict(sorted(menu.items()))
 
     def _comparator(
@@ -836,7 +876,7 @@ class EpisodeController:
         )
         return True
 
-    def _phase_interruption_target(self) -> tuple[str, str, dict[str, Any]] | None:
+    def _phase_interruption_target(self) -> tuple[str, str, dict[str, Any] | None] | None:
         """Version 10: the next model stage to flag, without changing state when none.
 
         Returns ``(stage, country, current_turn)`` and enters the slot. A slot
@@ -845,6 +885,10 @@ class EpisodeController:
         """
         slot = self._next_slot()
         current = self._current_turn
+        if self.has_real_world and current is None and (slot is None or slot.domestic):
+            pending = self._market_pending(self._market_order(slot))
+            if pending is not None:
+                return "market", pending, None
         if slot is None or (current is not None and current.get("slot_id") != slot.slot_id):
             return None
         if current is None:
@@ -2130,8 +2174,14 @@ class EpisodeController:
         return True
 
     def _run_phase_slots(self) -> None:
-        """Run the round's remaining slots, revising notebooks at each phase end."""
+        """Run the round's remaining slots, revising notebooks at each phase end.
+
+        Version 11 runs the world-market step (ADR 0042, MA) after the
+        commodity phases and before the domestic phase.
+        """
         while (slot := self._next_slot()) is not None:
+            if self.has_real_world and slot.domestic:
+                self._run_market_step(self._market_order(slot))
             self._enter_slot(slot)
             if self._current_turn is None or self._current_turn.get("slot_id") != slot.slot_id:
                 self._current_turn = self._new_slot_turn(slot)
@@ -2145,6 +2195,118 @@ class EpisodeController:
             self._turn_index += 1
             self._persist_checkpoint()
             self._revise_pending_notebooks()
+        if self.has_real_world:
+            self._run_market_step(self._market_order(None))
+
+    # --- the world-market step (version 11, ADR 0042) ---------------------------------
+
+    def _market_order(self, slot: Any) -> list[str]:
+        """Country order of the market step: the domestic slot's, else the configuration's.
+
+        The step, its resume and interruption flagging all use this one order.
+        """
+        if slot is not None:
+            return list(slot.country_order)
+        return [country.code for country in self.config.countries]
+
+    def _this_round_events(self) -> list[dict[str, Any]]:
+        """The current round's events (recorded last, so read from the end)."""
+        found = []
+        for event in reversed(self.events):
+            if event.get("round", self.round) < self.round:
+                break
+            if event.get("round") == self.round:
+                found.append(event)
+        found.reverse()
+        return found
+
+    def _market_event(self, code: str) -> dict[str, Any] | None:
+        for event in reversed(self.events):
+            if event.get("round", self.round) < self.round:
+                return None
+            if event["type"] == "market" and event["round"] == self.round and event["country"] == code:
+                return event
+        return None
+
+    def _market_inputs(self, code: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, tuple[int, int]]]:
+        from .market_rules import order_bounds
+
+        bands = {series: self._band(series) for series in self._resources}
+        terms = {series: self._market_terms(code, series) for series in self._resources}
+        bounds = {
+            series: order_bounds(bands[series], terms[series], self.countries[code])
+            for series in self._resources
+        }
+        return bands, terms, bounds
+
+    def _market_pending(self, order: list[str]) -> str | None:
+        """The next country whose market step needs a request, without changing state."""
+        for code in order:
+            if self._market_event(code) is not None:
+                continue
+            _bands, _terms, bounds = self._market_inputs(code)
+            if any(bound != (0, 0) for bound in bounds.values()):
+                return code
+        return None
+
+    def _run_market_step(self, order: list[str]) -> None:
+        """One market request per country per round; each reply settles atomically.
+
+        The request shows the country's last six interactions overall, as the
+        domestic slot does: it spans every series, and it must not depend on the
+        commodity slot that happened to run last, which a resumed controller
+        does not have.
+        """
+        from .market_rules import buy_capacity, settle_orders, validate_orders
+        from .real_inputs import base_observation, market_extra, market_rows, market_schema
+
+        for index, code in enumerate(order):
+            if self._market_event(code) is not None:
+                continue
+            bands, terms, bounds = self._market_inputs(code)
+            credits = int(self.countries[code]["credits"])
+            event: dict[str, Any] = {
+                "type": "market", "round": self.round, "country": code, "month": self._month(),
+                # What the market could have supplied at the step, for the
+                # needs-met upper bound (ADR 0032, ADR 0042).
+                "capacity": {series: buy_capacity(bands[series], terms[series], bounds[series][0])
+                             for series in sorted(bands)},
+            }
+            if all(bound == (0, 0) for bound in bounds.values()):
+                self.events.append({**event, "orders": [], "skipped": "no_legal_order",
+                                    "explanation": ""})
+                self._persist_checkpoint()
+                continue
+            self.stage = "market"
+            observation = self._apply_observation_policy(base_observation(
+                self.config, code, self.countries[code], self.histories[code],
+                self.round, self._month(), index, order, "market",
+                market_extra(market_rows(bands, terms, self.countries[code], bounds)),
+            ))
+            self._notify_progress()
+
+            def validate(result: ModelResult, code: str = code) -> tuple[list[dict[str, Any]], str]:
+                try:
+                    priced = validate_orders(result.data, bands, terms, bounds, credits)
+                except ValueError as error:
+                    raise ModelFailure(f"Market reply is not settleable: {error}") from None
+                return priced, result.data["explanation"]
+
+            _result, (priced, explanation) = self._validated_stage(
+                "market", code, observation, market_schema(bounds), validate
+            )
+            state = deepcopy(self.countries[code])
+            try:
+                settle_orders(state, priced)
+            except ValueError:
+                raise ModelFailure(
+                    "Atomic settlement became infeasible.", model="engine", category="settlement_error"
+                ) from None
+            self.countries[code] = state
+            self.events.append({**event, "orders": priced, "skipped": None, "explanation": explanation})
+            self.stage = "ready"
+            self._persist_checkpoint()
+            self._notify_progress()
 
     def _phase_end_queue(self, slot: Any) -> list[dict[str, Any]]:
         """ADR 0040: one revision per participant at the end of each phase."""
@@ -2373,7 +2535,8 @@ class EpisodeController:
                     from .band_rules import counter_cells
 
                     turn["counter_offers"] = counter_cells(
-                        offer, recipient, self.countries[recipient], self._band(offer["resource"])
+                        offer, recipient, self.countries[recipient], self._band(offer["resource"]),
+                        self._market_alternative(recipient, offer["resource"]),
                     )
                 else:
                     turn["counter_offers"] = counter_options(
@@ -2637,7 +2800,10 @@ class EpisodeController:
         if self.has_real_world:
             from .band_rules import terms_payoff
 
-            return float(terms_payoff(self.countries[actor], offer, actor, self._band(offer["resource"])))
+            return float(terms_payoff(
+                self.countries[actor], offer, actor, self._band(offer["resource"]),
+                self._market_alternative(actor, offer["resource"]),
+            ))
         from .m3_rules import conditional_payoff
 
         return conditional_payoff(self.countries[actor], offer, actor)
@@ -2750,9 +2916,10 @@ class EpisodeController:
             from .band_rules import forecast_keys
             from .real_inputs import forecast_extra
 
-            return self._real_observation(
-                actor, "forecast", forecast_extra(offers, self._slot_band(), forecast_keys(offers))
-            )
+            return self._real_observation(actor, "forecast", {
+                **forecast_extra(offers, self._slot_band(), forecast_keys(offers)),
+                **self._route_view(actor),
+            })
         return self._base_observation(
             actor,
             "forecast",
@@ -2769,9 +2936,10 @@ class EpisodeController:
         if self.has_real_world:
             from .real_inputs import selection_extra
 
-            return self._real_observation(
-                actor, "select", selection_extra(offers, self._slot_band(), forecasts)
-            )
+            return self._real_observation(actor, "select", {
+                **selection_extra(offers, self._slot_band(), forecasts),
+                **self._route_view(actor),
+            })
         return self._base_observation(
             actor,
             "select",
@@ -2855,6 +3023,16 @@ class EpisodeController:
         from .m1_inputs import forecast_schema
 
         return forecast_schema(offers)
+
+    def _route_view(self, actor: str) -> dict[str, Any]:
+        """The actor's own access row and market prices for the slot's series."""
+        from .real_inputs import route_view
+
+        series = self._slot_band().series
+        return route_view(
+            actor, list(self.countries), series, self._pair_access(series),
+            self._market_terms(actor, series),
+        )
 
     def _real_observation(self, actor: str, stage: Stage, extra: dict[str, Any]) -> dict[str, Any]:
         """Version 11 observation: real units, own state and slot terms only."""
@@ -3427,13 +3605,19 @@ class EpisodeController:
         # Version 11 moves the stored volume (crude kb/d x days); others the quantity.
         quantity = offer["volume"] if self.has_real_world else offer["quantity"]
         payment = offer["payment"]
+        # ADR 0042 (T-a): the importer also pays any duty, to an explicit sink.
+        paid_duty = offer.get("duty", 0) if self.has_real_world else 0
+        closed = self.has_real_world and self._pair_access(resource)(seller, buyer)[0]
         if (
             type(quantity) is not int
             or type(payment) is not int
+            or type(paid_duty) is not int
             or quantity <= 0
             or payment <= 0
+            or paid_duty < 0
+            or closed
             or buyer == seller
-            or buyer_state["credits"] < payment
+            or buyer_state["credits"] < payment + paid_duty
             or self._stock(seller_state, resource) - quantity < self._need(seller_state, resource)
             or self._stock(seller_state, resource) < quantity
         ):
@@ -3442,7 +3626,7 @@ class EpisodeController:
                 model="engine",
                 category="settlement_error",
             )
-        buyer_state["credits"] -= offer["payment"]
+        buyer_state["credits"] -= offer["payment"] + paid_duty
         seller_state["credits"] += offer["payment"]
         self._transfer_stock(seller_state, resource, -quantity)
         self._transfer_stock(buyer_state, resource, quantity)
@@ -3455,7 +3639,8 @@ class EpisodeController:
                 "seller": seller,
                 "payment": offer["payment"],
                 "quantity": offer["quantity"] if self.has_real_world else quantity,
-                **({"volume": quantity, "month": self._month()} if self.has_real_world else {}),
+                **({"volume": quantity, "month": self._month(), "duty": paid_duty}
+                   if self.has_real_world else {}),
                 **({"resource": resource} if self.is_m1 else {}),
             }
         )
@@ -3545,6 +3730,7 @@ class EpisodeController:
                     "needs": deepcopy(state["needs"]),
                     "shortfall": {r: state["needs"][r] - consumed_map[r] for r in consumed_map},
                     **({"discarded": discarded} if discarded is not None else {}),
+                    **({"market": self._round_market_flows(code)} if self.has_real_world else {}),
                     "closing_reserves": deepcopy(state["reserves"]),
                     "credits": state["credits"],
                 }
@@ -3571,6 +3757,12 @@ class EpisodeController:
         if self.round > self.config.rounds and not self.has_round_feedback:
             self.status = "complete"
             self.completed_at = datetime.now(timezone.utc).isoformat()
+
+    def _round_market_flows(self, code: str) -> dict[str, Any]:
+        """ADR 0042: the market and duties as explicit sources and sinks, per round."""
+        from .market_rules import market_flows
+
+        return market_flows(self._this_round_events(), self._resources, code)
 
     def _set_error(self, failure: ModelFailure, *, interrupted: bool = False) -> None:
         self.status = "error"

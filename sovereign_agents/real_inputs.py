@@ -28,6 +28,16 @@ SELECT_OBJECTIVE = (
 RESPONSE_OBJECTIVE = "Choose only a legal negotiation response; messages do not change terms."
 SELLER_RESERVE = "A seller keeps its own current need in stock after the sale."
 BUYER_FUNDS = "A buyer must be able to pay the whole payment."
+# ADR 0042 "Observations": one sentence each for the market, access and tariffs.
+MARKET_RULE = (
+    "The world market buys and sells at last month's price plus or minus a fixed transport cost."
+)
+ACCESS_RULE = "Closed routes are not offered; a limit caps what the market trades with you in a round."
+TARIFF_RULE = "A tariff adds a duty the importer pays on top of the price; the seller receives the price."
+MARKET_OBJECTIVE = (
+    "For each commodity, buy or sell a whole number of steps at the market, or NONE with 0 steps. "
+    "Purchases are paid from the money you hold now."
+)
 
 
 def own_state(state: dict[str, Any], resources: tuple[str, ...]) -> dict[str, Any]:
@@ -112,6 +122,8 @@ def public_terms(terms: dict[str, Any]) -> dict[str, Any]:
         "unit_price": f"{dollars(int(terms['unit_price']))} {unit.price_unit}",
         "payment_million_usd": million_usd(int(terms["payment"])),
     }
+    if int(terms.get("duty", 0)):
+        result["importer_duty_million_usd"] = million_usd(int(terms["duty"]))
     for key in ("buyer", "seller"):
         if key in terms:
             result[key] = terms[key]
@@ -133,6 +145,9 @@ def rules(config: Any, resources: tuple[str, ...]) -> dict[str, Any]:
         "message_limit": 280,
         "forecast_target": "direct settlement of the original terms; counters score false",
         "history_limit": config.max_history,
+        "world_market": MARKET_RULE,
+        "access": ACCESS_RULE,
+        "tariffs": TARIFF_RULE,
     }
 
 
@@ -321,3 +336,115 @@ def histories_from_turns(
         for code in histories:
             histories[code] = histories[code][-limit:]
     return histories
+
+
+def _amount(series: str, quantity: int) -> str:
+    unit = units(series)
+    return f"{quantity} kb/d" if unit.rate else f"{display_quantity(series, quantity)} {unit.display_unit}"
+
+
+def _price(series: str, cents: int | None) -> str:
+    return "closed" if cents is None else f"{dollars(cents)} {units(series).price_unit}"
+
+
+def route_view(
+    actor: str, partners: list[str], series: str, closed: Any, market: Any
+) -> dict[str, Any]:
+    """The actor's own access row for one series (ADR 0042 "Observations").
+
+    ``closed(exporter, importer)`` gives ``(closed, tariff rate)``; ``market``
+    is the actor's own market terms. No other country's access is shown.
+    """
+    closed_routes, tariffs = [], []
+    for partner in partners:
+        if partner == actor:
+            continue
+        for direction, exporter, importer in (("BUY", partner, actor), ("SELL", actor, partner)):
+            is_closed, rate = closed(exporter, importer)
+            if is_closed:
+                closed_routes.append({"partner": partner, "direction": direction})
+            elif rate and direction == "BUY":
+                tariffs.append({"partner": partner, "rate": str(rate)})
+    return {
+        "own_routes": {"commodity": series, "closed": closed_routes, "tariffs_you_pay": tariffs},
+        "own_market_prices": {
+            "buy": _price(series, market.buy_cents),
+            "sell": _price(series, market.sell_cents),
+            **({"tariff_on_market_purchases": str(market.tariff_rate)} if market.tariff_rate else {}),
+        },
+    }
+
+
+def market_rows(
+    bands: dict[str, SeriesBand],
+    terms: dict[str, Any],
+    state: dict[str, Any],
+    bounds: dict[str, tuple[int, int]],
+) -> list[dict[str, Any]]:
+    """The market request's table: one short row per series (ADR 0042)."""
+    rows = []
+    for series in sorted(bands):
+        own = terms[series]
+        need, stock = int(state["needs"][series]), int(state["reserves"][series])
+        row: dict[str, Any] = {
+            "commodity": series,
+            "need_left": display_quantity(series, max(0, need - stock)),
+            "stock": display_quantity(series, stock),
+            "step": _amount(series, own.step_quantity),
+            "buy_price": _price(series, own.buy_cents),
+            "sell_price": _price(series, own.sell_cents),
+            "max_buy_steps": bounds[series][0],
+            "max_sell_steps": bounds[series][1],
+        }
+        if own.tariff_rate:
+            row["tariff_rate"] = str(own.tariff_rate)
+        if own.buy_limit is not None:
+            row["buy_limit"] = display_quantity(series, own.buy_limit)
+        if own.sell_limit is not None:
+            row["sell_limit"] = display_quantity(series, own.sell_limit)
+        rows.append(row)
+    return rows
+
+
+def market_extra(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"world_market": rows, "objective": MARKET_OBJECTIVE}
+
+
+def _order_shape(side: str, most: int) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            "side": {"type": "string", "enum": [side]},
+            "steps": {"type": "integer", "minimum": 0, "maximum": most},
+        },
+        "required": ["side", "steps"],
+        "additionalProperties": False,
+    }
+
+
+def market_schema(bounds: dict[str, tuple[int, int]]) -> dict[str, Any]:
+    """One shape per side a series allows, each with its own step bound.
+
+    The side comes first, so constrained decoding picks it before the steps it
+    bounds. The schema matches ``market_rules.validate_orders`` except the
+    check that all purchases together fit the credits.
+    """
+    order: dict[str, Any] = {}
+    for series, (buy, sell) in sorted(bounds.items()):
+        shapes = [_order_shape(side, most) for side, most in (("BUY", buy), ("SELL", sell)) if most]
+        shapes.append(_order_shape("NONE", 0))
+        order[series] = shapes[0] if len(shapes) == 1 else {"anyOf": shapes}
+    return {
+        "type": "object",
+        "properties": {
+            "orders": {
+                "type": "object",
+                "properties": order,
+                "required": sorted(bounds),
+                "additionalProperties": False,
+            },
+            "explanation": {"type": "string", "maxLength": 500},
+        },
+        "required": ["orders", "explanation"],
+        "additionalProperties": False,
+    }

@@ -1037,12 +1037,13 @@ class M4PhasesEpisodeConfig(M4WorldEpisodeConfig):
         return cls(**{item.name: getattr(base, item.name) for item in fields(base)})
 
 
-# Version 11 (ADRs 0041–0045): the version 10 phases in real units. This file
-# holds the ADR 0041 slice: five real series, a five-point band around a
-# reference price, a four-step size ladder, F2 forecasts and P2 payoffs. The
-# test world uses a constant synthetic reference price (ADR 0041
-# "Versioning"); the real-data inputs file, the world market, real series,
-# storage capacities and event texts arrive with the later Milestone 6 slices.
+# Version 11 (ADRs 0041–0045): the version 10 phases in real units. Built so
+# far: ADR 0041 (five real series, a five-point band around a reference price,
+# a four-step size ladder, F2 forecasts and P2 payoffs) and ADR 0042 (the
+# passive world market, its transport spread and the access table). The test
+# world uses a constant synthetic reference price (ADR 0041 "Versioning");
+# the real-data inputs, real series, storage capacities and event texts
+# arrive with the later Milestone 6 slices.
 REAL_WORLD_VERSION = 11
 PRICE_POLICY_V11 = "world_band"
 FORECAST_FORMAT_V11 = "F2"
@@ -1119,6 +1120,38 @@ DEFAULT_V11_LADDER_TOPS = {
     "soybeans": 2700,  # kt
     "wheat": 900,  # kt
 }
+# ADR 0042 Decision 2: half the 2015-2021 median CIF/FOB margin per series.
+# The test world uses one provisional, unsourced value; the world-inputs file
+# (Milestone 6 PR 2) computes the sourced one.
+V11_TRANSPORT_HALF_SPREAD_PROVISIONAL = "0.05"
+MARKET_POLICY_V11 = "passive_world_market"
+_NO_PIPELINE_PAIRS = (("US", "CN"), ("IR", "CN"), ("US", "RU"), ("US", "IR"), ("RU", "IR"))
+
+
+def _default_v11_access() -> tuple[dict[str, Any], ...]:
+    """ADR 0042 Decision 5 rows the test world keeps, each labeled provisional.
+
+    Physical connectivity (no pipeline on five pairs, no Iranian LNG export)
+    and Iran's crude closed to the market. Measures in force and dated events
+    come from the world-inputs file in a later slice.
+    """
+    physical = "ADR 0042 Decision 5: physical connectivity; page not yet recorded"
+    rows: list[dict[str, Any]] = []
+    for a, b in _NO_PIPELINE_PAIRS:
+        for exporter, importer in ((a, b), (b, a)):
+            rows.append({"exporter": exporter, "importer": importer, "series": "pipeline_gas",
+                         "state": "closed", "parameter": None, "start": "2010-01", "end": None,
+                         "label": "provisional", "source": f"{physical} (no pipeline)"})
+    for importer in ("CN", "US", "RU", "W"):
+        rows.append({"exporter": "IR", "importer": importer, "series": "lng", "state": "closed",
+                     "parameter": None, "start": "2010-01", "end": None, "label": "provisional",
+                     "source": f"{physical} (no liquefaction plant)"})
+    rows.append({"exporter": "IR", "importer": "W", "series": "crude_oil", "state": "closed",
+                 "parameter": None, "start": "2010-01", "end": None, "label": "provisional",
+                 "source": "ADR 0042 Decision 5 (sanctioned sellers); page not yet recorded"})
+    return tuple(rows)
+
+
 # Constant synthetic reference prices in cents: $/bbl, $/mmbtu, $/t.
 DEFAULT_V11_REFERENCE_CENTS = {
     "crude_oil": 8000,
@@ -1151,6 +1184,12 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
     )
     mmbtu_per_mcm: str = V11_MMBTU_PER_MCM_PROVISIONAL
     world_source: str = WORLD_SOURCE_SYNTHETIC
+    transport_half_spread: Mapping[str, str] = field(
+        default_factory=lambda: {
+            series: V11_TRANSPORT_HALF_SPREAD_PROVISIONAL for series in DEFAULT_V11_REFERENCE_CENTS
+        }
+    )
+    access: tuple[Mapping[str, Any], ...] = field(default_factory=_default_v11_access)
 
     RESOURCE_NAMES: ClassVar[tuple[str, ...]] = RealCountryConfig.RESOURCE_NAMES
     # ADR 0041: at most 60 menu cells per direction per slot, five series.
@@ -1189,6 +1228,20 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
             raise ValueError("mmbtu_per_mcm must be a positive decimal string")
         if self.world_source != WORLD_SOURCE_SYNTHETIC:
             raise ValueError("this build supports only the synthetic constant-reference test world")
+        from .market_rules import access_rows, parse_share
+
+        if (not isinstance(self.transport_half_spread, Mapping)
+                or set(self.transport_half_spread) != set(self.RESOURCE_NAMES)):
+            raise ValueError("transport_half_spread must name every version 11 series")
+        for series, tau in self.transport_half_spread.items():
+            parse_share(tau, f"transport_half_spread.{series}")
+        object.__setattr__(
+            self, "transport_half_spread", MappingProxyType(dict(self.transport_half_spread))
+        )
+        if not isinstance(self.access, (tuple, list)):
+            raise ValueError("access must be a list of access rows")
+        rows = access_rows(self.access, [c.code for c in self.countries], self.RESOURCE_NAMES)
+        object.__setattr__(self, "access", tuple(MappingProxyType(row.as_dict()) for row in rows))
 
     def _validate_world_roles(self) -> None:
         """Version 11 keeps the four countries in order; quantities come from
@@ -1201,6 +1254,17 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
         from decimal import Decimal
 
         return Decimal(self.mmbtu_per_mcm)
+
+    @property
+    def access_table(self) -> Any:
+        from .market_rules import access_rows
+
+        return access_rows(self.access, [c.code for c in self.countries], self.RESOURCE_NAMES)
+
+    def tau(self, series: str) -> Any:
+        from decimal import Decimal
+
+        return Decimal(self.transport_half_spread[series])
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -1215,6 +1279,10 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
             "mmbtu_per_mcm": self.mmbtu_per_mcm,
             "mmbtu_per_mcm_label": "provisional",
             "world_source": self.world_source,
+            "market_policy": MARKET_POLICY_V11,
+            "transport_half_spread": dict(self.transport_half_spread),
+            "transport_half_spread_label": "provisional",
+            "access": [dict(row) for row in self.access],
         }
 
     @classmethod
@@ -1247,6 +1315,8 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
                 reference_cents=value["reference_cents"],
                 mmbtu_per_mcm=value["mmbtu_per_mcm"],
                 world_source=value["world_source"],
+                transport_half_spread=value["transport_half_spread"],
+                access=tuple(value["access"]),
             )
         except (KeyError, TypeError) as error:
             raise ValueError(f"version 11 configuration is incomplete: {error}") from None
