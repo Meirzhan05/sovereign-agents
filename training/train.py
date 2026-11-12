@@ -67,14 +67,32 @@ def prepare_data(config: TrainConfig, tokenizer: Any) -> tuple[dict[str, Any], d
     sources: dict[str, dict[str, Any]] = {}
     countries: dict[str, Any] = {}
     summary: dict[str, Any] = {"countries": countries}
+    held_out_ids: set[str] = set()
     for country in config.corpus.countries:
-        records = list(d.read_corpus(corpus_dir / f"{country}.jsonl", cutoff))
+        paths = d.corpus_files(corpus_dir, country, config.corpus.split)
+        if config.corpus.split == "files":
+            train_records = list(d.read_corpus(paths["train"], cutoff))
+            val_records = list(d.read_corpus(paths["holdout"], cutoff))
+            overlap = {r["id"] for r in train_records} & {r["id"] for r in val_records}
+            if overlap:
+                raise ValueError(f"{country}: {len(overlap)} documents are in both the train "
+                                 f"and holdout files, e.g. {sorted(overlap)[0]}")
+            records = train_records + val_records
+            held_out_ids.update(r["id"] for r in val_records)
+            train = d.take(train_records, seed=config.run.seed,
+                           cap=config.corpus.max_train_tokens, encode=encode)
+            val = d.take(val_records, seed=config.run.seed,
+                         cap=config.corpus.max_val_tokens, encode=encode)
+        else:
+            records = list(d.read_corpus(paths["all"], cutoff))
+            held_out_ids.update(r["id"] for r in records
+                                if d.is_validation(r["id"], config.corpus.val_fraction))
+            train, val = d.select(
+                records, val_fraction=config.corpus.val_fraction, seed=config.run.seed,
+                max_train_tokens=config.corpus.max_train_tokens,
+                max_val_tokens=config.corpus.max_val_tokens, encode=encode,
+            )
         sources.update({r["id"]: r for r in records})
-        train, val = d.select(
-            records, val_fraction=config.corpus.val_fraction, seed=config.run.seed,
-            max_train_tokens=config.corpus.max_train_tokens,
-            max_val_tokens=config.corpus.max_val_tokens, encode=encode,
-        )
         trains.append(train)
         vals.append(val)
         countries[country] = {
@@ -126,7 +144,7 @@ def prepare_data(config: TrainConfig, tokenizer: Any) -> tuple[dict[str, Any], d
             if reason:
                 too_long[reason] += 1
                 continue
-            held_out = d.is_validation(pair.source_doc_id, config.corpus.val_fraction)
+            held_out = pair.source_doc_id in held_out_ids
             (val_ex if held_out else train_ex).append(example)
         out["sft"] = ([(e.input_ids, e.labels) for e in train_ex],
                       [(e.input_ids, e.labels) for e in val_ex])
@@ -347,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
         "base_model": {"name": config.base_model.name, "revision": config.base_model.revision,
                        "chat_template_sha256": sha256_json(template)},
         "corpus": corpus_fingerprint(Path(config.corpus.dir).expanduser(),
-                                     config.corpus.countries),
+                                     config.corpus.countries, config.corpus.split),
         "data": summary,
         "code": code_commit(CODE_DIR),
         "libraries": library_versions(),

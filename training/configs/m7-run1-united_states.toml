@@ -1,0 +1,38 @@
+# First training run (Milestone 7), owner decision B3, November 10, 2026: rank 64,
+# learning rate 4e-4, two passes, stage 1 (continued pretraining) only; no Q&A stage.
+# The values are the November 5-6 trial's lowest held-out loss (one seed;
+# docs/research/probe-results/2026-11-05-training-recipe-trial.md). The four country
+# configs differ only in the corpus and the names. The final adapter is the one used;
+# the checkpoints are kept for the record, not for choosing.
+
+[run]
+name = "united_states-r64-lr4e-4-p2"
+output_dir = "~/sovereign-agents-data/training/m7-run1"
+seed = 1234
+adapter = "united_states"
+
+[corpus]
+dir = "~/sovereign-agents-data/corpus/phase1-v6"
+countries = ["united_states"]
+# The build's own 10% holdout is the validation set (val_fraction is unused).
+split = "files"
+
+[lora]
+method = "lora"
+r = 64
+alpha = 128
+dropout = 0.05
+target_modules = "all-linear"
+
+[cpt]
+max_length = 2048
+learning_rate = 4e-4
+passes = 2.0
+per_device_batch_size = 1
+grad_accum = 16
+warmup_ratio = 0.03
+lr_scheduler = "cosine"
+evals_per_pass = 4
+
+[options]
+gradient_checkpointing = true

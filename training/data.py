@@ -4,7 +4,9 @@ Plain Python with injected tokenizer callables, so it is tested without the mode
 
 - **Split.** A document is held out for validation when a hash of its ID falls under
   ``val_fraction``. The split depends only on the ID, not the seed or the caps, so the
-  same document is held out in every run on the same corpus. Every corpus document is
+  same document is held out in every run on the same corpus. A build that ships its own
+  split (``corpus.split = "files"``, phase1-v5 on) is used as it is: the holdout file is
+  the validation set, and a Q&A pair is held out when its source is in it. Every corpus document is
   dated no later than December 2024, so validation documents are too (TM1: recipe
   values are chosen by validation loss on held-out documents dated through 2024).
 - **Windows.** The first stage (continued pretraining) trains on the document text
@@ -82,6 +84,21 @@ class Selection:
         return sum(len(d["text"].split()) for d in self.docs)
 
 
+def take(docs: Iterable[dict[str, Any]], *, seed: int, cap: int, encode: Encode) -> Selection:
+    """Documents in seeded order, added whole until the token total reaches ``cap`` (0 = all).
+
+    The total can exceed the cap by part of one document.
+    """
+    ordered = sorted(docs, key=lambda d: order_key(seed, d["id"]))
+    selection = Selection(available_docs=len(ordered))
+    for doc in ordered:
+        if cap and selection.tokens >= cap:
+            break
+        selection.docs.append(doc)
+        selection.token_ids.append(encode(doc["text"]))
+    return selection
+
+
 def select(
     records: Iterable[dict[str, Any]],
     *,
@@ -91,26 +108,21 @@ def select(
     max_val_tokens: int,
     encode: Encode,
 ) -> tuple[Selection, Selection]:
-    """Split one country's documents and take each split, in seeded order, up to its cap.
-
-    Documents are added whole until the split's token total reaches its cap (0 = all),
-    so the total can exceed the cap by part of one document.
-    """
+    """Split one country's documents by ID hash and take each split up to its cap."""
     train: list[dict[str, Any]] = []
     val: list[dict[str, Any]] = []
     for record in records:
         (val if is_validation(record["id"], val_fraction) else train).append(record)
-    chosen: list[Selection] = []
-    for docs, cap in ((train, max_train_tokens), (val, max_val_tokens)):
-        docs.sort(key=lambda d: order_key(seed, d["id"]))
-        selection = Selection(available_docs=len(docs))
-        for doc in docs:
-            if cap and selection.tokens >= cap:
-                break
-            selection.docs.append(doc)
-            selection.token_ids.append(encode(doc["text"]))
-        chosen.append(selection)
-    return chosen[0], chosen[1]
+    return (take(train, seed=seed, cap=max_train_tokens, encode=encode),
+            take(val, seed=seed, cap=max_val_tokens, encode=encode))
+
+
+def corpus_files(corpus_dir: Path, corpus: str, split: str) -> dict[str, Path]:
+    """The files one corpus is read from: one file to split, or the build's two."""
+    if split == "files":
+        return {"train": corpus_dir / f"{corpus}.train.jsonl",
+                "holdout": corpus_dir / f"{corpus}.holdout.jsonl"}
+    return {"all": corpus_dir / f"{corpus}.jsonl"}
 
 
 @dataclass(frozen=True)

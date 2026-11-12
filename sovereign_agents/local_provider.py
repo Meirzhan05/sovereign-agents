@@ -32,6 +32,9 @@ LOCAL_ENDPOINT = "chat.completions"
 DEFAULT_LOCAL_MODEL = "allenai/Olmo-3-7B-Instruct"
 DEFAULT_LOCAL_REVISION = "6e5971d9eba42665f5bd5a0fcf047f299ce1dccc"
 DEFAULT_LOCAL_BASE_URL = "http://127.0.0.1:18473/v1"
+# The four countries every configuration version uses; a per-country served
+# model can be named only for these codes.
+LOCAL_COUNTRY_CODES = ("CN", "US", "RU", "IR")
 # The Olmo 3 model card's recommended sampling settings.
 DEFAULT_TEMPERATURE = 0.6
 DEFAULT_TOP_P = 0.95
@@ -760,13 +763,42 @@ def local_max_model_len_from_environment() -> int:
         raise ValueError("LOCAL_MODEL_MAX_MODEL_LEN must be an integer") from exc
 
 
+def local_country_models_from_environment() -> dict[str, str]:
+    """Per-country served model names from ``LOCAL_MODEL_COUNTRY_MODELS``.
+
+    The value lists ``CODE=served-name`` pairs separated by commas, for example
+    ``CN=m7-run1-china,US=m7-run1-united_states``. The names are the
+    ``--lora-modules`` names the server was started with
+    (``docs/setup/start-olmo-adapters.sh``). Unset or empty means every country
+    uses the base model.
+    """
+    raw = os.environ.get("LOCAL_MODEL_COUNTRY_MODELS", "").strip()
+    if not raw:
+        return {}
+    country_models: dict[str, str] = {}
+    for entry in raw.split(","):
+        code, separator, name = (part.strip() for part in entry.partition("="))
+        if not separator or not code or not name:
+            raise ValueError("LOCAL_MODEL_COUNTRY_MODELS entries must be CODE=served-name")
+        if code not in LOCAL_COUNTRY_CODES:
+            raise ValueError(
+                f"LOCAL_MODEL_COUNTRY_MODELS names unknown country {code!r}; "
+                f"expected one of {', '.join(LOCAL_COUNTRY_CODES)}"
+            )
+        if code in country_models:
+            raise ValueError(f"LOCAL_MODEL_COUNTRY_MODELS names {code} twice")
+        country_models[code] = name
+    return country_models
+
+
 def local_adapter_from_environment(
     *, rules_version: str, contract_version: int | None = None
 ) -> LocalChatAdapter:
     """Build a new-run local adapter from ``LOCAL_MODEL_*`` environment settings.
 
     The default revision belongs to the default model only, so a different
-    ``LOCAL_MODEL_ID`` must name its own ``LOCAL_MODEL_REVISION``.
+    ``LOCAL_MODEL_ID`` must name its own ``LOCAL_MODEL_REVISION``. Countries
+    named in ``LOCAL_MODEL_COUNTRY_MODELS`` use their own served adapter.
     """
     model_id = os.environ.get("LOCAL_MODEL_ID") or DEFAULT_LOCAL_MODEL
     revision = os.environ.get("LOCAL_MODEL_REVISION")
@@ -781,6 +813,7 @@ def local_adapter_from_environment(
         model_id=model_id,
         model_revision=revision,
         base_url=local_base_url_from_environment(),
+        country_models=local_country_models_from_environment() or None,
         rules_version=rules_version,
         contract_version=contract_version,
         max_model_len=local_max_model_len_from_environment(),

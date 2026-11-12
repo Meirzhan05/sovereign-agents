@@ -134,8 +134,8 @@ Why each setting:
   2.8 GiB was left, too little for one 16,384-token request.
 - `VLLM_USE_FLASHINFER_SAMPLER=0`: FlashInfer's sampler is compiled at startup
   with the system `nvcc` 12.0, which rejects `--compress-mode=size`.
-- LoRA is off until adapters are trained. Adapter slots reserve memory, and no
-  adapters exist yet.
+- LoRA is off in this script. Adapter slots reserve memory; the adapter script
+  below turns it on.
 - No `--kv-cache-dtype fp8`: it also triggers a FlashInfer compile that fails
   with `nvcc` 12.0.
 - `CUDA_VISIBLE_DEVICES`: set it to the GPU chosen in the check above.
@@ -185,9 +185,33 @@ Forward the port, then run the Test commands on the Mac:
 ssh -N -L 18473:127.0.0.1:18473 <user>@<server>
 ```
 
+## Serving the country adapters
+
+[`start-olmo-adapters.sh`](start-olmo-adapters.sh) starts the same server with the
+four country LoRA adapters of one training run loaded (copy it to the server as
+`~/sovereign-agents/start-olmo-adapters.sh`, mode 700):
+
+```
+tmux new-session -d -s olmo-serve "~/sovereign-agents/start-olmo-adapters.sh 0 ~/sovereign-agents-data/training/m7-run1"
+```
+
+- It refuses to start unless each country has exactly one adapter directory in the
+  run and each adapter's `training_record.json` names the served base model and
+  revision.
+- Each adapter is served as `<run>-<country>`, for example `m7-run1-china`;
+  `/v1/models` lists them beside the base model, which stays available under its
+  own name. Base-model and adapter runs can therefore share one server.
+- The extra flags are `--enable-lora --max-loras 4 --max-lora-rank 64`, so all
+  four adapters stay on the GPU. The memory budget with them is recorded in
+  STATUS.md when the server is first started this way.
+- The simulator sends each country to its adapter when `.env` sets
+  `LOCAL_MODEL_COUNTRY_MODELS`, for example
+  `CN=m7-run1-china,US=m7-run1-united_states,RU=m7-run1-russia,IR=m7-run1-iran`.
+  Countries left out use the base model. Each recording keeps these names
+  (`country_models`) and the model name the server returned for every request.
+
 ## Open issues
 
-- Enabling LoRA when adapters are trained needs a memory budget re-check.
 - Serving on a Unix socket would stop other local users from reaching the
   server at all; test whether vLLM 0.32.0 supports it.
 - A newer CUDA compiler, from the administrator or inside the environment,

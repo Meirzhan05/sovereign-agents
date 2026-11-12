@@ -19,6 +19,12 @@ BASE_REVISION = "6e5971d9eba42665f5bd5a0fcf047f299ce1dccc"
 # Olmo 3's stated pretraining cutoff; training documents end here (ADR 0031).
 CUTOFF = date(2024, 12, 31)
 COUNTRIES = ("china", "united_states", "russia", "iran")
+# The neutral control corpus (ADR 0031) trains the neutral adapter.
+CORPORA = (*COUNTRIES, "neutral")
+# "hash": split ``<corpus>.jsonl`` by a hash of the document ID (the trial's phase1-v4).
+# "files": the build's own split, ``<corpus>.train.jsonl`` and ``<corpus>.holdout.jsonl``
+# (phase1-v5 on); the holdout file is the validation set and ``val_fraction`` is unused.
+SPLITS = ("hash", "files")
 METHODS = ("lora", "qlora")
 SCHEDULERS = ("cosine", "linear", "constant_with_warmup")
 ATTENTION = ("sdpa", "eager", "flex_attention", "flash_attention_2")
@@ -43,6 +49,7 @@ class BaseModelSection:
 class CorpusSection:
     dir: str
     countries: tuple[str, ...]
+    split: str = "hash"
     # Documents are split into train and validation by a hash of their ID, before any
     # sampling, so a document is never in both.
     val_fraction: float = 0.05
@@ -148,8 +155,10 @@ def parse_config(data: dict[str, Any]) -> TrainConfig:
 
 def validate(config: TrainConfig) -> None:
     corpus = config.corpus
-    if not corpus.countries or set(corpus.countries) - set(COUNTRIES):
-        raise ValueError(f"corpus.countries must be drawn from {COUNTRIES}")
+    if not corpus.countries or set(corpus.countries) - set(CORPORA):
+        raise ValueError(f"corpus.countries must be drawn from {CORPORA}")
+    if corpus.split not in SPLITS:
+        raise ValueError(f"corpus.split must be one of {SPLITS}")
     if len(set(corpus.countries)) != len(corpus.countries):
         raise ValueError("corpus.countries has duplicates")
     if not 0 < corpus.val_fraction < 1:

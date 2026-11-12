@@ -143,7 +143,13 @@ setting and is labeled as such; when `LOCAL_MODEL_ID` names another model,
 server address always comes from `LOCAL_MODEL_BASE_URL` (default
 `http://127.0.0.1:18473/v1`): a recording's address is provenance only and never
 receives the key. Requests use Chat Completions with a JSON-schema
-`response_format`, which vLLM enforces during generation. For now, new Olmo runs
+`response_format`, which vLLM enforces during generation. To give each country
+its own fine-tuned adapter, start the server with
+[`start-olmo-adapters.sh`](docs/setup/start-olmo-adapters.sh) and set
+`LOCAL_MODEL_COUNTRY_MODELS` in `.env` (see `.env.example`); countries left out
+use the base model. `uv run python -m probes.adapter_json_check BASE_TRACE ADAPTER_TRACE`
+compares first-try validity and repairs between a base-model run and an adapter
+run with the same seeds, reading the traces only. For now, new Olmo runs
 start from the CLI; the dashboard replays and resumes them but starts new runs
 on OpenAI only.
 

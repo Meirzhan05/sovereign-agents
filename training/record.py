@@ -16,6 +16,8 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
+from training.data import corpus_files
+
 RECORD_NAME = "training_record.json"
 RECORD_VERSION = 1
 LIBRARIES = (
@@ -46,19 +48,27 @@ def library_versions(names: Iterable[str] = LIBRARIES) -> dict[str, str]:
     return versions
 
 
-def corpus_fingerprint(corpus_dir: Path, countries: Iterable[str]) -> dict[str, Any]:
-    """The build's manifest plus a hash of each country file the run reads."""
+def corpus_fingerprint(corpus_dir: Path, countries: Iterable[str],
+                       split: str = "hash") -> dict[str, Any]:
+    """The build's manifest plus a hash of each corpus file the run reads."""
     manifest = json.loads((corpus_dir / "manifest.json").read_text(encoding="utf-8"))
+    files: dict[str, Any] = {}
+    for c in countries:
+        paths = corpus_files(corpus_dir, c, split)
+        files[c] = (sha256_file(paths["all"]) if split == "hash"
+                    else {k: sha256_file(v) for k, v in paths.items()})
     return {
         "dir": str(corpus_dir),
-        "corpus_version": manifest.get("corpus_version"),
+        # phase1-v4 names its version corpus_version; phase1-v5 on, training_version.
+        "corpus_version": manifest.get("corpus_version") or manifest.get("training_version"),
+        "split": split,
         "code_commit": manifest.get("code_commit"),
         "code_dirty": manifest.get("code_dirty"),
         "terms_unclear_included": manifest.get("terms_unclear_included"),
         "excluded_license_classes": manifest.get("excluded_license_classes"),
         "cutoff": manifest.get("cutoff"),
         "manifest_sha256": sha256_file(corpus_dir / "manifest.json"),
-        "files": {c: sha256_file(corpus_dir / f"{c}.jsonl") for c in countries},
+        "files": files,
     }
 
 

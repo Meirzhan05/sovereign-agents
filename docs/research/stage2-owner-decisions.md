@@ -94,7 +94,7 @@ The owner took every recommended option after the open items were explained.
 | A19 | T6's MOF notices (N5): close the T1, T5, T6 event notes; encode T5's suspension | Event table; the rule table (ADR 0042 Decision 5), so the runs | Close the notes; (a) T5's rows with no end date in the window |
 | B1 | Trade-table flags (PR #66) and missing cells | Engine inputs, so the runs | A proposal per flag |
 | B2 | Source for Russia's and Iran's 2025–2026 energy trade | Engine inputs, so the runs | None recorded |
-| B3 | Training recipe and the Q&A system turn | Country adapters, so the runs and the adapter probes | None recorded |
+| B3 | Training recipe and the Q&A system turn | Country adapters, so the runs and the adapter probes | **Decided Nov 10:** rank 64, 4e-4, two passes, stage 1 only; the Q&A system turn waits for a Q&A stage |
 | B4 | Neutral corpus: match topic shares or tags only | Neutral adapter, so the runs | None recorded |
 
 ## A. Milestone 3, stage 2
@@ -446,6 +446,13 @@ These are not stage-2 items in TM6's list, but no holdout run can start without 
 - **Recommended:** none ("No recipe is chosen; the owner chooses").
 - **Blocks:** the country adapters, and so the country condition's runs and the
   hand-graded adapter probes behind A12.
+- **Decided (owner, November 10, 2026), for the first training run:** LoRA rank 64
+  (alpha 128), learning rate 4e-4, two passes, stage 1 (continued pretraining) only.
+  No real Q&A pairs exist (only China's briefings are Q&A, and ADR 0031 rules out
+  gpt-6-luna answers), so the run has no Q&A stage and the system-turn choice waits
+  until one is added. The configs are `training/configs/m7-run1-<country>.toml`; they
+  validate on each corpus's own 10% holdout from phase1-v6, and the final adapter is
+  the one used.
 
 ### B4. Neutral corpus
 
