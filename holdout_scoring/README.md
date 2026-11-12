@@ -313,6 +313,7 @@ H2 and S8 (IR→CN crude, April 2026) stay two listed rows. Under ADR 0039's fal
 | `diagnostics.py` | 1.0's diagnostics |
 | `tm2_checks.py` | TM2's stage-3 check script, checks 1–5 (RF10) |
 | `jan_feb.py` | TM2 check 3: the window rule (`tm2_window`; `tm2_band` for 1.1f), the window mean with a combined pair, the cluster windows and the two-month post-window minimum after the drop, and the labeled two-month comparison |
+| `method_filter.py` | TM6's figure-free reading of a source's method prose (A7, A10): drops every line with a digit or a unit, magnitude, share, number or month word before anything is saved or shown; prints only the kept lines, counts, a unit tally and counts of chosen words in the dropped lines. Not part of the scoring. `curl -s URL \| python -I holdout_scoring/method_filter.py - --out kept.txt` (PDFs need `uv run --with pypdf`) |
 | `estimate_crude.py` | ME2's estimate-based crude secondary (ADR 0039 estimate case only): the as-is and SHIP-Act-scaled values, `W = OTHER − IR`, per-condition pooled errors, crude-only C1 and C2 at 95%, the range and the "not distinguishable" label; never read by C1 or C2 |
 
 ## Readings this package had to make

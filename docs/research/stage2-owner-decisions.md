@@ -30,10 +30,10 @@ recommended option first.
 | A4 | The same-day effects dropped from H1 v2 and H4 | `holdout_event_texts.json` (`holdout-event-texts-4`) |
 | A5 | "Impartially" stays out of H2's text | Checklist |
 | A6 | The second reader is a person the owner will name | Open: name and date |
-| A7 | UANI method notes by the filtered read (option 1), approved under TM6 | UANI record; read not done |
+| A7 | UANI method notes by the filtered read (option 1), approved under TM6 | UANI record; read done November 12 (destination rule, revisions and exact unit not in the kept prose) |
 | A8 | UANI vintage from Wayback copies | UANI record |
 | A9 | Ask UANI for written permission | UANI record; request not sent |
-| A10 | SHIP Act method notes by options 1 and 2, approved | SHIP Act record; reads not done |
+| A10 | SHIP Act method notes by options 1 and 2, approved | SHIP Act record; both reads done November 12 (no licence marking on the Vortexa tables) |
 | A11 | F1 7.32, one factor; F2 CER 1,379.56 m³/t for both; F4 EI 40 MJ/m³; record accepted | `tradeflows/units.py` (`STATUS = "accepted"`); factors record |
 | A12 | The known-events list is frozen before any holdout run (TM6) | Plan TM6 |
 | A13 | H2: "partly anticipated" chosen; **held, not applied** (below). The other labels stay as the table has them | — |

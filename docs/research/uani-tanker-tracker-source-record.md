@@ -9,13 +9,21 @@ November 5, 2026; ADR 0039; ME7).
 ## What was and was not opened
 
 **TM6 blindness.** No monthly figure from the tracker was opened, downloaded or read.
-- No tracker page or monthly report page was fetched: not the live site and not any
-  archived copy.
-- The pages fetched are UANI's legal page, its Terms of Use and Privacy Policy, its
-  state charity disclaimers and its FAQ. Each was read as archived by the Wayback
-  Machine; none holds tracker figures.
-- Lines of those pages that mention volumes ("barrel", "million", "export" and similar)
-  were masked with a script before reading. None turned out to be about the tracker.
+- **November 7–9, 2026.** No tracker page or monthly report page was fetched: not the
+  live site and not any archived copy.
+  - The pages fetched are UANI's legal page, its Terms of Use and Privacy Policy, its
+    state charity disclaimers and its FAQ. Each was read as archived by the Wayback
+    Machine; none holds tracker figures.
+  - Lines of those pages that mention volumes ("barrel", "million", "export" and
+    similar) were masked with a script before reading. None turned out to be about the
+    tracker.
+- **November 12, 2026 (A7, option 1, owner's approval of November 10).** One archived
+  copy of the main tracker page was read through the filter
+  `holdout_scoring/method_filter.py`. The page was piped from the download straight
+  into the filter, so it was never saved or shown unfiltered. The filter drops every
+  line that holds a digit or a volume, magnitude, share, number or month word. Only
+  the kept lines were read. See "Method notes".
+- The monthly report pages and the live tracker page stay unopened.
 
 **URL listing.** To find the documentation pages without opening the site, the Wayback
 Machine's URL index (CDX) was queried for UANI's domain. Its result lists URLs and
@@ -53,12 +61,12 @@ capture times only, not page content.
 
 ## Pages
 
-All accessed November 7, 2026. Read from the snapshot given; sha256 of the bytes read
-(after gzip decoding).
+Accessed November 7, 2026, except the main tracker page (November 12, 2026). Read from
+the snapshot given; sha256 of the bytes read (after gzip decoding).
 
 | Page | URL | Copy read | sha256 |
 |---|---|---|---|
-| Tracker (main), **not opened** | https://www.unitedagainstnucleariran.com/tanker-tracker | — | — |
+| Tracker (main), **read through the filter only** (November 12, 2026) | https://www.unitedagainstnucleariran.com/tanker-tracker | https://web.archive.org/web/20260724191656id_/https://www.unitedagainstnucleariran.com/tanker-tracker | `24387bd5524430cac1f7f15e79b20770da9e556793fab7dc62b2dee23fbc1390` |
 | Monthly reports, **not opened** | `/tanker-tracker/<month>-<year>` (older), `/blog/<month>-<year>-iran-tanker-tracker`, `/analysis/<month>-<year>-iran-tanker-tracker` (2026) on the same host | — | — |
 | Terms of Use and Privacy Policy | https://www.unitedagainstnucleariran.com/privacy | https://web.archive.org/web/20260501013727/https://www.unitedagainstnucleariran.com/privacy | `6a171269846fd15be370034f8d6693c5aaec3075f1ba665d9cafe3f56154ad34` |
 | Legal (ACANI, 501(c)(3)) | https://www.unitedagainstnucleariran.com/about/legal | https://web.archive.org/web/20260111170954/https://www.unitedagainstnucleariran.com/about/legal | `33501bd0df4e6b9e02f0962ee687626381fc6db7f5a157d105527fa73d443a6c` |
@@ -121,34 +129,93 @@ No separate "Terms of Use" URL exists in the archive's index: the terms are on t
 
 ## Method notes
 
-**Not recorded: no method note was found outside the data views.**
-- None of the documentation pages above (legal, terms, disclaimers, FAQ) describes how
-  the tracker's estimates are made: their sources, tanker identification, the
-  attribution of destinations, revisions or units. The FAQ's tracker section, if it has
-  one, is not in the archived copy read.
-- The method text appears to sit on the tracker page and the monthly report pages
-  themselves. Those are the data views TM6 keeps closed until stage 3, so they were not
-  opened.
+**Recorded November 12, 2026, from one archived copy of the main tracker page read
+through the filter (A7, option 1).** No figure was seen.
 
-The owner needs to choose how the method notes are recorded before any holdout run:
+**The read.**
+- **The copy.** The Wayback Machine's capture of July 24, 2026 (timestamp
+  `20260724191656`). It is the latest of the 61 captures of the main page that the
+  archive's index lists with HTTP 200 from January 2025 on. The index query was
+  `http://web.archive.org/cdx/search/cdx?url=www.unitedagainstnucleariran.com/tanker-tracker&fl=timestamp,statuscode,mimetype,digest,length&from=2025`.
+  URL and sha256 are in the "Pages" table. It was fetched at 20:45Z and again at
+  20:47Z on November 12, 2026, with the same sha256.
+- **The filter.** `holdout_scoring/method_filter.py` (tested on synthetic text only,
+  `holdout_scoring/tests/test_method_filter.py`). It drops every line that holds:
+  - a digit in any script;
+  - a unit or volume word (barrel, b/d, tonne, cubic and similar);
+  - a magnitude word (thousand, million and similar), a share word (percent, half,
+    third and similar), a spelled-out number or a currency sign;
+  - a month name.
+- **What it gave.** 874 lines kept, 351 dropped. Beyond the kept lines, the script
+  reports only counts:
+  - a **unit tally**: the number of dropped lines that hold each unit word;
+  - the page's links, kept under the same rule.
+- **Copies.** The kept lines, the kept links, the capture list and a manifest are under
+  `~/sovereign-agents-data/raw/uani_tanker_tracker/2026-11-12/`, outside git (UANI's
+  terms forbid copying). They are also on Stetson, where all ten files of this read
+  and the SHIP Act read matched byte for byte.
 
-1. **Read the method text from the tracker page through a filter.** A script would fetch
-   one archived copy of the main tracker page and print only its prose, with every line
-   that holds a digit or a volume word dropped before anything is saved or shown. The
-   page is a data view, so this needs the owner's explicit approval under TM6. It is the
-   only way found to record the method at stage 2.
-2. **Ask UANI** for a methodology note (and, with it, permission to use the figures; see
-   above). This keeps the data views closed but depends on a reply.
-3. **Record the method at stage 3**, when the vintage is downloaded. That would move a
-   stage-2 item to stage 3, a deviation from TM6 that would need recording. It is not
-   recommended: a method found then could no longer change any choice, but nor could it
-   be weighed before the runs.
+**What the method prose says.** The method is one paragraph of the page's
+introduction:
+- **Sources.** UANI says its own ship-tracking method uses:
+  - the Automatic Identification System (AIS), the ships' own position signals;
+  - satellite imagery;
+  - vessel comparison and tanker classification;
+  - cargo datasets.
+
+  It names no commercial vendor (Kpler, Vortexa or TankerTrackers) in the kept lines.
+- **Tanker identification.** The same paragraph says the method aims to find
+  ship-to-ship (STS) transfers that would otherwise go unseen. It does not say how a
+  tanker or cargo is judged to be Iranian.
+- **What is counted.** The paragraph covers exports of **Iranian oil and gas
+  condensates**, with the STS transfers. So, as far as the page says, the tracker
+  counts condensate as well as crude. EIA's SHIP Act tables also count "crude oil and
+  condensate" (EIA record). Whether the study's IR→CN crude reference includes
+  condensate decides whether this matters. That check belongs to the unit and scope
+  rule fixed before the runs.
+- **UANI's own claim.** UANI says that oil-tracking agencies disagree on how much
+  Iranian oil gets through and where it goes. It calls its own figures the most
+  accurate available. That is UANI's claim, not a validation; the
+  **estimate-based** label (6(b) step 2) stands.
+
+**What the kept lines do not give.**
+- **Destination attribution.** The page says correct destinations are a purpose of the
+  tracker, but it gives no rule for them. For example, it does not say how unknown
+  destinations or cargoes moved by STS transfer near Malaysia are assigned. EIA
+  assigns those to China (EIA record).
+- **Revisions.** No kept line mentions revisions or updates of earlier figures.
+- **Units.** No kept line can name a unit: the filter drops every line that does. The
+  unit tally of the dropped lines is:
+  - barrel: 11 lines;
+  - b/d (barrels per day): 2 lines;
+  - tonne or ton: 2 lines;
+  - kb/d, mb/d, mt, kt, bcm, cubic, gallon or litre: none.
+
+  So the page states its oil quantities in barrels, some per day. Whether the monthly
+  series is barrels per day or barrels per month, and what the two "tonne or ton"
+  lines measure, is read at stage 3 with the vintage.
+- **No separate method page.** None of the page's kept links points to a methodology
+  page. A "Shipping Analysis — Introduction" item on the page has no kept link. Its
+  target or text holds a digit or a blocked word, or the item is not a link. The
+  monthly report pages may hold more method text. They are data views, and the
+  approval covers only the main page, so they stay closed.
+
+**Limit of the read.** Every method sentence with a year or a number in it was
+dropped, together with the figures. For example, the first sentence of the introduction was
+dropped. What is recorded here is the part of the method that survives the filter.
+
+**Still open (for the owner).**
+- The missing points (destination rule, revisions, exact unit) could be asked of
+  UANI in the permission request the owner is sending (A9). That is the record's
+  earlier option 2, joined to a request that is going anyway.
+- Otherwise they are read at stage 3 from the vintage. They cannot change a choice
+  then (TM6), so that would need recording.
 
 **Owner decisions, November 10, 2026** (`docs/research/stage2-owner-decisions.md`, A7–A9):
 - **Method notes: option 1.** The owner approves, under TM6, reading the method text
   from one archived copy of the main tracker page through the filter described above:
   every line holding a digit or a volume word is dropped before anything is saved or
-  shown. Not done yet.
+  shown. Done November 12, 2026 (above).
 - **Access route for the vintage: Wayback copies**, dated and public, so anyone can
   fetch the same bytes again. The download date is still set at stage 3.
 - **Licence: ask UANI** for written permission. The owner sends the request. Until a
@@ -157,17 +224,17 @@ The owner needs to choose how the method notes are recorded before any holdout r
 
 ## Still to do (6(b) step 1)
 
-- **The method notes.** Option 1, approved November 10, 2026; the filtered read is not
-  done yet.
+- **The method notes.** Done, November 12, 2026, by the filtered read (option 1; see
+  "Method notes"). Still open:
+  - the destination rule, revisions and the exact unit, which the page's kept lines do
+    not give;
+  - whether to ask UANI for them in the permission request.
+- **The scope point.** UANI counts condensate with crude. Whether the IR→CN crude
+  reference does too is checked with the unit rule, before the runs.
 - **The download date.** It is set at stage 3, with the vintage (6(b) step 1, TM2).
 - **The access route for the vintage:** Wayback copies (owner, November 10, 2026).
 - **The licence:** the owner asks UANI for written permission (November 10, 2026); the
   request has not been sent yet.
-- **EIA's SHIP Act report.** This is the annual check in 6(b) step 1 and has its own
-  page, method and license record to make. EIA's "Copyrights and Reuse" page states that
-  U.S. government publications are in the public domain and that its data and reports
-  may be used and distributed (https://www.eia.gov/about/copyrights_reuse.php, accessed
-  November 9, 2026, sha256
-  `c5f94e9019f9ef3ca177dbd2610ce4d853d526a793d7b703fde3c49d34912008`). Its
-  2025 Iran→China figure is already quoted in the plan (6(b) step 1), so opening it adds
-  no new number to what the plan states. This record does not cover it.
+- **EIA's SHIP Act report.** Recorded separately in
+  `docs/research/eia-ship-act-source-record.md` (November 10, 2026), with its method
+  notes added November 12, 2026.
