@@ -1,6 +1,6 @@
 {
-  "table_version": "holdout-events-6",
-  "written": "2026-11-08",
+  "table_version": "holdout-events-7",
+  "written": "2026-11-08; notes on T1, T5 and T6 revised 2026-11-10",
   "cutoff": "2024-12-31",
   "built_from": [
     "docs/research/holdout-plan.md, Sections 2.1-2.8 and 3.4, as of commit 12a941f on branch milestone3-event-probes (adds S9 and revises T6 and T9)",
@@ -15,7 +15,8 @@
     "2026-11-03: an event's text reaches the models no earlier than the month its cited source was published (ADR 0036, amended); information_month records that month.",
     "2026-11-04: a scored event's text may not reach the models after its rule binds (information_month no later than rule_month; ADR 0036, PR #49 review); sources added outside the plan to meet it are listed in the event's information_note.",
     "2026-11-04: H1's rule waits until March (option (a), ADR 0036): rule_month_override 2026-03, with the reason in rule_month_note.",
-    "2026-11-08: H2's month is April 2026. CENTCOM announced the blockade on April 12 and it began on April 13; May was only the month of EIA's STEO. The plan now cites the April pages first (STATUS.md, Owner decisions — November 8, 2026)."
+    "2026-11-08: H2's month is April 2026. CENTCOM announced the blockade on April 12 and it began on April 13; May was only the month of EIA's STEO. The plan now cites the April pages first (STATUS.md, Owner decisions — November 8, 2026).",
+    "2026-11-10: T1's, T5's and T6's notes are closed from China's MOF notices; T5's suspension has no end date in the window, citing 2025 No. 8 and No. 10 (option (a); docs/research/stage2-owner-decisions.md, A19)."
   ],
   "events": [
     {
@@ -57,7 +58,7 @@
       "excluded_from": "2025-02",
       "excluded_to": "2025-04",
       "blanks": {},
-      "note": "Whether the 15% and 10% still apply after China's November 2025 notices is not confirmed (plan Section 5)."
+      "note": "Confirmed November 10, 2026 (owner, stage 2, A19): the 15% and 10% stay in force through the window. Neither 2025 No. 9 nor No. 10 (November 5, 2025) touches No. 1, and nor did No. 7; MOF's Tariff Department list has no other Commission notice on US goods to November 9, 2026 (docs/research/stage2-engine-column-check.md, N5)."
     },
     {
       "id": "T2",
@@ -228,7 +229,7 @@
       "excluded_from": "2025-05",
       "excluded_to": "2025-11",
       "blanks": {},
-      "note": "The plan gives no end date for the 90-day suspension; its August 2025 extension was not verified (plan Section 5)."
+      "note": "Verified November 10, 2026 (owner, stage 2, A19): No. 7 suspends 24 of No. 4's points for 90 days from 12:01, May 14, 2025; No. 8 (August 12, 2025) extends it 90 days and No. 10 (in force 13:01, November 10, 2025) one year, to November 10, 2026. No. 4's added rate is 10%, with 24% suspended, through the end of the window; the rule table gives T5's rows no end date in the window (option (a); docs/research/stage2-engine-column-check.md, N5)."
     },
     {
       "id": "T6",
@@ -275,7 +276,7 @@
       "excluded_from": "",
       "excluded_to": "",
       "blanks": {},
-      "note": "The plan does not give the effective dates of China's notices No. 9 and No. 10."
+      "note": "Closed November 10, 2026 (owner, stage 2, A19): China's notices 2025 No. 9 and No. 10 are both in force from 13:01, November 10, 2025, the effective date the table uses. They change only soybeans and wheat among the engine goods (docs/research/stage2-engine-column-check.md, N5)."
     },
     {
       "id": "T7",

@@ -144,13 +144,25 @@ The owner needs to choose how the method notes are recorded before any holdout r
    recommended: a method found then could no longer change any choice, but nor could it
    be weighed before the runs.
 
+**Owner decisions, November 10, 2026** (`docs/research/stage2-owner-decisions.md`, A7–A9):
+- **Method notes: option 1.** The owner approves, under TM6, reading the method text
+  from one archived copy of the main tracker page through the filter described above:
+  every line holding a digit or a volume word is dropped before anything is saved or
+  shown. Not done yet.
+- **Access route for the vintage: Wayback copies**, dated and public, so anyone can
+  fetch the same bytes again. The download date is still set at stage 3.
+- **Licence: ask UANI** for written permission. The owner sends the request. Until a
+  reply, values stay outside git and out of exported packages, and only derived scores
+  are reported, citing UANI.
+
 ## Still to do (6(b) step 1)
 
-- **The method notes.** One of the three options above.
+- **The method notes.** Option 1, approved November 10, 2026; the filtered read is not
+  done yet.
 - **The download date.** It is set at stage 3, with the vintage (6(b) step 1, TM2).
-- **The access route for the vintage** (Wayback copies or the owner's browser), fixed
-  before any run.
-- **The licence judgment**, or UANI's permission.
+- **The access route for the vintage:** Wayback copies (owner, November 10, 2026).
+- **The licence:** the owner asks UANI for written permission (November 10, 2026); the
+  request has not been sent yet.
 - **EIA's SHIP Act report.** This is the annual check in 6(b) step 1 and has its own
   page, method and license record to make. EIA's "Copyrights and Reuse" page states that
   U.S. government publications are in the public domain and that its data and reports

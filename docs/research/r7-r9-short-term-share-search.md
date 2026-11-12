@@ -151,3 +151,8 @@ The following came up in searches and were not opened:
    countries listed). The rule names Russia's 2024 exports and a stated share, so
    as written it does not count. Accepting it would be a change to the rule.
 3. **The search-snippet exposure** described under "How the search was done".
+
+**Owner decisions, November 10, 2026** (`docs/research/stage2-owner-decisions.md`, A14
+and A15): 2, the rule is kept as written, so GIIGNL's 2023 share does not count and R7
+and R9 stay text only inside the window; 3, the record stays and the results flag
+RU→CN LNG and RU→CN pipeline gas as exposed to this search.

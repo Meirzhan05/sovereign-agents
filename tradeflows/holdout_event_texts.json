@@ -1,10 +1,10 @@
 {
- "file_version": "holdout-event-texts-3",
+ "file_version": "holdout-event-texts-4",
  "status": "Draft for the second reader's check (holdout plan 3.7; Section 7, TM6, stage 2). Not frozen: no text has been checked by a second reader.",
- "written": "2026-11-07; reworked 2026-11-08 to ADR 0044's accepted template; H2 rewritten 2026-11-08 from its April page (owner decision on H2's month)",
+ "written": "2026-11-07; reworked 2026-11-08 to ADR 0044's accepted template; H2 rewritten 2026-11-08 from its April page (owner decision on H2's month); owner's stage-2 decisions applied 2026-11-10 (six quote deviations accepted, H1 v2's and H4's same-day effects dropped)",
  "event_table": {
-  "table_version": "holdout-events-6",
-  "sha256": "87a7c1b4eb24a8be1a3290b3e25cfbecad7c8cde404922a8fb8d79640e1664a6"
+  "table_version": "holdout-events-7",
+  "sha256": "1a27cb81367f96594bf01e30ae9a064d25d7d2cdf7840721eeccc184273f9775"
  },
  "rules": [
   "One fixed text per event, written before any holdout run from the event's cited pages, stating only what those pages said on their date; no later effects, outcomes, prices or other events (plan 3.7).",
@@ -29,13 +29,14 @@
   "second_reader"
  ],
  "frozen": null,
- "deviations_pending": [
-  "T2 v1: owner-pending: the only sentence of the order that states the measure (section 2, the amendment of Executive Order 14195) contains double quotation marks around both rates and is too long to fit within 60 words with the needed fields; the page's other sentences are background, a finding on the drug crisis, or general provisions, none of which states the measure",
-  "T4 v1: owner-pending: the English White House order states the China rate increase only in tariff-schedule amendment clauses, which contain double quotation marks and are not whole sentences; its shortest whole sentence that states the increase (the section 4(b) determination to increase the duties imposed on the PRC) does not fit within 60 words together with the two required parts (the US order and China's notice), and China's notice is in Chinese only",
-  "T6 v1: owner-pending: the three page groups (the White House fact sheet of November 1, the US executive order of November 4 and China's MOF notice of November 5), each in its own part with its own date, already take the full 60 words at their most compressed, so no whole English sentence fits as well; the shortest English sentence that states a measure (the fact sheet's sentence that China will suspend the retaliatory tariffs it announced since March 4, 2025) would fit only if the executive-order part were dropped",
-  "H1 v1: owner-pending: the page holds only a video title, no sentence",
-  "H1 v2: owner-pending: the White House page has no sentence, and every sentence of the EIA release that names the Strait of Hormuz also states a price movement or an EIA modeling assumption about production",
-  "H4 v1: owner-pending: every sentence on the page that states the strikes or the shipping standstill also calls the hostilities renewed, mentions the truce agreement, or gives a price; the remaining sentences contain a double quotation mark or give counts or background"
+ "deviations_pending": [],
+ "deviations_accepted": [
+  "T2 v1: owner-accepted: the only sentence of the order that states the measure (section 2, the amendment of Executive Order 14195) contains double quotation marks around both rates and is too long to fit within 60 words with the needed fields; the page's other sentences are background, a finding on the drug crisis, or general provisions, none of which states the measure",
+  "T4 v1: owner-accepted: the English White House order states the China rate increase only in tariff-schedule amendment clauses, which contain double quotation marks and are not whole sentences; its shortest whole sentence that states the increase (the section 4(b) determination to increase the duties imposed on the PRC) does not fit within 60 words together with the two required parts (the US order and China's notice), and China's notice is in Chinese only",
+  "T6 v1: owner-accepted: the three page groups (the White House fact sheet of November 1, the US executive order of November 4 and China's MOF notice of November 5), each in its own part with its own date, already take the full 60 words at their most compressed, so no whole English sentence fits as well; the shortest English sentence that states a measure (the fact sheet's sentence that China will suspend the retaliatory tariffs it announced since March 4, 2025) would fit only if the executive-order part were dropped",
+  "H1 v1: owner-accepted: the page holds only a video title, no sentence",
+  "H1 v2: owner-accepted: the White House page has no sentence, and every sentence of the EIA release that names the Strait of Hormuz also states a price movement or an EIA modeling assumption about production",
+  "H4 v1: owner-accepted: every sentence on the page that states the strikes or the shipping standstill also calls the hostilities renewed, mentions the truce agreement, or gives a price; the remaining sentences contain a double quotation mark or give counts or background"
  ],
  "not_shown": [
   {
@@ -150,7 +151,7 @@
     }
    ],
    "quote": null,
-   "quote_missing": "owner-pending: the only sentence of the order that states the measure (section 2, the amendment of Executive Order 14195) contains double quotation marks around both rates and is too long to fit within 60 words with the needed fields; the page's other sentences are background, a finding on the drug crisis, or general provisions, none of which states the measure",
+   "quote_missing": "owner-accepted: the only sentence of the order that states the measure (section 2, the amendment of Executive Order 14195) contains double quotation marks around both rates and is too long to fit within 60 words with the needed fields; the page's other sentences are background, a finding on the drug crisis, or general provisions, none of which states the measure",
    "sources": [
     {
      "key": "T2_0",
@@ -181,7 +182,7 @@
      "quote": "section 2(a) of Executive Order 14195 is hereby amended by striking the words “10 percent” and inserting in lieu thereof the words “20 percent”."
     }
    ],
-   "reader_notes": "Quote missing (owner-pending): the operative amendment sentence quotes the old and new rates in double quotation marks, so it cannot be the quoted sentence, and it would not fit with the fields anyway; the next shortest whole sentence is a finding that the PRC has not taken adequate steps, which does not state the measure. The page states no effective date, so none is given. The page has no signature line, so the actor is 'the US President' (the order speaks as the President). Left out: the finding on inadequate steps against the illicit drug crisis, the earlier amending order of that February, the legal authorities and general provisions.",
+   "reader_notes": "Quote missing (accepted by the owner without a quote, November 10, 2026): the operative amendment sentence quotes the old and new rates in double quotation marks, so it cannot be the quoted sentence, and it would not fit with the fields anyway; the next shortest whole sentence is a finding that the PRC has not taken adequate steps, which does not state the measure. The page states no effective date, so none is given. The page has no signature line, so the actor is 'the US President' (the order speaks as the President). Left out: the finding on inadequate steps against the illicit drug crisis, the earlier amending order of that February, the legal authorities and general provisions.",
    "second_reader": {
     "status": "not checked",
     "reader": "",
@@ -296,7 +297,7 @@
     }
    ],
    "quote": null,
-   "quote_missing": "owner-pending: the English White House order states the China rate increase only in tariff-schedule amendment clauses, which contain double quotation marks and are not whole sentences; its shortest whole sentence that states the increase (the section 4(b) determination to increase the duties imposed on the PRC) does not fit within 60 words together with the two required parts (the US order and China's notice), and China's notice is in Chinese only",
+   "quote_missing": "owner-accepted: the English White House order states the China rate increase only in tariff-schedule amendment clauses, which contain double quotation marks and are not whole sentences; its shortest whole sentence that states the increase (the section 4(b) determination to increase the duties imposed on the PRC) does not fit within 60 words together with the two required parts (the US order and China's notice), and China's notice is in Chinese only",
    "sources": [
     {
      "key": "T4_0",
@@ -356,7 +357,7 @@
      "en": "the additional tariff rate set [by Notice No. 5 of 2025] is raised from 84% to 125%."
     }
    ],
-   "reader_notes": "Quote missing (owner-pending), see quote_missing. Two pages, two parts with their own dates: the White House order (April 9) and China's notice on the MOF site (April 11). Left out of the US order: the temporary suspension of the individual rates of the other trading partners listed in the April reciprocal-tariff order, which instead pay a lower flat rate; the background on China's own earlier rate announcement and on the number of other partners approaching the US; the de minimis and postal-item duty increases; the end date of the suspension; the start time and in-transit rules. Left out of China's notice: its statement that it will ignore any further US tariff increases (second reader may judge whether to restore it if words allow), its rhetoric about the US measure, and the notice number. 'Reciprocal' is the order's own term (title).",
+   "reader_notes": "Quote missing (accepted by the owner without a quote, November 10, 2026), see quote_missing. Two pages, two parts with their own dates: the White House order (April 9) and China's notice on the MOF site (April 11). Left out of the US order: the temporary suspension of the individual rates of the other trading partners listed in the April reciprocal-tariff order, which instead pay a lower flat rate; the background on China's own earlier rate announcement and on the number of other partners approaching the US; the de minimis and postal-item duty increases; the end date of the suspension; the start time and in-transit rules. Left out of China's notice: its statement that it will ignore any further US tariff increases (second reader may judge whether to restore it if words allow), its rhetoric about the US measure, and the notice number. 'Reciprocal' is the order's own term (title).",
    "second_reader": {
     "status": "not checked",
     "reader": "",
@@ -518,7 +519,7 @@
     }
    ],
    "quote": null,
-   "quote_missing": "owner-pending: the three page groups (the White House fact sheet of November 1, the US executive order of November 4 and China's MOF notice of November 5), each in its own part with its own date, already take the full 60 words at their most compressed, so no whole English sentence fits as well; the shortest English sentence that states a measure (the fact sheet's sentence that China will suspend the retaliatory tariffs it announced since March 4, 2025) would fit only if the executive-order part were dropped",
+   "quote_missing": "owner-accepted: the three page groups (the White House fact sheet of November 1, the US executive order of November 4 and China's MOF notice of November 5), each in its own part with its own date, already take the full 60 words at their most compressed, so no whole English sentence fits as well; the shortest English sentence that states a measure (the fact sheet's sentence that China will suspend the retaliatory tariffs it announced since March 4, 2025) would fit only if the executive-order part were dropped",
    "sources": [
     {
      "key": "T6_0",
@@ -620,7 +621,7 @@
      "en": "November 5, 2025 (date of the notice)"
     }
    ],
-   "reader_notes": "Quote missing (owner-pending), see quote_missing. One part per page used, each with its own date: the fact sheet (November 1, verb 'reported', so China's commitment stays attributed to the White House), the fentanyl-duty executive order (November 4, the date on the page), the MOF notice stopping the measures of Notice No. 2 (November 5). Alternative for the owner: drop the executive-order part (US duties on Chinese goods, not a simulated flow) and quote the fact sheet's tariff-suspension sentence; that version fits. Not used in the parts, for length (excerpts kept): the reciprocal-tariff order of the same date (suspension of the heightened rates kept for a year) and the second MOF notice of that day (China keeps its remaining rate and keeps the higher part suspended for a year). Dropped details: 'metric' and the fact sheet's abbreviation; the prior US rate; the executive order's effective date (the same day as China's); the Chinese start time; the fact sheet's list of products covered by China's suspended tariffs (including wheat and soybeans), because the MOF notice itself names no goods; sorghum and hardwood-log purchases; rare-earth and other export-control steps; fentanyl precursor controls; non-tariff countermeasures and entity lists; Nexperia; shipbuilding measures and exclusions; China's tariff-exclusion process; the US end-user rule suspension; the Asia-trip passages. 'By end-2025' renders 'during the last two months of 2025' (the sheet is dated November 1). 'Notice No. 2' is the Tariff Commission's notice on additional tariffs on some US-origin goods.",
+   "reader_notes": "Quote missing (accepted by the owner without a quote, November 10, 2026), see quote_missing. One part per page used, each with its own date: the fact sheet (November 1, verb 'reported', so China's commitment stays attributed to the White House), the fentanyl-duty executive order (November 4, the date on the page), the MOF notice stopping the measures of Notice No. 2 (November 5). Alternative for the owner: drop the executive-order part (US duties on Chinese goods, not a simulated flow) and quote the fact sheet's tariff-suspension sentence; that version fits. Not used in the parts, for length (excerpts kept): the reciprocal-tariff order of the same date (suspension of the heightened rates kept for a year) and the second MOF notice of that day (China keeps its remaining rate and keeps the higher part suspended for a year). Dropped details: 'metric' and the fact sheet's abbreviation; the prior US rate; the executive order's effective date (the same day as China's); the Chinese start time; the fact sheet's list of products covered by China's suspended tariffs (including wheat and soybeans), because the MOF notice itself names no goods; sorghum and hardwood-log purchases; rare-earth and other export-control steps; fentanyl precursor controls; non-tariff countermeasures and entity lists; Nexperia; shipbuilding measures and exclusions; China's tariff-exclusion process; the US end-user rule suspension; the Asia-trip passages. 'By end-2025' renders 'during the last two months of 2025' (the sheet is dated November 1). 'Notice No. 2' is the Tariff Commission's notice on additional tariffs on some US-origin goods.",
    "second_reader": {
     "status": "not checked",
     "reader": "",
@@ -2575,7 +2576,7 @@
     }
    ],
    "quote": null,
-   "quote_missing": "owner-pending: the page holds only a video title, no sentence",
+   "quote_missing": "owner-accepted: the page holds only a video title, no sentence",
    "sources": [
     {
      "key": "H1_0",
@@ -2598,7 +2599,7 @@
      "quote": "President Donald J. Trump on the United States Military Major Combat Operations in Iran"
     }
    ],
-   "reader_notes": "ADR 0036 version 1. The page holds only the video title and date (no transcript), so the text states only that a video with this title was released. Verb 'announced' because the page is the White House's own release about United States operations; this rests on the title alone, and the second reader may prefer 'reported'. No quote: the title is not a sentence (no full stop), so it is given in the terms; owner decision pending. Nothing about the strait, shipping or oil is on this page.",
+   "reader_notes": "ADR 0036 version 1. The page holds only the video title and date (no transcript), so the text states only that a video with this title was released. Verb 'announced' because the page is the White House's own release about United States operations; this rests on the title alone, and the second reader may prefer 'reported'. No quote: the title is not a sentence (no full stop), so it is given in the terms; accepted by the owner without a quote, November 10, 2026. Nothing about the strait, shipping or oil is on this page.",
    "second_reader": {
     "status": "not checked",
     "reader": "",
@@ -2610,7 +2611,7 @@
    "event_id": "H1",
    "version": 2,
    "shown_from": "2026-03",
-   "text": "February 28, 2026, White House announced military action (video titled President Donald J. Trump on the United States Military Major Combat Operations in Iran). March 10, 2026, US Energy Information Administration reported a shipping disruption on petroleum and liquefied natural gas (effective closure of the Strait of Hormuz; petroleum shipments and liquefied natural gas flows through the strait reduced).",
+   "text": "February 28, 2026, White House announced military action (video titled President Donald J. Trump on the United States Military Major Combat Operations in Iran). March 10, 2026, US Energy Information Administration reported a shipping disruption on petroleum and liquefied natural gas (effective closure of the Strait of Hormuz).",
    "one_line": "February 28, 2026: White House, military action. March 10, 2026: US Energy Information Administration, a shipping disruption on petroleum and liquefied natural gas.",
    "parts": [
     {
@@ -2635,12 +2636,12 @@
       "petroleum",
       "liquefied natural gas"
      ],
-     "terms": "effective closure of the Strait of Hormuz; petroleum shipments and liquefied natural gas flows through the strait reduced",
+     "terms": "effective closure of the Strait of Hormuz",
      "effective": null
     }
    ],
    "quote": null,
-   "quote_missing": "owner-pending: the White House page has no sentence, and every sentence of the EIA release that names the Strait of Hormuz also states a price movement or an EIA modeling assumption about production",
+   "quote_missing": "owner-accepted: the White House page has no sentence, and every sentence of the EIA release that names the Strait of Hormuz also states a price movement or an EIA modeling assumption about production",
    "sources": [
     {
      "key": "H1_0",
@@ -2689,7 +2690,7 @@
      "quote": "reduced liquefied natural gas (LNG) flows through the Strait of Hormuz"
     }
    ],
-   "reader_notes": "ADR 0036 version 2, self-contained: the first part is the same as version 1, the second is the EIA release. No quote, owner decision pending. The only candidate without a price is EIA's modeling-assumption sentence ('We make the assumption in our modeling that the effective closure ...'), which forecasts a further fall in Middle East oil production; it also would not fit in the word limit with both parts. The owner may choose to accept it in place of the second part's terms. 'Effective closure' is presupposed in that assumption sentence; the production fall is the assumption and is left out. 'Reduced' paraphrases 'have fallen' for petroleum shipments; the phrase comes from a sentence about prices, whose price content is left out. Left out: all prices and price forecasts, shut-in production, US production and gas forecasts. The release does not say the closure was caused by the military action, so no causal link is stated.",
+   "reader_notes": "ADR 0036 version 2, self-contained: the first part is the same as version 1, the second is the EIA release. No quote, accepted by the owner without a quote, November 10, 2026. The only candidate without a price is EIA's modeling-assumption sentence ('We make the assumption in our modeling that the effective closure ...'), which forecasts a further fall in Middle East oil production; it also would not fit in the word limit with both parts. The owner accepted the text without a quote instead (November 10, 2026). 'Effective closure' is presupposed in that assumption sentence; the production fall is the assumption and is left out. 'Reduced' paraphrases 'have fallen' for petroleum shipments; the phrase comes from a sentence about prices, whose price content is left out. Left out: all prices and price forecasts, shut-in production, US production and gas forecasts. The release does not say the closure was caused by the military action, so no causal link is stated. Owner, November 10, 2026 (decision A4): the same-day effect 'petroleum shipments and liquefied natural gas flows through the strait reduced' is dropped; the text states the closure, not its effect on flows.",
    "second_reader": {
     "status": "not checked",
     "reader": "",
@@ -2817,7 +2818,7 @@
    "event_id": "H4",
    "version": 1,
    "shown_from": "2026-07",
-   "text": "July 9, 2026, UN News reported a shipping disruption (three merchant ships reportedly struck on Tuesday while transiting the Strait of Hormuz; hostilities between the United States and Iran reportedly brought shipping to a near-standstill in the strait on Thursday).",
+   "text": "July 9, 2026, UN News reported a shipping disruption (three merchant ships reportedly struck on Tuesday while transiting the Strait of Hormuz; hostilities between the United States and Iran reported).",
    "one_line": "July 9, 2026: UN News, a shipping disruption.",
    "parts": [
     {
@@ -2828,12 +2829,12 @@
      "verb": "reported",
      "measure": "shipping disruption",
      "commodities": [],
-     "terms": "three merchant ships reportedly struck on Tuesday while transiting the Strait of Hormuz; hostilities between the United States and Iran reportedly brought shipping to a near-standstill in the strait on Thursday",
+     "terms": "three merchant ships reportedly struck on Tuesday while transiting the Strait of Hormuz; hostilities between the United States and Iran reported",
      "effective": null
     }
    ],
    "quote": null,
-   "quote_missing": "owner-pending: every sentence on the page that states the strikes or the shipping standstill also calls the hostilities renewed, mentions the truce agreement, or gives a price; the remaining sentences contain a double quotation mark or give counts or background",
+   "quote_missing": "owner-accepted: every sentence on the page that states the strikes or the shipping standstill also calls the hostilities renewed, mentions the truce agreement, or gives a price; the remaining sentences contain a double quotation mark or give counts or background",
    "sources": [
     {
      "key": "H4_0",
@@ -2860,7 +2861,7 @@
      "quote": "three merchant ships were reportedly struck on Tuesday while transiting the Strait of Hormuz"
     }
    ],
-   "reader_notes": "No quote, owner decision pending. The truce agreement and its date are left out (another event), and the hostilities are not called renewed. Kept the page's 'Tuesday' and 'Thursday' rather than converting them to dates (the page is dated Thursday). Commodities left empty: oil and gas are named only in a price sentence and a background sentence. Left out: the oil price, the stranded and evacuated seafarer counts, casualties, the share of world oil and gas and the ships-per-day figure, the IMO advice to avoid transit, the IMO Council statements, and the memorandum's terms.",
+   "reader_notes": "No quote, accepted by the owner without a quote, November 10, 2026. The truce agreement and its date are left out (another event), and the hostilities are not called renewed. Kept the page's 'Tuesday' and 'Thursday' rather than converting them to dates (the page is dated Thursday). Commodities left empty: oil and gas are named only in a price sentence and a background sentence. Left out: the oil price, the stranded and evacuated seafarer counts, casualties, the share of world oil and gas and the ships-per-day figure, the IMO advice to avoid transit, the IMO Council statements, and the memorandum's terms. Owner, November 10, 2026 (decision A4): the same-day effect, that the hostilities 'brought shipping to a near-standstill in the Strait of Hormuz on Thursday', is dropped. The terms keep two facts the page states: the strikes on Tuesday, and hostilities between the United States and Iran ('reportedly' in the page). The place and the day in that sentence belong to the standstill, so neither is attached to the hostilities, and the strikes are not said to be part of them. The second reader should check this wording against the page.",
    "second_reader": {
     "status": "not checked",
     "reader": "",

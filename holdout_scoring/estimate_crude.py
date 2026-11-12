@@ -43,6 +43,7 @@ from typing import Any
 
 from holdout_scoring.confirmatory import (
     COUNTRY,
+    EMPTY_IMPORT,
     NEUTRAL,
     RE_ANCHORED,
     _secondary,
@@ -66,6 +67,7 @@ from holdout_scoring.jan_feb import run_summary
 from holdout_scoring.months import TEST_MONTHS, months_between
 from holdout_scoring.shares import (
     FOUR,
+    Cell,
     pooled,
     real_flows,
     remaining_cells,
@@ -162,7 +164,8 @@ def estimate_reference(
 def _variant(
     reference: ReferenceTable, simulation: SimulationTable, rules: ScoringRules,
     comparator: Comparator, name: str, seed: int, replicates: int,
-) -> tuple[dict[str, Any], dict[str, float | None], dict[str, float | None]]:
+) -> tuple[dict[str, Any], dict[str, float | None], dict[str, float | None],
+           dict[str, set[Cell]]]:
     cell_set = remaining_cells(reference, rules, TEST_MONTHS, ("crude",), FOUR)
     dropped = {f"{k} {m}": v for (k, m), v in sorted(cell_set.dropped.items())}
     base: dict[str, Any] = {
@@ -171,12 +174,35 @@ def _variant(
         "cells_dropped": dropped,
     }
     if not cell_set.cells:
-        return base | {"status": "not computed: no remaining crude month"}, {}, {}
-    per_condition: dict[str, dict[int, float | None]] = {}
+        return base | {"status": "not computed: no remaining crude month"}, {}, {}, {}
+    # A17 (owner, stage 2, November 10, 2026). Each condition's value is pooled over the
+    # months none of that condition's own runs left empty, so all its runs share one cell
+    # set; the comparisons below drop months through their own sides, and the range's
+    # reference gap is taken on each condition's months.
+    by_condition: dict[str, dict[int, list[float]]] = {}
     for key in sorted(simulation.runs):
-        errors = run_cell_errors_or_nan(reference, simulation.runs[key], cell_set)
-        value = None if any(math.isnan(e) for e in errors) else pooled(errors)
-        per_condition.setdefault(f"{key[0]}/{key[1]}", {})[key[2]] = value
+        by_condition.setdefault(f"{key[0]}/{key[1]}", {})[key[2]] = run_cell_errors_or_nan(
+            reference, simulation.runs[key], cell_set)
+    per_condition: dict[str, dict[int, float | None]] = {}
+    dropped_cells: dict[str, set[Cell]] = {}
+    empty_report: dict[str, dict[str, str]] = {}
+    for condition, runs in by_condition.items():
+        empty: dict[int, list[str]] = {}
+        for run, errors in runs.items():
+            for j, e in enumerate(errors):
+                if math.isnan(e):
+                    empty.setdefault(j, []).append(f"{condition}, run {run}")
+        dropped_cells[condition] = {cell_set.cells[j] for j in empty}
+        if empty:
+            empty_report[condition] = {
+                f"{cell_set.cells[j][0]} {cell_set.cells[j][1]}": EMPTY_IMPORT + "; ".join(r)
+                for j, r in sorted(empty.items())
+            }
+        per_condition[condition] = {}
+        for run, errors in runs.items():
+            kept = [e for j, e in enumerate(errors) if j not in empty]
+            per_condition[condition][run] = pooled(kept) if kept else None
+    base["dropped_for_empty_import"] = empty_report
     summaries = {k: run_summary(v) for k, v in sorted(per_condition.items())}
     comparisons = [
         _secondary(sides, f"estimate-based crude, four sources ({name})", RE_ANCHORED,
@@ -196,6 +222,7 @@ def _variant(
                 "comparisons": [c.to_dict() for c in comparisons]},
         means,
         differences,
+        dropped_cells,
     )
 
 
@@ -233,11 +260,12 @@ def estimate_based_crude(
     results: dict[str, Any] = {}
     means: dict[str, dict[str, float | None]] = {}
     differences: dict[str, dict[str, float | None]] = {}
+    empties: dict[str, dict[str, set[Cell]]] = {}
     for name, table in variants.items():
         if isinstance(table, str):
             results[name] = {"status": table}
             continue
-        results[name], means[name], differences[name] = _variant(
+        results[name], means[name], differences[name], empties[name] = _variant(
             table, simulation, rules, comparator, name, seed, replicates)
     report: dict[str, Any] = {
         "available": True,
@@ -255,18 +283,21 @@ def estimate_based_crude(
         set(remaining_cells(as_is, rules, TEST_MONTHS, ("crude",), FOUR).cells)
         & set(remaining_cells(scaled, rules, TEST_MONTHS, ("crude",), FOUR).cells)
     )
-    reference_range = pooled([
-        share_error(real_flows(scaled, cell, FOUR), real_flows(as_is, cell, FOUR))
-        for cell in common
-    ])
+    gaps = {cell: share_error(real_flows(scaled, cell, FOUR), real_flows(as_is, cell, FOUR))
+            for cell in common}
+    reference_range = pooled(list(gaps.values()))
     conditions: dict[str, Any] = {}
     for key in sorted(means[AS_IS]):
         pair = [means[AS_IS].get(key), means[SCALED].get(key)]
         span = _range(pair)
+        # The reference gap on the months this condition's values use (A17).
+        dropped = empties[AS_IS].get(key, set()) | empties[SCALED].get(key, set())
+        own = [gap for cell, gap in gaps.items() if cell not in dropped]
+        own_range = pooled(own) if own else None
         labels = []
-        if span is not None and span[0] < reference_range:
+        if span is not None and own_range is not None and span[0] < own_range:
             labels.append(NOT_DISTINGUISHABLE)
-        conditions[key] = {"range": span, "labels": labels}
+        conditions[key] = {"range": span, "reference_range_pp": own_range, "labels": labels}
     report["range"] = {
         "reference_range_pp": reference_range,
         "conditions": conditions,

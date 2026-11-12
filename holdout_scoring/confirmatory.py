@@ -29,12 +29,13 @@ unchanged):
   distinguishing", whatever the interval. This package reads "whatever the
   interval" as withholding the claim (see ``README.md``).
 
-**Empty simulated imports.** A run that imports nothing into China in a scored
-commodity-month has no share, and the plan has no rule for it yet. No value is
-invented: every version of a comparison whose cells include such a run-cell is
-reported as "not computed: empty simulated import in <condition, run, series,
-month>". Versions that do not touch it, and the other comparison when it does
-not use that condition, are still computed.
+**Empty simulated imports** (owner rule, stage 2, November 10, 2026; decision
+A17). A run that imports nothing into China in a scored commodity-month has no
+share. That commodity-month is dropped from every side and run of the comparison
+that includes the run, so both sides stay on the same cells, and each dropped cell
+is reported with the runs that emptied it ("dropped: empty simulated import in
+<condition, run>; ..."). The other comparison keeps the cell when it does not use
+that condition. No value is invented.
 
 Cells are China's remaining commodity-months (:mod:`holdout_scoring.shares`).
 C1 is scored on the cells where the comparator's share is defined (BA2), on
@@ -45,6 +46,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import numpy as np
 
@@ -85,6 +87,8 @@ COUNTRY = "country"
 NEUTRAL = "neutral"
 COMPARATOR = "comparator"
 NO_CELL = "not computed: no remaining commodity-month"
+EMPTY_IMPORT = "dropped: empty simulated import in "
+ALL_EMPTY = "not computed: every commodity-month dropped for an empty simulated import (A17)"
 
 
 def tm3_label(months_with_value: int) -> str | None:
@@ -150,20 +154,23 @@ class ComparisonSides:
     b: SideErrors
     dropped_for_comparator: Mapping[Cell, str] = field(default_factory=dict)
 
+    @cached_property
+    def empty_cells(self) -> dict[Cell, str]:
+        """Cells some run on either side imported nothing in, with those runs (A17)."""
+        found: dict[Cell, list[str]] = {}
+        for side in (self.a, self.b):
+            for r, j in zip(*np.nonzero(np.isnan(side.errors)), strict=True):
+                found.setdefault(self.cells[int(j)], []).append(
+                    f"{side.label}, run {side.runs[int(r)]}")
+        return {cell: EMPTY_IMPORT + "; ".join(runs) for cell, runs in found.items()}
+
     def version(self, keep: Sequence[Cell]) -> tuple[tuple[Cell, ...], Side, Side] | str:
-        """The two sides on ``keep``, or the reason the version is not computed."""
-        wanted = set(keep)
+        """The two sides on ``keep`` without empty-import cells, or why there are none."""
+        asked = set(keep) & set(self.cells)
+        wanted = asked - set(self.empty_cells)
         idx = [i for i, c in enumerate(self.cells) if c in wanted]
         if not idx:
-            return NO_CELL
-        empties: list[str] = []
-        for side in (self.a, self.b):
-            sub = side.errors[:, idx]
-            for r, j in zip(*np.nonzero(np.isnan(sub)), strict=True):
-                commodity, month = self.cells[idx[int(j)]]
-                empties.append(f"{side.label}, run {side.runs[int(r)]}, {commodity}, {month}")
-        if empties:
-            return "not computed: empty simulated import in " + "; ".join(empties)
+            return ALL_EMPTY if asked else NO_CELL
         cells = tuple(self.cells[i] for i in idx)
         return (
             cells,
@@ -242,6 +249,7 @@ class ConfirmatoryResult:
     reasons: tuple[str, ...]
     dropped_for_comparator: Mapping[Cell, str]
     without_pipeline_gas_reason: str | None = None
+    dropped_for_empty_import: Mapping[Cell, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -260,6 +268,8 @@ class ConfirmatoryResult:
             "reasons": list(self.reasons),
             "dropped_for_comparator": {f"{k} {m}": v for (k, m), v in
                                        sorted(self.dropped_for_comparator.items())},
+            "dropped_for_empty_import": {f"{k} {m}": v for (k, m), v in
+                                         sorted(self.dropped_for_empty_import.items())},
         }
 
 
@@ -308,14 +318,16 @@ def _assess(
     holm: bool,
     check_distinguishing: bool,
     dropped_for_comparator: Mapping[Cell, str] | None = None,
+    dropped_for_empty_import: Mapping[Cell, str] | None = None,
 ) -> ConfirmatoryResult:
     dropped = dropped_for_comparator or {}
+    empty = dropped_for_empty_import or {}
     no_gas_result = None if isinstance(no_gas, str) else no_gas
     no_gas_reason = no_gas if isinstance(no_gas, str) else None
     if isinstance(full, str):
         return ConfirmatoryResult(
             name, None, no_gas_result, False, False, False, None, False, None, (full,), dropped,
-            no_gas_reason,
+            no_gas_reason, empty,
         )
     reasons: list[str] = []
     months = len(full.months_with_value)
@@ -358,6 +370,7 @@ def _assess(
         reasons=tuple(reasons),
         dropped_for_comparator=dropped,
         without_pipeline_gas_reason=no_gas_reason,
+        dropped_for_empty_import=empty,
     )
 
 
@@ -419,8 +432,10 @@ def confirmatory_tests(
     holm = holm_two(excl_975, excl_95)
     return ConfirmatoryReport(
         c1=_assess("C1", full["C1"], no_gas["C1"], holm["C1"], check_distinguishing=False,
-                   dropped_for_comparator=sides["C1"].dropped_for_comparator),
-        c2=_assess("C2", full["C2"], no_gas["C2"], holm["C2"], check_distinguishing=True),
+                   dropped_for_comparator=sides["C1"].dropped_for_comparator,
+                   dropped_for_empty_import=sides["C1"].empty_cells),
+        c2=_assess("C2", full["C2"], no_gas["C2"], holm["C2"], check_distinguishing=True,
+                   dropped_for_empty_import=sides["C2"].empty_cells),
         seed=seed,
         replicates=replicates,
         mode=RE_ANCHORED,
@@ -463,6 +478,9 @@ def _secondary(
 ) -> SecondaryResult:
     outcome = _run(sides, keep, circle, seed, replicates, (0.95,))
     labels = [first_label]
+    empty = set(sides.empty_cells) & set(keep)
+    if empty:
+        labels.append(f"{len(empty)} commodity-month(s) dropped: empty simulated import (A17)")
     result: BootstrapResult | None = None
     if isinstance(outcome, str):
         labels.append(outcome)

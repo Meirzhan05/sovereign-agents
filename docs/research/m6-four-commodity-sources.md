@@ -169,8 +169,11 @@ exports in 2019, 1.09 billion barrels.
 gives the pair by country), and therefore Russia's and Iran's `ROW` rows for 2024, and
 Iran's crude `ROW` rows in June 2012.
 
-**Flags for the owner (rows kept as they are; not decided).** The bulletin and the
-mirrors contradict some of the countries' own records that fill other years:
+**Flags for the owner.** *Decided November 12, 2026: every proposal below is accepted,
+PSD option (c) and China's wheat option (b)
+(`docs/research/stage2-owner-decisions.md`, B1). The rows change when the tables are
+rebuilt; until then they stay as they are.* The bulletin and the mirrors contradict
+some of the countries' own records that fill other years:
 
 - **Iran's LNG exports.** Iran's own annual records of HS 271111 give 7.9–25.4 Mt a
   year in 2016–2018 and 2021–2023, while every partner together recorded at most 54 kt
@@ -199,14 +202,14 @@ Two more flags come from the method rather than a contradiction:
   flows (44 `WLD` rows, and the same totals rows). These are world totals, not by
   origin, so TM6's rule holds, but a model fitted on 2010–2024 sees them. Each row's
   note says so. Options: (a) keep and note (now); (b) leave those months missing;
-  (c) spread the last complete marketing year (2023/24) instead. Not decided.
+  (c) spread the last complete marketing year (2023/24) instead. **Decided: (c).**
 - **China's wheat from 2025.** GACC's table (14) has only "Wheat and wheat flour" (HS
   1001 and 1101); to 2024 China's wheat is HS 1001 without flour. The series changes
   definition at the first holdout month. The flour share was not measured (China's
   HS 1101 imports were not downloaded). Each 2025–2026 row's note says so. Options:
   (a) keep and note (now); (b) download China's HS 1101 world totals for 2010–2024
   (allowed: before 2025, and totals) and add them to the earlier months so both
-  periods include flour. Not decided.
+  periods include flour. **Decided: (b).**
 
 ### Review fixes, November 8
 
@@ -318,9 +321,11 @@ kt = tons / 1,000.
 
 - TM2 check 4: compare 2024 by series between Comtrade and the GACC bulletin (China's
   pipeline gas first). The bulletin's 2024 pages were not downloaded here.
-- The engine still needs Russia's and Iran's energy trade from 2025; the candidates
-  are unofficial (tanker tracking, company reports) and would need labels and an owner
-  decision. To 2024 it is filled from the OPEC bulletin and the partner mirrors.
-- The owner's choices on the six flags above (four contradictions between sources, the
-  PSD months to 2024 from a 2024/25 marketing year, China's wheat definition from 2025).
+- The engine still needs Russia's and Iran's energy trade from 2025. *Owner, November
+  12, 2026 (B2):* world totals only from unofficial sources, labeled estimates, each
+  checked first to show no by-destination figure; where none is clean, the series
+  repeats its 2024 monthly pattern, labeled a stand-in. To 2024 it is filled from the
+  OPEC bulletin and the partner mirrors.
+- Rebuild the tables with the owner's choices on the six flags above (November 12,
+  2026, B1).
 - Starting states (stocks, production) are not in these tables.

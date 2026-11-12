@@ -278,10 +278,14 @@ month, value`, check 4), and for check 5 `--input-manifest` (JSON with
 `row_id, events, exporter, importer, commodity, effective_date, engine`: one
 row per scored link of a sanction or restriction event with a 1.1(g) date
 (R7 and R9 one row per link and phase), `effective_date` as `YYYY-MM-DD`, and
-`engine` one of `text only`, `engine-priced` (T1, T3, T4) or `excluded` (H2,
-the one engine-enforced ban with a date). Rows on the same link whose dates
-fall in the same month are merged into one compliance change (R7's and R9's
-LNG phases). Under ADR 0039's fallback IR→CN crude rows are given on `OTHER`.
+`engine` one of `text only`, `engine-priced` (T1, T3, T4), `excluded` (H2,
+the one engine-enforced ban with a date) or `engine-closed` (T7 and S8, text-only
+measures whose link H1 and H2 close in most of their compliance window; owner,
+stage 2, November 10, 2026). Computed rows on the same link whose dates fall in the
+same month are merged into one compliance change: R7's, R9's and R10's RU→CN LNG rows
+(April 2026), and R5's, R6's and R7's RU→CN crude rows (October 2025; reading 25,
+confirmed by the owner on November 12, 2026). `excluded` and `engine-closed` rows are never merged, so
+H2 and S8 (IR→CN crude, April 2026) stay two listed rows. Under ADR 0039's fallback IR→CN crude rows are given on `OTHER`.
 
 ## What each module does
 
@@ -318,15 +322,28 @@ owner can confirm or change it before stage 1 closes (13–15 added November 9;
 16–27 added November 10 with the 1.1 measures of re-freeze 1, 28–40 with the
 other measures).
 
+**Owner, stage 2, November 10, 2026** (`docs/research/stage2-owner-decisions.md`,
+A17 and A18): reading 1 is replaced by the rule below; readings 2–15 are confirmed
+as written, reading 13 included (TM2's rule keeps R9 available and scored).
+Readings 16–40 were not part of that list; **the owner confirmed them as written on
+November 12, 2026** (`docs/research/stage2-owner-decisions.md`).
+
 1. **A simulated run that imports nothing** into China in a scored
-   commodity-month has no share. BA2 gives a rule for baselines only, so no
-   value is invented: every version of a comparison whose cells include that
-   run-cell is reported as "not computed: empty simulated import in
-   <condition, run, series, month>". The other comparison, and versions that
-   do not touch the cell, are still computed. **This needs an owner rule
-   before stage 1 closes** (C1 and C2 are frozen there). The two rule shapes
-   that fit the dense runs × cells matrix: drop the cell from every side and
-   run, or give the empty run all-zero shares.
+   commodity-month has no share. **Owner rule (stage 2, November 10, 2026,
+   A17):** that commodity-month is dropped from every side and run of each
+   comparison that includes the run, and reported under
+   `dropped_for_empty_import` with the runs that emptied it (secondary versions
+   carry a count label). An empty neutral run drops the cell from C2 only; an
+   empty country run drops it from C1 and C2. No value is invented. This is a
+   dated clarification of C1/C2's computation, not a new measure (stage 1
+   closed November 5). The rejected alternative gave the empty run all-zero
+   shares. TM2's two-month comparison is a per-run summary and still reports
+   an empty run as "not computed". In ME2's estimate-based crude secondary
+   (`estimate_crude.py`), each condition's pooled value skips the months that
+   any of that condition's own runs left empty (reported per condition under
+   `dropped_for_empty_import`), and its "not distinguishable" test uses the
+   reference gap on those same months; the secondary's C1 and C2 drop months
+   through their own sides, as above.
 2. **1.4(b) for C2.** "Not distinguishing, whatever the interval" withholds
    C2's claim. Holm's procedure itself runs on the intervals only, and every
    gate (minimum, sign, 1.4b) can only remove a claim, so the 5% bound is
@@ -525,6 +542,5 @@ other measures).
   real-data engine; `random_policy.py` fixes the draws only);
 - 1.6's historical-analogy baseline (it uses 1.1(e)'s statistic on the analog
   links; not in re-freeze 1's list);
-- a rule for an empty simulated import (reading 1: still "not computed");
 - a second estimate source: decision (b) gives a two-source range, but only
   UANI is listed (ADR 0039).

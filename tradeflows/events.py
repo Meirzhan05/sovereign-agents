@@ -41,7 +41,7 @@ from typing import Any
 from tradeflows.snapshot import sha256_hex
 
 EVENTS_FILE = Path(__file__).with_name("holdout_events.json")
-TABLE_VERSION = "holdout-events-6"
+TABLE_VERSION = "holdout-events-7"
 
 CUTOFF = "2024-12-31"  # Olmo 3's stated training-data cutoff
 FIRST_MONTH = "2025-01"  # first holdout test month

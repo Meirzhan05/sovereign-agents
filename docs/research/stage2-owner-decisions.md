@@ -1,7 +1,9 @@
 # Open owner decisions before stage 2 and the holdout runs
 
-**Date:** November 10, 2026. **Status:** a list, not a decision. Nothing here is
-decided. It collects every open owner choice that blocks Milestone 3's stage 2
+**Date:** November 10, 2026. **Status:** the owner decided A1–A5, A7–A12 and A14–A19 on
+November 10, 2026, and A13, B1, B2, B4, readings 16–40 and the October crude merge on
+November 12, 2026 (next sections). B3 was decided November 10 (PR #82). Still open:
+the person for A6. The list below is kept as it was put to the owner. It collects every open owner choice that blocks Milestone 3's stage 2
 (holdout plan, Section 7, TM6) or the holdout runs, from `STATUS.md`, the plan, the
 research records, `holdout_scoring/README.md` and the Fine-Tuning Roadmap's "Open
 decisions" table (read November 10).
@@ -14,6 +16,58 @@ Each item gives:
 
 Sections A and B are owner choices. Section C lists work that also blocks the runs but
 is not an owner choice, so it is not mistaken for one.
+
+## Owner decisions, November 10, 2026
+
+The owner went through the list with Claude and chose as follows. Each was put with the
+recommended option first.
+
+| # | Decision | Applied in |
+|---|---|---|
+| A1 | The column as is; M1 (a), M2 (a), M3's wording, M4 (a) | Plan 1.1(e), 1.1(g), 2.7; `holdout_scoring/sanctions.py` (`engine-closed` rows); engine-column check |
+| A2 | The six texts without a quote, each a recorded deviation from ADR 0044 | `holdout_event_texts.json` (`deviations_accepted`); `event_texts.py` |
+| A3 | The seven added measure types accepted | Checklist |
+| A4 | The same-day effects dropped from H1 v2 and H4 | `holdout_event_texts.json` (`holdout-event-texts-4`) |
+| A5 | "Impartially" stays out of H2's text | Checklist |
+| A6 | The second reader is a person the owner will name | Open: name and date |
+| A7 | UANI method notes by the filtered read (option 1), approved under TM6 | UANI record; read not done |
+| A8 | UANI vintage from Wayback copies | UANI record |
+| A9 | Ask UANI for written permission | UANI record; request not sent |
+| A10 | SHIP Act method notes by options 1 and 2, approved | SHIP Act record; reads not done |
+| A11 | F1 7.32, one factor; F2 CER 1,379.56 m³/t for both; F4 EI 40 MJ/m³; record accepted | `tradeflows/units.py` (`STATUS = "accepted"`); factors record |
+| A12 | The known-events list is frozen before any holdout run (TM6) | Plan TM6 |
+| A13 | H2: "partly anticipated" chosen; **held, not applied** (below). The other labels stay as the table has them | — |
+| A14 | Keep the record; flag RU→CN LNG and pipeline gas as exposed | R7/R9 record; plan TM6 |
+| A15 | The R7/R9 rule kept as written: the 2023 share does not count | Plan 2.7; R7/R9 record |
+| A16 | (b): keep the record; flag US→CN wheat as exposed | Plan TM6 record |
+| A17 | Drop the empty-import cell from every side and run | `holdout_scoring/confirmatory.py` and `estimate_crude.py`; README reading 1; plan ME1 |
+| A18 | Readings 2–15 confirmed as written; reading 13: R9 stays available and scored | `holdout_scoring/README.md` |
+| A19 | Close T1's, T5's and T6's notes; T5's suspension with no end date in the window, (a) | `holdout_events.json` (`holdout-events-7`) |
+
+**A13 is held.** H2's "partly anticipated" rests on two **2025** signals, NSPM-2
+(February 4, 2025) and a Reuters report (March 6, 2025), from the January–June 2025
+search. The table's labels count only public signals up to December 31, 2024 (plan
+3.3, step 5), and the owner kept the proposed "anticipated by what the model read in
+2025" field on file without adopting it (November 7, 2026). Neither signal was found in
+the STEM-Heavy Crawl's pages (plan 3.3, step 5). The event table also refuses an
+anticipated label whose signal is dated after the cutoff. Item A13 above did not say
+the signals were from 2025. So H2 stays "surprise" until the owner either confirms the
+change knowing this (which would mean adopting a 2025 scope for H2 alone, or for every
+label) or keeps the table.
+
+## Owner decisions, November 12, 2026
+
+The owner took every recommended option after the open items were explained.
+
+| # | Decision | Applied in |
+|---|---|---|
+| A13 | **H2 stays "surprise".** Every label keeps one rule: public signals up to December 31, 2024. No exception for H2 and no 2025 scope. The other labels stay as the table has them | Event table unchanged; this file |
+| — | **R5, R6 and R7's RU→CN crude rows (October 2025) give one compliance change**, by the same reasoning as M4: their windows are the same three months | `holdout_scoring` README, reading 25 (confirmed); plan 2.7 |
+| — | **`holdout_scoring` readings 16–40 confirmed as written** (readings 2–15 were confirmed November 10) | `holdout_scoring/README.md` |
+| B1 | **The four source conflicts: each proposal accepted.** Iran's LNG exports from the partner mirror in every year; Iran's pipeline-gas imports from OPEC's bulletin in every year; Iran's 2018 pipeline-gas exports from the bulletin; Russia's pipeline gas 2010–2015 from the bulletin. **PSD months to December 2024 from a 2024/25 marketing year: option (c)**, spread the last complete marketing year (2023/24) instead. **China's wheat: option (b)**, add China's HS 1101 (wheat flour) world totals to 2010–2024 so both periods include flour. The 14 cells with no source stay missing | Not built yet: the trade-table rebuild (`docs/research/m6-four-commodity-sources.md`) |
+| B2 | **Russia's and Iran's 2025–2026 energy totals: (a), with (b) as the fallback.** World totals only from unofficial sources (company reports, the IEA's monthly headlines), labeled estimates, each source checked first to show no by-destination figure; where no clean source exists for a series, repeat its 2024 monthly pattern, labeled a stand-in | Not built yet: a sourcing task |
+| B4 | **The neutral corpus matches the country corpora's topic shares**, so C2 measures viewpoint, not topic mix | Not built yet: the neutral corpus rebuild |
+| A6 | The owner will name the second reader (a human who did not write the texts) | Open: name and date |
 
 ## Summary
 

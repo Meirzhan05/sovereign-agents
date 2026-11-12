@@ -80,7 +80,7 @@ BY_NAME = {c.name: c for c in COMMODITIES}
 # --- Conversion factors (fixed before any holdout run: holdout plan 1.0, TM6 stage 2) --
 
 # Every factor lives in ``tradeflows.units`` (source record
-# docs/research/conversion-factors-sources.md; proposed until the owner accepts). The
+# docs/research/conversion-factors-sources.md; accepted by the owner November 10, 2026). The
 # build reads the CER numbers from the saved page and refuses a page that no longer
 # states them. The snapshot's UNSD file is a later edition stating the same 7.32.
 BARRELS_PER_TONNE = units.BARRELS_PER_TONNE

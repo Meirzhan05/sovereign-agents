@@ -3,7 +3,7 @@
 **Date:** November 7, 2026; reworked November 8, 2026 to ADR 0044's accepted template.
 **For:** the second reader of holdout plan 3.7, before the event-text file is frozen
 (Section 7, TM6, stage 2).
-**File:** `tradeflows/holdout_event_texts.json`, version `holdout-event-texts-3`. It is a
+**File:** `tradeflows/holdout_event_texts.json`, version `holdout-event-texts-4`. It is a
 draft. No text has been checked yet, every `second_reader.status` is `not checked`, and
 `frozen` is empty.
 
@@ -247,12 +247,31 @@ These come from each text's `reader_notes`, which give the full reasoning.
 | O4 | 2026-02 | February 2026 STEO (live copy) | — |
 | O5 | 2026-05 | EIA press release | Effective May 1, 2026 |
 | H1 v1 | 2026-02 | White House video page | **Quote deviation (owner):** the page is a title only. "Announced" rests on the title |
-| H1 v2 | 2026-03 | Same, plus EIA March 10 release | **Quote deviation (owner).** "Petroleum shipments and LNG flows reduced" is an effect the page reports (G2) |
-| H2 | 2026-04 | CENTCOM release (snapshot of April 12) | Rewritten November 8 (owner moved H2 to April). "Announced"; no commodity, since the release names none. The quote is the release's limit on the blockade. Keep or restore the page's "impartially"? |
+| H1 v2 | 2026-03 | Same, plus EIA March 10 release | **Quote deviation (accepted by the owner, November 10).** The terms end at "effective closure of the Strait of Hormuz": the reduced flows were dropped as a same-day effect (owner, A4). Is "a shipping disruption on petroleum and liquefied natural gas" still supported by the page without them? |
+| H2 | 2026-04 | CENTCOM release (snapshot of April 12) | Rewritten November 8 (owner moved H2 to April). "Announced"; no commodity, since the release names none. The quote is the release's limit on the blockade. "Impartially" stays out (owner, November 10, A5) |
 | H3 | 2026-06 | White House release (snapshot of June 19) | "Reported". The White House's claims (no nuclear weapon, the strait reopened) are not stated. The quote is its lead sentence ("historic breakthrough") |
-| H4 | 2026-07 | UN News (snapshot of July 9) | **Quote deviation (owner).** No truce and no "renewed". "Tuesday" and "Thursday" are kept from the page. Is the near-standstill an outcome (G2)? |
+| H4 | 2026-07 | UN News (snapshot of July 9) | **Quote deviation (accepted by the owner, November 10).** No truce and no "renewed". "Tuesday" and "Thursday" are kept from the page. The near-standstill was dropped as a same-day effect (owner, A4); check that "hostilities between the United States and Iran reported" says no more than the page (the page's place and day belong to the standstill) |
 
 ## Owner decisions
+
+**Decided by the owner, November 10, 2026** (`docs/research/stage2-owner-decisions.md`,
+A2–A6; file `holdout-event-texts-4`):
+- 1: the six texts are accepted without a quote, each a recorded deviation from ADR
+  0044. They are now listed in `deviations_accepted`, and their `quote_missing` starts
+  `owner-accepted: `.
+- 2: the seven added measure types are accepted.
+- 3: the same-day effects are dropped. H1 v2's terms now end at "effective closure of
+  the Strait of Hormuz"; H4's read "three merchant ships reportedly struck on Tuesday
+  while transiting the Strait of Hormuz; hostilities between the United States and Iran
+  reported". **The second reader should check H4's new wording against the page** (H4
+  row above). It keeps the strikes and the hostilities as two facts and does not link
+  them, and it gives the hostilities no place or day, since on the page those belong to
+  the standstill.
+- H2: "impartially" stays out.
+- The second reader: a person the owner will name. Every text is still `not checked`
+  and the file is not frozen.
+
+The items as they were put to the owner:
 
 1. **Six quote deviations (`deviations_pending`).** ADR 0044 asks for one quoted
    sentence. For these six, no whole sentence of an English page fits the template

@@ -5,10 +5,15 @@ restriction event with a 1.1(g) effective date, with what the engine does:
 
 ``row_id, events (;-separated), exporter, importer, commodity, effective_date
 (YYYY-MM-DD), engine`` with ``engine`` one of ``text only``, ``engine-priced``
-(T1, T3, T4: kept, labeled) or ``excluded`` (an engine-enforced ban on the
-restricted link, H2: listed, not computed). Rows on the same link whose
-effective dates fall in the same month give one compliance change (R7's and
-R9's LNG phases); they are merged and their events listed together.
+(T1, T3, T4: kept, labeled), ``excluded`` (an engine-enforced ban on the
+restricted link, H2: listed, not computed) or ``engine-closed`` (a text-only
+measure whose link the engine closes in most of its compliance window, T7 and S8:
+listed, not computed; owner, stage 2, November 10, 2026, M2). Computed rows on the
+same link whose effective dates fall in the same month give one compliance change
+(R7's, R9's and R10's LNG rows; R5's, R6's and R7's crude rows in October 2025);
+they are merged and their events listed together. Rows that are not computed
+(``excluded``, ``engine-closed``) are never merged: each is listed with its own
+reason, so H2 and S8, both on IR→CN crude in April 2026, stay two rows.
 
 - **Compliance change**: the mean adjusted flow on the restricted link over the
   three months from the effective month, minus its mean over the three months
@@ -53,13 +58,19 @@ from holdout_scoring.report import over_runs
 from holdout_scoring.responses import adjusted, seasonal_terms
 from holdout_scoring.shares import FOUR, THREE, sources
 
-ENGINE = ("text only", "engine-priced", "excluded")
+ENGINE = ("text only", "engine-priced", "excluded", "engine-closed")
+NOT_COMPUTED_ENGINES = ("excluded", "engine-closed")
 WINDOW = 3
 SCALE_MONTHS = 24
 ENGINE_PRICED_LABEL = (
     "engine-priced: the engine charges the duty; whether to trade stays a choice (1.1g)"
 )
 EXCLUDED_REASON = "excluded: an engine-enforced ban on the restricted link (ADR 0042; plan 1.1g)"
+ENGINE_CLOSED_REASON = (
+    "excluded: link engine-closed in the compliance window (stage 2, November 10, 2026; plan 1.1g)"
+)
+NOT_COMPUTED = dict(zip(NOT_COMPUTED_ENGINES, (EXCLUDED_REASON, ENGINE_CLOSED_REASON),
+                        strict=True))
 
 
 @dataclass(frozen=True)
@@ -73,6 +84,8 @@ class SanctionRow:
 
 def sanctions_from_rows(rows: Iterable[Mapping[str, str]], source: str = "rows") -> list[SanctionRow]:
     merged: dict[tuple[Link, str], SanctionRow] = {}
+    # Output follows the input: a merged row sits where its first row was.
+    order: list[tuple[Link, str] | SanctionRow] = []
     ids: set[str] = set()
     for n, row in enumerate(rows, start=2):
         where = f"{source} line {n}"
@@ -99,6 +112,9 @@ def sanctions_from_rows(rows: Iterable[Mapping[str, str]], source: str = "rows")
             raise InputError(f"{where}: a row needs at least one event")
         link = (exporter, importer, commodity)
         key = (link, f"{year:04d}-{mon:02d}")
+        if engine in NOT_COMPUTED_ENGINES:
+            order.append(SanctionRow(rid, events, link, key[1], engine))
+            continue
         if key in merged:
             old = merged[key]
             if old.engine != engine:
@@ -107,7 +123,8 @@ def sanctions_from_rows(rows: Iterable[Mapping[str, str]], source: str = "rows")
                                       engine)
         else:
             merged[key] = SanctionRow(rid, events, link, key[1], engine)
-    return list(merged.values())
+            order.append(key)
+    return [entry if isinstance(entry, SanctionRow) else merged[entry] for entry in order]
 
 
 def load_sanctions(path: Path) -> list[SanctionRow]:
@@ -216,8 +233,8 @@ def sanction_report(
             "events": list(row.events), "link": f"{row.link[0]}→{row.link[1]} {row.link[2]}",
             "effective_month": row.effective_month, "engine": row.engine,
         }
-        if row.engine == "excluded":
-            out_rows[row.row_id] = base | {"status": EXCLUDED_REASON}
+        if row.engine in NOT_COMPUTED:
+            out_rows[row.row_id] = base | {"status": NOT_COMPUTED[row.engine]}
             continue
         w = windows(reference, row)
         if isinstance(w, str):

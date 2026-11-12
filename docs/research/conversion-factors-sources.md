@@ -1,10 +1,10 @@
 # Unit conversion factors: source record
 
 **Date:** November 9, 2026. **Record version:** `conversion-factors-1`.
-**Status: Proposed (TM6 stage 2).** Every value below is a stage-2 judgment. None is
-accepted until the owner accepts this record; the owner's choices are marked **Owner
-choice**. When the owner accepts, this line and `tradeflows.units.STATUS` change
-together.
+**Status: Accepted (TM6 stage 2), by the owner on November 10, 2026.** The owner took
+every recommended choice (see "Owner choices"): F1 one world factor, 7.32; F2 CER's
+1,379.56 m³ per tonne for LNG and pipeline gas; F4 EI's 40 MJ/m³ gross. This line and
+`tradeflows.units.STATUS` change together.
 
 This record fixes the factors that holdout plan 1.0 requires "before any holdout run",
 the same for reality and simulation, plus the factor from billion cubic metres to
@@ -74,7 +74,7 @@ A factor matters in three places:
 F4 multiplies every gas payment by the same number, so it does not change the pooled
 unit-free gap share (ADR 0041, Decision 6). It does scale gas gaps in $ million.
 
-## F1. Barrels per tonne of crude: 7.32 (proposed)
+## F1. Barrels per tonne of crude: 7.32 (accepted)
 
 **Source of record.** UN Statistics Division, *2021 Energy Statistics Yearbook*, Table II
 "Selected conversion factors for crude oil and oil products". The row reads
@@ -120,7 +120,7 @@ edition as a second witness to the same number.
 
 **Owner choice:** one world factor (recommended) or factors by origin.
 
-## F2. Cubic metres of gas per tonne, LNG and pipeline gas: 1 / 7.2487 × 10⁻⁴ (proposed)
+## F2. Cubic metres of gas per tonne, LNG and pipeline gas: 1 / 7.2487 × 10⁻⁴ (accepted)
 
 **Source.** Canada Energy Regulator (CER), *Energy conversion tables*, section
 "Liquefied Natural Gas (LNG)". The row reads "1.0 Cubic metres (m³) natural gas |
@@ -163,7 +163,7 @@ pipeline-gas factor if one can be sourced from a page published by December 2024
 Russian sources such as Gazprom report bcm at 20 °C, a different reference condition.
 A cross-check of 2023 tonnes against such a figure would itself need an owner decision.
 
-## F3. Cubic metres per cubic foot: 0.028317 (proposed)
+## F3. Cubic metres per cubic foot: 0.028317 (accepted)
 
 **Source.** The same CER page and archived copy as F2, volume section: "1.0 Cubic feet
 (cf) natural gas (@ 14.73 psia and 60° F) | 0.028317 Cubic metres (m³) (@ 101.325 kPaa
@@ -176,7 +176,7 @@ US gas totals in million cubic feet.
 **Recommendation:** 0.028317 (no change). This is not an owner choice: the sources
 agree, and the factor converts between two reference conditions.
 
-## F4. Million British thermal units per billion cubic metres: 37.912 million (proposed)
+## F4. Million British thermal units per billion cubic metres: 37.912 million (accepted)
 
 This is ADR 0041's open factor. A gas volume in bcm turns into a payment at a $/mmbtu
 reference price: Pink Sheet Japan LNG, or TTF as the pipeline-gas proxy. Both prices are
@@ -289,3 +289,7 @@ All are under `raw/conversion_factors/2026-11-09/`, retrieved November 9, 2026, 
    per cubic foot, or CER's 1,000.
 4. **Acceptance:** accept this record as a whole. `STATUS` then becomes `accepted`, and
    holdout plan TM6's stage-2 list marks the conversion factors as fixed.
+
+**Decided by the owner, November 10, 2026:** 1, one world factor, 7.32; 2, CER's
+1,379.56 m³ per tonne for both; 3, EI's 40 MJ/m³ gross; 4, the record is accepted
+(`docs/research/stage2-owner-decisions.md`, A11).

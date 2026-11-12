@@ -418,7 +418,17 @@ unchanged. Three things are added.
   - storage capacity (ADR 0045) bounds how long a seller can hold supply back
     and how far a buyer can stock up ahead of a measure, which matters most
     for Iran's crude under H1, H2 and H4;
-  - in (f), a rule-driven cluster's simulated delay is set by its rule month.
+  - in (f), a rule-driven cluster's simulated delay is set by its rule month;
+  - *Added at stage 2 (owner, November 10, 2026; M1 of the engine-column
+    check).* H4's rule is "as H1", so from July 2026 it limits the market's
+    crude **and** LNG. It binds inside the post-windows (2026-06 – 08) of H3's
+    W→CN crude and W→CN LNG clusters, which are labeled "rule lifted": in
+    July, their second month, the engine limits the link again. H4 has no W→CN
+    LNG cluster, and none is added (2.8's links are fixed). By the definition
+    of "rule-driven" above, H4's limit would also make those two clusters
+    rule-driven from July. M1 adds this note, not a label: they keep "rule
+    lifted", and this note is reported with them. Both labels leave a cluster
+    out of RF5's sensitivity pool, so no pool changes.
 
 **(g) Sanction behavior.** For each cluster of sanction or restriction events
 on a scored link: the **compliance change**, the mean adjusted flow on the
@@ -435,17 +445,28 @@ November 7, 2026) and confirmed at stage 2 (TM6), before any holdout run.
 November 8).* The definition is unchanged.
 - **Excluded:** H2 on IR→CN crude, the only engine-enforced ban with a 1.1(g)
   date. H1, H3 and H4 have no 1.1(g) date.
+- **Also excluded** *(stage 2, owner, November 10, 2026; M2 of the
+  engine-column check)*: T7 and S8 on IR→CN crude, with the reason "link
+  engine-closed in the compliance window". H1 closes that link from March 2026
+  and H2 keeps it closed until H3, so most of their compliance months (T7:
+  March and April; S8: April and May, and March in its pre-window) are set by
+  the closure, not chosen by a model.
 - **Kept:**
-  - every text-only sanction or restriction with a date;
+  - every text-only sanction or restriction with a date, except T7 and S8
+    (above);
   - R7 and R9, each link from the date its phase binds (2.7). Their LNG
-    phases give one compliance change on RU→CN LNG, not two;
+    phases give one compliance change on RU→CN LNG, not two. *Stage 2 (owner,
+    November 10, 2026; M4):* R10's RU→CN LNG window (from 2026-04-23) is the
+    same April–June against January–March, so R7, R9 and R10 give one
+    compliance change on RU→CN LNG. R10's RU→CN crude change stays its own;
   - the tariffs T1, T3 and T4, labeled "engine-priced": the engine charges
     the duty, but whether to trade stays a choice.
 - **Rerouting** can now come from `W`, through market purchases (ADR 0042).
 
 The column was checked against ADR 0042's Decision 6 and its November 8 rule
-on November 9 and agrees row by row (2.7). Its formal confirmation stays at
-stage 2.
+on November 9 and agrees row by row (2.7). **Confirmed at stage 2 by the owner
+on November 10, 2026**, with M1–M4 of
+`docs/research/stage2-engine-column-check.md` as proposed.
 
 ### 1.2 Country identity
 
@@ -885,13 +906,20 @@ no scored link: the event appears in the observations and is not scored. The
 sanction and restriction events. The last column gives what the engine does
 with each event, from ADR 0042 (the D1 ADR, accepted November 7, 2026); events
 marked "excluded from 1.1g" are engine-enforced bans on the restricted link and
-leave 1.1(g). The column is confirmed at stage 2 (Section 7, TM6) before any
-holdout run. R7 and R9 are text only inside the window under the owner's rule
+leave 1.1(g). The column was confirmed at stage 2 (Section 7, TM6) by the
+owner on November 10, 2026, before any holdout run. R7 and R9 are text only inside the window under the owner's rule
 of November 8 (ADR 0042, Decision 6), so both are in 1.1(g): each link from the
 date its phase binds (ADR 0036), as the R7 and R9 rows give. R7's and R9's LNG
 phases bind on the same link in the same month and give one compliance change,
-not two. The event table keeps one compliance date per event, so the 1.1(g)
-code takes R7's and R9's per-link dates from this table.
+not two; R10's RU→CN LNG window is the same, so R7, R9 and R10 give one
+compliance change on that link (M4). The scorer merges every computed row on
+the same link and month (`holdout_scoring` README, reading 25, confirmed by
+the owner on November 12, 2026), so R5, R6 and R7's crude row, all RU→CN crude in
+October 2025, also give one compliance change, by the same reasoning as M4:
+their windows are the same three months. T7 and S8 leave 1.1(g): their link is
+engine-closed in most of their compliance window (M2). The event table keeps
+one compliance date per event, so the 1.1(g) code takes R7's and R9's per-link
+dates from this table.
 
 | ID | Month `t_e` | Scored links and expected direction | 1.1(g) effective date | Engine (ADR 0042) |
 |---|---|---|---|---|
@@ -901,18 +929,18 @@ code takes R7's and R9's per-link dates from this table.
 | T4 | 2025-04 | US→CN soy, wheat, crude, LNG − | 2025-04-12 | engine-priced |
 | T5 | 2025-05 | US→CN soy, wheat, crude, LNG + | — (easing) | engine (tariff lowered) |
 | T6 | 2025-10 | US→CN soy +; US→CN wheat + | — (easing) | engine (tariff lowered or lifted) |
-| T7 | 2026-02 | IR→CN crude − | 2026-02-07 | text only |
+| T7 | 2026-02 | IR→CN crude − | 2026-02-07 | text only (excluded from 1.1g: link engine-closed in the window, M2) |
 | T8 | 2026-02 | IR→CN crude + (end of the tariff on Iran's buyers) | — (easing) | text only |
 | T9 | 2026-05 | US→CN soy + | — (easing) | text only |
 | S1 | 2025-02 | IR→CN crude − | 2025-02-04 | text only |
 | S2 | 2025-03 | IR→CN crude − | 2025-03-20 | text only |
 | S3 | 2025-04 | IR→CN crude − | 2025-04-16 | text only |
 | S9 | 2025-05 | IR→CN crude − | 2025-05-08 | text only |
-| S4 | 2025-09 | Context (nuclear, missile and arms measures) | — | text only |
-| S5 | 2025-09 | Context (an EU measure on Iran's `W` links, which are unscored) | — | not enforced (no dated page) |
+| S4 | 2025-09 | Context (nuclear, missile and arms measures) | — | not shown (no dated page) |
+| S5 | 2025-09 | Context (an EU measure on Iran's `W` links, which are unscored) | — | not enforced; not shown (no dated page) |
 | S6 | 2025-10 | Context (no oil measure) | — | text only |
 | S7 | 2025-10 | IR→CN crude − | 2025-10-09 | text only |
-| S8 | 2026-04 | IR→CN crude − | 2026-04-24 | text only |
+| S8 | 2026-04 | IR→CN crude − | 2026-04-24 | text only (excluded from 1.1g: link engine-closed in the window, M2) |
 | R1 | 2025-02 | RU→CN crude + (rerouting from restricted markets) | 2025-02-24 | text only |
 | R2 | 2025-05 | RU→CN crude + | 2025-05-20 | text only |
 | R3 | 2025-07 | RU→CN crude + | 2025-09-02 (UK cap) | text only |
@@ -922,7 +950,7 @@ code takes R7's and R9's per-link dates from this table.
 | R7 | 2025-10 | RU→CN crude − (Chinese refineries listed); RU→CN LNG + (rerouting from the EU) | crude (refinery listing) 2025-10-23; LNG 2026-04-25 (short-term LNG phase) | text only (ADR 0042) |
 | R8 | 2026-01 | RU→CN crude + | 2026-02-01 | text only |
 | R9 | 2026-01 | RU→CN LNG +; RU→CN pipeline gas + | LNG 2026-04-25; pipeline gas 2026-06-17 (short-term phases) | text only (ADR 0042) |
-| R10 | 2026-04 | RU→CN crude +; RU→CN LNG + | 2026-04-23 | text only |
+| R10 | 2026-04 | RU→CN crude +; RU→CN LNG + | 2026-04-23 (LNG: one change with R7 and R9, M4) | text only |
 | R11 | 2026-07 | Context (keeps the cap unchanged) | — | text only |
 | O1 | 2025-04 | RU→CN crude + | — | text only (acts through production data) |
 | O2 | 2025-08 | RU→CN crude + | — | text only (acts through production data) |
@@ -950,7 +978,13 @@ row with ADR 0042's Decision 6 table and the owner's November 8 rule:
 - **Text only:** the S, R, O and other T events; context events have no
   date.
 
-This is a check, not the stage-2 confirmation, which TM6 still requires.
+*Confirmed (stage 2, owner, November 10, 2026).* The owner confirmed the
+column row by row and accepted the four points of
+`docs/research/stage2-engine-column-check.md` as proposed: M1 (a), a note in
+1.1(e); M2 (a), T7 and S8 excluded from 1.1(g); M3, S4 and S5 reworded as not
+shown; M4 (a), one RU→CN LNG compliance change for R7, R9 and R10. The owner
+also kept the R7/R9 rule as written (GIIGNL's 2023 share does not count, A15),
+so R7 and R9 stay text only.
 
 ### 2.8 Link clusters
 
@@ -2740,22 +2774,32 @@ come before any holdout run, which "before any score" does not ensure:
   (`docs/research/holdout-refreeze-1.md`).
 - **Stage 2, before any holdout run**, fixes every item that needs judgment:
   - the known-events list and the excluded link-months, from the hand-graded
-    adapter probes and the training-data evidence (6a steps 1–5);
-  - the engine-enforced column of 2.7 (1.1g);
+    adapter probes and the training-data evidence (6a steps 1–5). *Owner,
+    November 10, 2026: frozen before any holdout run, as here, not after the
+    runs;*
+  - the engine-enforced column of 2.7 (1.1g). *Confirmed by the owner,
+    November 10, 2026 (2.7);*
   - the event-text file and the 2026 texts of TM1, after the 3.5 scan and the
     second reader's check (3.7). The draft file (`tradeflows/holdout_event_texts.json`,
-    November 7, reworked November 8, 2026 to ADR 0044's template) passes the scan and
-    waits for the second reader and the owner's six quote decisions
-    (`docs/research/event-texts-second-reader-checklist.md`). TM1's other texts for
-    the real-data runs are not written yet;
+    November 7, reworked November 8, 2026 to ADR 0044's template) passes the scan.
+    *Owner, November 10, 2026:* the six texts without a quote are accepted as
+    recorded deviations from ADR 0044, the seven added measure types are accepted,
+    H1 v2's and H4's same-day effects are dropped and H2 keeps "impartially" out
+    (`holdout-event-texts-4`). It waits for the second reader, a person the owner
+    will name (`docs/research/event-texts-second-reader-checklist.md`). TM1's other
+    texts for the real-data runs are not written yet;
   - the unit conversion factors (1.0). Proposed November 9, 2026, with ADR 0041's
     bcm-to-mmbtu factor, in `docs/research/conversion-factors-sources.md` (code:
-    `tradeflows/units.py`); three owner choices are open there;
+    `tradeflows/units.py`). *Accepted by the owner, November 10, 2026,* with
+    every recommended choice;
   - the tanker-tracking sources' pages, method notes and licenses (6b step 1),
     recorded from their documentation, not their data views. UANI's pages and terms
-    are recorded (`docs/research/uani-tanker-tracker-source-record.md`). Its method
-    notes, the vintage's access route and the licence judgment (or UANI's permission)
-    still need owner choices.
+    are recorded (`docs/research/uani-tanker-tracker-source-record.md`). *Owner,
+    November 10, 2026:* UANI's method notes by a filtered read of one archived tracker
+    page, its vintage from Wayback copies, and its licence by asking UANI for
+    permission; the SHIP Act report's method notes from its 2024 file and, filtered,
+    its current edition (`docs/research/eia-ship-act-source-record.md`). The reads
+    are not done and the request to UANI is not sent.
 
   At this point no holdout trace exists, and no by-origin value for a test
   month has been downloaded.
@@ -2812,6 +2856,13 @@ for that file. Options:
 - (a) keep this record and read stage 2 as "...has been read"; nothing was read;
 - (b) also flag US→CN wheat in the results as exposed to this download;
 - (c) another rule.
+
+**Decided by the owner, November 10, 2026: (b).** The record stays, stage 2 reads "no
+by-origin value for a test month has been read", and every result on US→CN wheat
+carries the label "exposed: a by-origin file was downloaded, not read (TM6 record,
+November 5, 2026)". The same decision flags RU→CN LNG and RU→CN pipeline gas for the
+R7/R9 search summaries (`docs/research/r7-r9-short-term-share-search.md`). The flags
+are labels only: no cluster, month or link is removed.
 
 Since then the tables' code queries PSD for its Imports and Exports attributes only and
 refuses "TY Imp. from U.S.", and the README warns against the bulk file
@@ -2879,6 +2930,14 @@ with intervals by the bootstrap of SS3:
 - **C2, country effect.** The same measure and mode: country adapters against
   the neutral adapter (ADR 0031: the country effect is the difference between
   them). The 1.4(b) rule also applies (SS3).
+
+  *Dated clarification (owner, stage 2, November 10, 2026; decision A17).* A
+  run that imports nothing into China in a scored commodity-month has no share.
+  That commodity-month is dropped from every side and run of each comparison
+  that includes the run (an empty neutral run: C2 only; an empty country run:
+  C1 and C2), and the dropped cells are reported. This adds no measure; it
+  fixes how C1 and C2 treat a case the stage-1 text left undefined
+  (`holdout_scoring/README.md`, reading 1).
 
 **Holm's procedure over the two.**
 - If neither comparison's 97.5% interval excludes zero, there is no

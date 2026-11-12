@@ -315,6 +315,12 @@ suspension are owner choices. They are filed as **A19** in
 1. The column as it stands, row by row (the ✓ rows above).
 2. M1 to M4, each with the proposed option or another.
 
+**Confirmed by the owner, November 10, 2026** (`docs/research/stage2-owner-decisions.md`,
+A1, A15 and A19): the column row by row; M1 (a), M2 (a), M3's wording and M4 (a); the
+R7/R9 rule kept as written; N5's three event-table notes closed and T5's suspension
+given no end date in the window (option (a)). The edits are in plan 1.1(e), 1.1(g) and
+2.7 and in `tradeflows/holdout_events.json` (`holdout-events-7`).
+
 Then plan 2.7's note changes from "a check, not the stage-2 confirmation" to
 "confirmed at stage 2 (date)". Any M-fix the owner accepts goes into 2.7 (M2 and M4
 also into 1.1(g)'s revised paragraph, M1 into 1.1(e)'s notes), in the same edit.

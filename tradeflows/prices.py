@@ -337,7 +337,7 @@ BRENT_PER_T_NOTE = (
 GAS_CONVERSION_NOTE = (
     "Gas prices stay in USD/mmbtu, the reference series' unit, so usd_per_t is blank. "
     "Gas payments convert volumes instead: bcm x tradeflows.units.MMBTU_PER_BCM (gross "
-    "calorific value; proposed at TM6 stage 2, docs/research/conversion-factors-sources.md)."
+    "calorific value; accepted at TM6 stage 2, docs/research/conversion-factors-sources.md)."
 )
 
 

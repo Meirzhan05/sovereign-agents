@@ -499,7 +499,7 @@ month `t − 1` (ADR 0031).
 6. **Labels**: `reported` (the row's own reporter, or its own JODI or GACC total),
    `mirror` (the partner's record), `estimated` (converted, spread, flagged estimated
    by the reporter, or clipped).
-7. **Conversion factors** (holdout plan 1.0; proposed at TM6 stage 2, see
+7. **Conversion factors** (holdout plan 1.0; accepted at TM6 stage 2 on November 10, 2026, see
    [Conversion factors](#conversion-factors-tm6-stage-2)). Each factor's source is
    saved in the snapshot and recorded in the build manifest.
    - Crude: **7.32 barrels per metric ton**, UN Energy Statistics Yearbook 2021,
@@ -527,8 +527,8 @@ crude and four-commodity tables, the world prices and the engine's real-unit ver
 (holdout plan 1.0). The source record is
 [`docs/research/conversion-factors-sources.md`](../docs/research/conversion-factors-sources.md):
 the value, the page it comes from (published by December 2024, archived copy, sha256),
-the alternatives and the owner's choices. **Status: proposed** until the owner accepts
-the record (`units.STATUS`).
+the alternatives and the owner's choices. **Status: accepted** by the owner on November
+10, 2026, with every recommended choice (`units.STATUS`).
 
 | Factor | Value | Source |
 |---|---|---|
@@ -611,7 +611,8 @@ any remain (owner, November 9, 2026).
 - `conversion_factors`: `units.py`'s mmbtu per bcm (37.912 million, gross), barrels per
   tonne and cubic metres per tonne, with the record's version; also mmbtu per million m³
   for the engine's gas unit. `provisional` while `units.STATUS` is `proposed`, `estimated`
-  once the owner accepts the record. Treasuries use the same factor for gas bills and
+  once the owner accepts the record (accepted November 10, 2026; files built before then
+  still say `provisional`). Treasuries use the same factor for gas bills and
   carry the same label and reason.
 - `treasury`: 2 × run length × the mean monthly import bill over the base months, in
   US$ million. Run length is the number of rounds the engine plays, warm-up included
@@ -820,7 +821,7 @@ drift).
 
 ## The event texts (stage 2, draft)
 
-`holdout_event_texts.json` (`holdout-event-texts-3`) holds the fixed text per event that
+`holdout_event_texts.json` (`holdout-event-texts-4`) holds the fixed text per event that
 the country models see (holdout plan 3.7; ADRs 0036 and 0044). It has 37 texts for the 36
 events with a confirmed `information_month`. H1 has two versions: version 1 from February
 2026, naming only the war, and version 2 from March 2026, adding the closure. S4 and S5

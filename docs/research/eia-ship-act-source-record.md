@@ -234,7 +234,10 @@ changed it.
 
 ## Still to do (6(b) step 1)
 
-- **The method notes:** one of the three options above.
+- **The method notes:** options 1 and 2, approved by the owner on November 10, 2026
+  (`docs/research/stage2-owner-decisions.md`, A10): read the 2024 file's method
+  section, then the current edition through the digit and volume-word filter. Neither
+  read is done yet.
 - **The vintage:** the download date, the edition check against the headers above,
   and the raw copy's sha256, all at stage 3.
 - **The unit conversion rule** for `--ship-act-2025-total`, fixed before the runs.

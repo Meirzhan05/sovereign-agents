@@ -15,9 +15,9 @@ factor of its own. The trade tables (``tradeflows.table``, ``tradeflows.commodit
 the world prices (``tradeflows.prices``) and the engine's real-unit version (ADR 0041,
 not built) import the factors from here.
 
-**Status: proposed.** The values are stage-2 judgments. They stay proposed until the
-owner accepts the record; ``STATUS`` then becomes ``"accepted"`` together with the
-record's own status line.
+**Status: accepted** by the owner on November 10, 2026 (TM6 stage 2), with every
+recommended choice: one world crude factor, one gas factor for LNG and pipeline gas,
+and EI's 40 MJ/m³. ``STATUS`` and the record's own status line change together.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from dataclasses import dataclass
 
 RECORD = "docs/research/conversion-factors-sources.md"
 RECORD_VERSION = "conversion-factors-1"  # bump with any change to a value or source
-STATUS = "proposed"  # "accepted" once the owner accepts the record
+STATUS = "accepted"  # owner, November 10, 2026 (TM6 stage 2)
 SNAPSHOT = "raw/conversion_factors/2026-11-09"  # under corpus.data_root(), outside git
 
 # --- The factors ------------------------------------------------------------------------

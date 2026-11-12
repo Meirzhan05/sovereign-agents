@@ -52,7 +52,7 @@ from tradeflows.events import EVENTS_FILE, Event, load_events, table_identity
 from tradeflows.snapshot import sha256_hex
 
 EVENT_TEXTS_FILE = Path(__file__).with_name("holdout_event_texts.json")
-FILE_VERSION = "holdout-event-texts-3"
+FILE_VERSION = "holdout-event-texts-4"
 MAX_WORDS = 60  # ADR 0044, Decision 3
 FULL_ROUNDS = 2  # ADR 0044, Decision 2: the full text in its month and the next
 RECENT_ROUNDS = 6  # then the one-line entry for six more rounds
@@ -84,7 +84,11 @@ MEASURES: dict[str, str] = {
 }
 VERBS = ("announced", "reported")
 # A quote may be missing only for these reasons; any other needs an owner decision,
-# recorded in the file's ``deviations_pending``.
+# recorded in the file's ``deviations_pending`` while open (``owner-pending: ``) and in
+# ``deviations_accepted`` once the owner accepts the text without a quote
+# (``owner-accepted: ``, a recorded deviation from ADR 0044).
+DEVIATION_LISTS = {"owner-pending: ": "deviations_pending",
+                   "owner-accepted: ": "deviations_accepted"}
 CHINESE_ONLY = "chinese page, no official English version for that date"
 
 V1_PHRASE_MONTHS: dict[str, str] = {
@@ -473,7 +477,8 @@ def _check_parts(
 
 
 def _check_text(
-    entry: dict[str, Any], event: Event | None, problems: list[str], deviations: set[str]
+    entry: dict[str, Any], event: Event | None, problems: list[str],
+    deviations: dict[str, set[str]],
 ) -> None:
     label = f"{entry.get('event_id')} v{entry.get('version')}"
 
@@ -550,10 +555,11 @@ def _check_text(
         elif reason == CHINESE_ONLY:
             if english:
                 problem("quote_missing says Chinese-only, but a page is in English")
-        elif reason.startswith("owner-pending: "):
-            deviations.add(f"{label}: {reason}")
+        elif prefix := next((p for p in DEVIATION_LISTS if reason.startswith(p)), None):
+            deviations[DEVIATION_LISTS[prefix]].add(f"{label}: {reason}")
         else:
-            problem(f"quote_missing must be {CHINESE_ONLY!r} or start 'owner-pending: '")
+            problem(f"quote_missing must be {CHINESE_ONLY!r} or start with one of "
+                    f"{', '.join(repr(p) for p in DEVIATION_LISTS)}")
     evidence = " ".join(e.get("quote", "") for e in excerpts)
     missing = sorted(numeral_values(text) - numeral_values(evidence))
     if missing:
@@ -585,7 +591,7 @@ def validate(
         problems.append("the event table changed since the texts were written (event_table)")
     by_id = {e.id: e for e in events}
     versions: dict[str, list[dict[str, Any]]] = {}
-    deviations: set[str] = set()
+    deviations: dict[str, set[str]] = {name: set() for name in DEVIATION_LISTS.values()}
     for entry in payload["texts"]:
         versions.setdefault(entry.get("event_id"), []).append(entry)
         shown = entry.get("shown_from")
@@ -595,11 +601,12 @@ def validate(
             )
             continue
         _check_text(entry, by_id.get(entry.get("event_id")), problems, deviations)
-    recorded = set(payload.get("deviations_pending", []))
-    for missing in sorted(deviations - recorded):
-        problems.append(f"quote deviation not listed in deviations_pending: {missing}")
-    for extra in sorted(recorded - deviations):
-        problems.append(f"deviations_pending lists what no text has: {extra}")
+    for name, found in deviations.items():
+        recorded = set(payload.get(name, []))
+        for missing in sorted(found - recorded):
+            problems.append(f"quote deviation not listed in {name}: {missing}")
+        for extra in sorted(recorded - found):
+            problems.append(f"{name} lists what no text has: {extra}")
     not_shown = {n.get("event_id") for n in payload.get("not_shown", [])}
     for event in events:
         own = versions.get(event.id, [])
@@ -788,6 +795,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"quote deviations waiting for the owner: {len(pending)}")
     for item in pending:
         print("  " + item)
+    print(f"quote deviations accepted by the owner: {len(payload.get('deviations_accepted', []))}")
     print("phrase scan (3.5), matches per text (own event's phrases are expected):")
     for result in phrase_scan(payload, phrases):
         if result.matches:
