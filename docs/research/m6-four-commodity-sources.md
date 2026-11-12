@@ -325,7 +325,8 @@ kt = tons / 1,000.
   12, 2026 (B2):* world totals only from unofficial sources, labeled estimates, each
   checked first to show no by-destination figure; where none is clean, the series
   repeats its 2024 monthly pattern, labeled a stand-in. To 2024 it is filled from the
-  OPEC bulletin and the partner mirrors.
+  OPEC bulletin and the partner mirrors. *Applied November 12, 2026:* `tradeflows/energy_fill.py`; record
+  [`b2-russia-iran-energy-totals-sources.md`](b2-russia-iran-energy-totals-sources.md).
 - Rebuild the tables with the owner's choices on the six flags above (November 12,
   2026, B1).
 - Starting states (stocks, production) are not in these tables.

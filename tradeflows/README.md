@@ -596,6 +596,19 @@ any remain (owner, November 9, 2026).
   ADR 0043 wants an estimate as published before month `t` (Decision 4) and a seasonal
   profile (Decision 5), and neither is downloaded or built; a missing total is
   `provisional` with no value.
+- **Russia's and Iran's energy totals from 2025 (owner decision B2, November 12,
+  2026).** The table has no source for Russia's and Iran's crude, LNG and pipeline-gas
+  exports and imports from January 2025, nor for China's exports of the three (300
+  cells). Before the month filter, `energy_fill.py` fills the missing ones: (a) a world
+  total from an unofficial page checked to show no figure by destination or origin
+  (`energy_fill.ESTIMATES`), spread over its months by the series' own 2024 months, is
+  `estimated` (method `b2_estimate`); (b) otherwise the same calendar month of 2024 is
+  repeated as a stand-in, `provisional` with its reason (method `b2_stand_in`; volumes
+  only, no dollar value); (c) a series with no 2024 value to repeat (Iran's crude
+  imports) and China's exports, which B2 does not cover, keep no value, with the reason
+  (method `b2_no_value`). Only rows the table marks `missing` are filled, so a rebuilt
+  table's own value wins. The manifest's `b2_energy_fill` counts the cells by method.
+  Sources, used and rejected: `docs/research/b2-russia-iran-energy-totals-sources.md`.
 - `world_price`: `W(t − 1)`, the Pink Sheet primary series of month `t − 1` (Brent,
   Japan LNG, Europe TTF as the pipeline-gas proxy, soybeans, US HRW wheat), with its
   basis. Soybeans carry the 2025-01 basis break (CIF Rotterdam to FOB US Gulf), used as

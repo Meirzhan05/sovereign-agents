@@ -16,7 +16,9 @@ What the file holds (ADRs 0041-0045 as accepted November 7, amended November 8, 
 rules in ``tradeflows/README.md``, section "World inputs"):
 
 * need and sell amount per country, series and round month ``t``: the country's total
-  imports and exports of month ``t-1`` (ADR 0043 Decision 2, S2);
+  imports and exports of month ``t-1`` (ADR 0043 Decision 2, S2); Russia's and Iran's
+  energy totals from 2025, which the table lacks, are filled by ``energy_fill`` (owner
+  decision B2);
 * ``W(t-1)`` per series and round month: the Pink Sheet primary series of month ``t-1``
   (ADR 0041 Decision 2), with the soybean basis break labeled;
 * the size ladder (ADR 0041 Decision 4), the price band (Decision 3), the transport
@@ -58,7 +60,7 @@ from pathlib import Path
 from typing import Any
 
 from corpus import data_root
-from tradeflows import units
+from tradeflows import energy_fill, units
 from tradeflows.commodities import month_range
 from tradeflows.events import EVENTS_FILE, Event, load_events, table_identity
 from tradeflows.output import git_commit
@@ -371,6 +373,16 @@ SPREAD_REASONS = {
 def total_cell(row: dict[str, str] | None, series: str, month: str, what: str) -> dict[str, Any]:
     """A need or sell amount from one totals row, labeled by the rules above."""
     unit = FLOW_UNIT[series]
+    if row is not None and row["status"] == "missing" and row["method"] in energy_fill.METHODS:
+        return cell(
+            None,
+            unit,
+            PROVISIONAL,
+            f"{TOTALS_FILE}: {what}, {month}; {energy_fill.DECISION}",
+            reason=row["note"],
+            source_month=month,
+            table_method=row["method"],
+        )
     if row is None or row["status"] == "missing":
         return cell(
             None,
@@ -411,6 +423,8 @@ def total_cell(row: dict[str, str] | None, series: str, month: str, what: str) -
     value = _round(value)
     if method == "partner_mirror":
         return cell(value, unit, MIRROR, source, **table)
+    if method == energy_fill.STAND_IN_METHOD:
+        return cell(value, unit, PROVISIONAL, source, reason=row["note"], **table)
     if method in SPREAD_REASONS and (method != "annual_spread" or value != 0):
         return cell(value, unit, PROVISIONAL, source, reason=SPREAD_REASONS[method], **table)
     if label not in (REPORTED, ESTIMATED, MIRROR):
@@ -1223,7 +1237,10 @@ def build(window: Window, sources: Sources, built: str = "") -> dict[str, Any]:
     earlier = month_range("2010-01", previous_month(window.base[0]))
     allowed = set(window.base) | set(lagged) | set(earlier)
 
-    totals = Totals(_csv(sources.load(sources.tables / TOTALS_FILE, "totals")), allowed)
+    # Owner decision B2: Russia's and Iran's 2025-2026 energy totals, filled before the
+    # month filter (a stand-in reads 2024, before every month it fills).
+    total_rows = energy_fill.fill(_csv(sources.load(sources.tables / TOTALS_FILE, "totals")))
+    totals = Totals(total_rows, allowed)
     by_origin = _csv(sources.load(sources.tables / BY_ORIGIN_FILE, "by-origin"))
     prices_all = read_prices(sources.load(sources.prices / PRICES_FILE, "world prices"))
     prices = {k: v for k, v in prices_all.items() if k[1] in allowed}
@@ -1373,6 +1390,11 @@ def build(window: Window, sources: Sources, built: str = "") -> dict[str, Any]:
             "code_commit": price_manifest.get("code_commit"),
         },
         "events_table": events_identity,
+        "b2_energy_fill": {
+            **energy_fill.summary(total_rows),
+            "record": energy_fill.RECORD,
+            "decision": energy_fill.DECISION,
+        },
         "months_read": {
             "base": [window.base[0], window.base[-1]],
             "lagged": [lagged[0], lagged[-1]],
