@@ -33,9 +33,9 @@ fix the rules:
 - researcher vocabulary and hindsight words;
 - plan 3.5's phrase scan.
 
-What it cannot check, that each text says only what its pages said and that nothing in
-its wording carries hindsight, is the second reader's check:
-``docs/research/event-texts-second-reader-checklist.md``.
+It cannot check that each text says only what its pages said and that nothing in its
+wording carries hindsight. The owner decided on November 12, 2026 that no second reader
+checks this (stage-2 decision A6); the owner freezes the file.
 """
 
 from __future__ import annotations
@@ -161,7 +161,6 @@ V1_PHRASE_MONTHS: dict[str, str] = {
     "price cap coalition": "2022-12",  # generic
 }
 
-STATUSES = ("not checked", "checked", "changes requested")
 _MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 _DAY = re.compile(r"\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?")
 _QUOTE = re.compile(r"[\"“]([^\"”]+)[\"”]")
@@ -369,7 +368,7 @@ def phrase_in(phrase: str, text: str) -> bool:
     punctuation are normalized. So '16th Russia sanctions package' matches
     '16th package', and 'United Arab Emirates (UAE) left OPEC' matches
     'UAE left OPEC'. Chinese phrases are matched as substrings. A paraphrase
-    ('the sixteenth set of measures') is not caught; that is the second reader's."""
+    ('the sixteenth set of measures') is not caught."""
     if re.search(r"[一-鿿]", phrase):
         return phrase in text
     words, hay = _tokens(phrase), _tokens(text)
@@ -572,9 +571,6 @@ def _check_text(
         problem(f"number words not in any excerpt: {', '.join(unsupported)}")
     for word in sorted({m.group(0) for m in _FORBIDDEN.finditer(outside_quotes(text))}):
         problem(f"word not allowed outside a quote: {word!r}")
-    reader = entry.get("second_reader") or {}
-    if reader.get("status") not in STATUSES:
-        problem(f"second_reader status must be one of {', '.join(STATUSES)}")
 
 
 def validate(
@@ -632,15 +628,6 @@ def validate(
         months = [str(e.get("shown_from")) for e in own]
         if months != sorted(set(months)):
             problems.append(f"{event.id}: versions are not shown from increasing months")
-    frozen = payload.get("frozen")
-    if frozen:
-        unchecked = [
-            t["event_id"]
-            for t in payload["texts"]
-            if t.get("second_reader", {}).get("status") != "checked"
-        ]
-        if unchecked:
-            problems.append(f"frozen, but not every text is checked: {', '.join(unchecked)}")
     if phrases is None:
         phrases = load_phrases()
     for result in phrase_scan(payload, phrases):
@@ -685,22 +672,17 @@ def observation_events(
     shown before a version's month or after its eight rounds.
 
     This is the only accessor an observation builder should use. It refuses a file that
-    is not frozen, or whose texts are not all checked by the second reader, unless
-    ``require_frozen=False`` (tests and test-world development only, never a holdout
+    is not frozen, unless ``require_frozen=False`` (tests and test-world development only, never a holdout
     run). ``month`` must be exactly YYYY-MM.
     """
     check_month(month)
-    if require_frozen:
-        unchecked = [
-            t["event_id"] for t in payload["texts"] if t["second_reader"]["status"] != "checked"
-        ]
-        if not payload.get("frozen") or unchecked:
-            raise EventTextError(
-                [
-                    "the event-text file is not frozen with every text checked; "
-                    "pass require_frozen=False only outside holdout runs"
-                ]
-            )
+    if require_frozen and not payload.get("frozen"):
+        raise EventTextError(
+            [
+                "the event-text file is not frozen; "
+                "pass require_frozen=False only outside holdout runs"
+            ]
+        )
     current: dict[str, dict[str, Any]] = {}
     for entry in payload["texts"]:
         if entry["shown_from"] <= month:
@@ -723,7 +705,7 @@ def observation_events(
 
 def check_pages(payload: dict[str, Any], pages: Path) -> list[str]:
     """Each excerpt must appear on one line of ``pages/<key>.txt``: the text of the page
-    as read (snapshot or live copy). For a second reader who fetched the pages again."""
+    as read (snapshot or live copy). For anyone who fetched the pages again."""
     problems = []
     for entry in payload["texts"]:
         for excerpt in entry.get("excerpts", []):
@@ -788,8 +770,6 @@ def main(argv: list[str] | None = None) -> None:
         f"{len(texts)} texts for {len({t['event_id'] for t in texts})} events; "
         f"not shown: {', '.join(n['event_id'] for n in payload.get('not_shown', []))}"
     )
-    statuses = {s: sum(t["second_reader"]["status"] == s for t in texts) for s in STATUSES}
-    print("second reader: " + ", ".join(f"{n} {s}" for s, n in statuses.items()))
     print(f"frozen: {payload.get('frozen') or 'no'}")
     pending = payload.get("deviations_pending", [])
     print(f"quote deviations waiting for the owner: {len(pending)}")

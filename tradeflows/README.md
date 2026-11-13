@@ -855,10 +855,10 @@ have no text.
   `observation_events(payload, month)`. It returns the full text in its version's month
   and the next, then the one-line entry for six more rounds, then nothing (ADR 0044,
   Decision 2). It accepts only an exact `YYYY-MM` month, and refuses a file that is not
-  `frozen` with every text checked unless `require_frozen=False` is passed. That is for
+  `frozen` unless `require_frozen=False` is passed. That is for
   tests and test-world development only, never a holdout run.
-- **Status.** The file is a draft, waiting for the second reader's check:
-  `docs/research/event-texts-second-reader-checklist.md`.
+- **Status.** The file is a draft, waiting for the owner's freeze. No second reader
+  checks it (owner, November 12, 2026, stage-2 decision A6).
 
 ```bash
 uv run python -m tradeflows.event_texts

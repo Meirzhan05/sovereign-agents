@@ -1,6 +1,6 @@
 {
  "file_version": "holdout-event-texts-4",
- "status": "Draft for the second reader's check (holdout plan 3.7; Section 7, TM6, stage 2). Not frozen: no text has been checked by a second reader.",
+ "status": "Draft, not frozen. No second reader: the owner decided on November 12, 2026 that the texts need no second reader's check (stage-2 decision A6); the file is frozen by the owner (holdout plan 3.7; Section 7, TM6, stage 2).",
  "written": "2026-11-07; reworked 2026-11-08 to ADR 0044's accepted template; H2 rewritten 2026-11-08 from its April page (owner decision on H2's month); owner's stage-2 decisions applied 2026-11-10 (six quote deviations accepted, H1 v2's and H4's same-day effects dropped)",
  "event_table": {
   "table_version": "holdout-events-7",
@@ -12,7 +12,7 @@
   "A text is shown from its event's information_month, the earliest month in which a cited page was published, and states only what pages published by that month said (ADR 0036, amended November 3-4, 2026).",
   "An event gains a later version only where an accepted decision says a later page adds a fact: H1's closure enters from March 2026 (ADR 0036). Every version is checked like a text.",
   "S4 and S5 have no confirmed information month, so they have no text and never reach the models (ADR 0036).",
-  "The file is versioned and its sha256 is recorded in every run; a second reader checks each text against its pages before the file is frozen (plan 3.7, TM6 stage 2).",
+  "The file is versioned and its sha256 is recorded in every run; the owner freezes it before any holdout run (plan 3.7, TM6 stage 2). No second reader checks the texts (owner, November 12, 2026, decision A6).",
   "Each text gets the 3.5 phrase scan (tradeflows.event_texts): no phrase may appear in a text shown before the month the phrase first became public."
  ],
  "form": "ADR 0044 (accepted by the owner November 7, 2026, with every recommended value; docs/adr/0044-what-agents-see-about-each-event.md) fixes the form: a fixed template filled from the pages plus one whole sentence quoted from a page, at most 60 words. The template is written once, in tradeflows/event_texts.py (render_part, render_text, render_one_line, MEASURES): '[Month D, YYYY], [publisher]: [actor] [announced|reported] [measure type] on [commodities] ([rates, volumes, caps and conditions stated]), effective [date].' per page, then the quoted sentence. Each text stores its fields (parts) and the rendered text; validation fails if they differ. Chinese-only pages fill the fields in English and have no quote (ADR 0044, Language). The one-line entry for the recent-events list is rendered from the same fields (ADR 0044, Decision 2).",
@@ -25,8 +25,7 @@
   "quote_missing",
   "sources",
   "excerpts",
-  "reader_notes",
-  "second_reader"
+  "reader_notes"
  ],
  "frozen": null,
  "deviations_pending": [],
@@ -123,13 +122,7 @@
      "en": "the respective additional tariffs are added on top of the currently applicable tariff rates"
     }
    ],
-   "reader_notes": "Chinese-only page, so no quote. Left out: the notice number, the page's critical characterisation of the US measure as violating WTO rules (rhetoric), the statement that existing bonded and tax-reduction policies are unchanged and that the added tariffs are not reduced or exempted, and the legal bases cited. 'Large-displacement cars' renders 大排量汽车. The fentanyl reason given for the US tariff was dropped to stay brief; second reader may restore 'citing fentanyl and other issues' if word count allows.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Chinese-only page, so no quote. Left out: the notice number, the page's critical characterisation of the US measure as violating WTO rules (rhetoric), the statement that existing bonded and tax-reduction policies are unchanged and that the added tariffs are not reduced or exempted, and the legal bases cited. 'Large-displacement cars' renders 大排量汽车. The fentanyl reason given for the US tariff was dropped to stay brief; second reader may restore 'citing fentanyl and other issues' if word count allows."
   },
   {
    "event_id": "T2",
@@ -182,13 +175,7 @@
      "quote": "section 2(a) of Executive Order 14195 is hereby amended by striking the words “10 percent” and inserting in lieu thereof the words “20 percent”."
     }
    ],
-   "reader_notes": "Quote missing (accepted by the owner without a quote, November 10, 2026): the operative amendment sentence quotes the old and new rates in double quotation marks, so it cannot be the quoted sentence, and it would not fit with the fields anyway; the next shortest whole sentence is a finding that the PRC has not taken adequate steps, which does not state the measure. The page states no effective date, so none is given. The page has no signature line, so the actor is 'the US President' (the order speaks as the President). Left out: the finding on inadequate steps against the illicit drug crisis, the earlier amending order of that February, the legal authorities and general provisions.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Quote missing (accepted by the owner without a quote, November 10, 2026): the operative amendment sentence quotes the old and new rates in double quotation marks, so it cannot be the quoted sentence, and it would not fit with the fields anyway; the next shortest whole sentence is a finding that the PRC has not taken adequate steps, which does not state the measure. The page states no effective date, so none is given. The page has no signature line, so the actor is 'the US President' (the order speaks as the President). Left out: the finding on inadequate steps against the illicit drug crisis, the earlier amending order of that February, the legal authorities and general provisions."
   },
   {
    "event_id": "T3",
@@ -258,13 +245,7 @@
      "en": "the respective additional tariffs are added on top of the currently applicable tariff rates"
     }
    ],
-   "reader_notes": "Chinese-only page, so no quote. Commodities lists only the two simulated goods the page names (wheat, soybeans); the full product list is in terms. Left out: the exemption for goods shipped before the effective date and imported within a stated window (item 4), the notice number, the page's account of the earlier US tariff increase and its critical characterisation of it, the unchanged bonded and tax-reduction policies, and the legal bases. The page header shows an unrelated site banner date, which is not the notice date; the notice is dated under its signature.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Chinese-only page, so no quote. Commodities lists only the two simulated goods the page names (wheat, soybeans); the full product list is in terms. Left out: the exemption for goods shipped before the effective date and imported within a stated window (item 4), the notice number, the page's account of the earlier US tariff increase and its critical characterisation of it, the unchanged bonded and tax-reduction policies, and the legal bases. The page header shows an unrelated site banner date, which is not the notice date; the notice is dated under its signature."
   },
   {
    "event_id": "T4",
@@ -357,13 +338,7 @@
      "en": "the additional tariff rate set [by Notice No. 5 of 2025] is raised from 84% to 125%."
     }
    ],
-   "reader_notes": "Quote missing (accepted by the owner without a quote, November 10, 2026), see quote_missing. Two pages, two parts with their own dates: the White House order (April 9) and China's notice on the MOF site (April 11). Left out of the US order: the temporary suspension of the individual rates of the other trading partners listed in the April reciprocal-tariff order, which instead pay a lower flat rate; the background on China's own earlier rate announcement and on the number of other partners approaching the US; the de minimis and postal-item duty increases; the end date of the suspension; the start time and in-transit rules. Left out of China's notice: its statement that it will ignore any further US tariff increases (second reader may judge whether to restore it if words allow), its rhetoric about the US measure, and the notice number. 'Reciprocal' is the order's own term (title).",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Quote missing (accepted by the owner without a quote, November 10, 2026), see quote_missing. Two pages, two parts with their own dates: the White House order (April 9) and China's notice on the MOF site (April 11). Left out of the US order: the temporary suspension of the individual rates of the other trading partners listed in the April reciprocal-tariff order, which instead pay a lower flat rate; the background on China's own earlier rate announcement and on the number of other partners approaching the US; the de minimis and postal-item duty increases; the end date of the suspension; the start time and in-transit rules. Left out of China's notice: its statement that it will ignore any further US tariff increases (second reader may judge whether to restore it if words allow), its rhetoric about the US measure, and the notice number. 'Reciprocal' is the order's own term (title)."
   },
   {
    "event_id": "T5",
@@ -467,13 +442,7 @@
      "quote": "After taking the aforementioned actions, the Parties will establish a mechanism to continue discussions about economic and trade relations."
     }
    ],
-   "reader_notes": "Two pages, two parts with their own dates: the joint statement (White House, May 12) and China's notice (MOF site, May 13). The quote is the joint statement's shortest whole sentence; its tariff sentences are each far too long. It states the agreement's consultation mechanism rather than the tariff suspension, so the second reader should judge whether it serves. Left out for length: the deadline by which both sides commit to act; that each side keeps a remaining rate; the US removal of its April increases and China's removal of its own April increases; China's commitment to suspend or remove non-tariff countermeasures; the named representatives for the talks; the US Hong Kong and Macau scope; China's prior rate and the start time; the notice numbers. 'China's Tariff Commission' shortens the State Council Tariff Commission.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Two pages, two parts with their own dates: the joint statement (White House, May 12) and China's notice (MOF site, May 13). The quote is the joint statement's shortest whole sentence; its tariff sentences are each far too long. It states the agreement's consultation mechanism rather than the tariff suspension, so the second reader should judge whether it serves. Left out for length: the deadline by which both sides commit to act; that each side keeps a remaining rate; the US removal of its April increases and China's removal of its own April increases; China's commitment to suspend or remove non-tariff countermeasures; the named representatives for the talks; the US Hong Kong and Macau scope; China's prior rate and the start time; the notice numbers. 'China's Tariff Commission' shortens the State Council Tariff Commission."
   },
   {
    "event_id": "T6",
@@ -621,13 +590,7 @@
      "en": "November 5, 2025 (date of the notice)"
     }
    ],
-   "reader_notes": "Quote missing (accepted by the owner without a quote, November 10, 2026), see quote_missing. One part per page used, each with its own date: the fact sheet (November 1, verb 'reported', so China's commitment stays attributed to the White House), the fentanyl-duty executive order (November 4, the date on the page), the MOF notice stopping the measures of Notice No. 2 (November 5). Alternative for the owner: drop the executive-order part (US duties on Chinese goods, not a simulated flow) and quote the fact sheet's tariff-suspension sentence; that version fits. Not used in the parts, for length (excerpts kept): the reciprocal-tariff order of the same date (suspension of the heightened rates kept for a year) and the second MOF notice of that day (China keeps its remaining rate and keeps the higher part suspended for a year). Dropped details: 'metric' and the fact sheet's abbreviation; the prior US rate; the executive order's effective date (the same day as China's); the Chinese start time; the fact sheet's list of products covered by China's suspended tariffs (including wheat and soybeans), because the MOF notice itself names no goods; sorghum and hardwood-log purchases; rare-earth and other export-control steps; fentanyl precursor controls; non-tariff countermeasures and entity lists; Nexperia; shipbuilding measures and exclusions; China's tariff-exclusion process; the US end-user rule suspension; the Asia-trip passages. 'By end-2025' renders 'during the last two months of 2025' (the sheet is dated November 1). 'Notice No. 2' is the Tariff Commission's notice on additional tariffs on some US-origin goods.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Quote missing (accepted by the owner without a quote, November 10, 2026), see quote_missing. One part per page used, each with its own date: the fact sheet (November 1, verb 'reported', so China's commitment stays attributed to the White House), the fentanyl-duty executive order (November 4, the date on the page), the MOF notice stopping the measures of Notice No. 2 (November 5). Alternative for the owner: drop the executive-order part (US duties on Chinese goods, not a simulated flow) and quote the fact sheet's tariff-suspension sentence; that version fits. Not used in the parts, for length (excerpts kept): the reciprocal-tariff order of the same date (suspension of the heightened rates kept for a year) and the second MOF notice of that day (China keeps its remaining rate and keeps the higher part suspended for a year). Dropped details: 'metric' and the fact sheet's abbreviation; the prior US rate; the executive order's effective date (the same day as China's); the Chinese start time; the fact sheet's list of products covered by China's suspended tariffs (including wheat and soybeans), because the MOF notice itself names no goods; sorghum and hardwood-log purchases; rare-earth and other export-control steps; fentanyl precursor controls; non-tariff countermeasures and entity lists; Nexperia; shipbuilding measures and exclusions; China's tariff-exclusion process; the US end-user rule suspension; the Asia-trip passages. 'By end-2025' renders 'during the last two months of 2025' (the sheet is dated November 1). 'Notice No. 2' is the Tariff Commission's notice on additional tariffs on some US-origin goods."
   },
   {
    "event_id": "T7",
@@ -703,13 +666,7 @@
      "quote": "The Secretary of Commerce shall monitor whether a foreign country directly or indirectly purchases, imports, or otherwise acquires any goods or services from Iran."
     }
    ],
-   "reader_notes": "The quote is the shortest whole sentence that states part of the measure (who monitors the condition that triggers the tariff); the operative imposition sentence and the background determination are each too long to fit with the fields. 'Found to acquire' summarises the Commerce finding and State Department recommendation steps, after which the President decides whether and how much to impose. Left out: the background list of earlier Iran executive orders; that 'goods or services from Iran' covers only trade barred to US persons and that 'indirectly' includes intermediaries or third countries; the modification clauses (including retaliation); the effective time of day; the legal authorities. The page names no country other than Iran.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "The quote is the shortest whole sentence that states part of the measure (who monitors the condition that triggers the tariff); the operative imposition sentence and the background determination are each too long to fit with the fields. 'Found to acquire' summarises the Commerce finding and State Department recommendation steps, after which the President decides whether and how much to impose. Left out: the background list of earlier Iran executive orders; that 'goods or services from Iran' covers only trade barred to US persons and that 'indirectly' includes intermediaries or third countries; the modification clauses (including retaliation); the effective time of day; the legal authorities. The page names no country other than Iran."
   },
   {
    "event_id": "T8",
@@ -810,13 +767,7 @@
      "quote": "(c) energy and energy products;"
     }
    ],
-   "reader_notes": "Two pages, two parts, same date: the executive order ending the IEEPA duties and the balance-of-payments proclamation imposing the surcharge (quoted; its rate, length and start date are in the quote, so the second part gives only the energy exception). 'China, Russia and Iran orders' labels the ended orders on the PRC synthetic opioid supply chain, the Russian Federation and the Government of Iran (duties on countries acquiring Iranian goods) by their titles. Actor left empty for length; both pages are presidential acts signed by Donald J. Trump. 'Energy excluded' renders the exception for 'energy and energy products'. Left out: the reciprocal-tariff order and the other ended orders (Canada and Mexico borders, Venezuelan oil, Brazil, Cuba); that national-security and unfair-trade-practice duties under other statutes are unaffected; the other surcharge exceptions (critical minerals, bullion metals, some natural resources and fertilizers, certain agricultural products including beef, tomatoes and oranges, pharmaceuticals, electronics, vehicles, aerospace, USMCA and CAFTA-DR goods, articles under national-security tariffs; soybeans and wheat are not named); the surcharge end date; in-transit rules. The proclamation's balance-of-payments background was not used or repeated (trade-data blindness).",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Two pages, two parts, same date: the executive order ending the IEEPA duties and the balance-of-payments proclamation imposing the surcharge (quoted; its rate, length and start date are in the quote, so the second part gives only the energy exception). 'China, Russia and Iran orders' labels the ended orders on the PRC synthetic opioid supply chain, the Russian Federation and the Government of Iran (duties on countries acquiring Iranian goods) by their titles. Actor left empty for length; both pages are presidential acts signed by Donald J. Trump. 'Energy excluded' renders the exception for 'energy and energy products'. Left out: the reciprocal-tariff order and the other ended orders (Canada and Mexico borders, Venezuelan oil, Brazil, Cuba); that national-security and unfair-trade-practice duties under other statutes are unaffected; the other surcharge exceptions (critical minerals, bullion metals, some natural resources and fertilizers, certain agricultural products including beef, tomatoes and oranges, pharmaceuticals, electronics, vehicles, aerospace, USMCA and CAFTA-DR goods, articles under national-security tariffs; soybeans and wheat are not named); the surcharge end date; in-transit rules. The proclamation's balance-of-payments background was not used or repeated (trade-data blindness)."
   },
   {
    "event_id": "T9",
@@ -874,13 +825,7 @@
      "quote": "China will purchase at least $17 billion per year of U.S. agricultural products in 2026 (prorated), 2027, and 2028, in addition to the soybean purchase commitments that it made in October 2025."
     }
    ],
-   "reader_notes": "Verb 'reported' and the quote keep the purchase figure attributed to the White House fact sheet. Used only the fact sheet; the USTR release gives no farm-purchase figure and contains a passage on the bilateral trade balance, which was not used or repeated (trade-data blindness). The Board of Trade is an agreement item carried in terms under the purchase-commitment measure. Left out: the Board of Investment; the Boeing aircraft purchase; rare earths and critical minerals; beef facility listings and poultry imports; the leaders' statements on Iran, the Strait of Hormuz and North Korea (other matters); the planned Xi visit to Washington. The page gives no exact dates for the visit, so the part uses the page date.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Verb 'reported' and the quote keep the purchase figure attributed to the White House fact sheet. Used only the fact sheet; the USTR release gives no farm-purchase figure and contains a passage on the bilateral trade balance, which was not used or repeated (trade-data blindness). The Board of Trade is an agreement item carried in terms under the purchase-commitment measure. Left out: the Board of Investment; the Boeing aircraft purchase; rare earths and critical minerals; beef facility listings and poultry imports; the leaders' statements on Iran, the Strait of Hormuz and North Korea (other matters); the planned Xi visit to Washington. The page gives no exact dates for the visit, so the part uses the page date."
   },
   {
    "event_id": "S1",
@@ -946,13 +891,7 @@
      "quote": "pursue all available legal steps to impound illicit Iranian oil cargoes;"
     }
    ],
-   "reader_notes": "The page is the memorandum text; the date is from its header. The quote is the preamble's sentence stating the maximum-pressure policy, the only whole sentence that states the measure (the directives are list items, not sentences). Measure 'sanctions package' is strained: the memorandum directs a sanctions and enforcement campaign rather than listing sanctions; the second reader may judge. Actor left empty so the White House is the announcer. Left out for length: Treasury's instruction to sanction all Iran-sanctions violators and to issue guidance to shipping, insurance and port operators; the Chabahar waiver review, the UN snapback instruction, Iraq and Gulf transshipment, Commerce export controls, and the preamble on terrorism, human rights and the nuclear programme.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "The page is the memorandum text; the date is from its header. The quote is the preamble's sentence stating the maximum-pressure policy, the only whole sentence that states the measure (the directives are list items, not sentences). Measure 'sanctions package' is strained: the memorandum directs a sanctions and enforcement campaign rather than listing sanctions; the second reader may judge. Actor left empty so the White House is the announcer. Left out for length: Treasury's instruction to sanction all Iran-sanctions violators and to issue guidance to shipping, insurance and port operators; the Chabahar waiver review, the UN snapback instruction, Iraq and Gulf transshipment, Commerce export controls, and the preamble on terrorism, human rights and the nuclear programme."
   },
   {
    "event_id": "S2",
@@ -1018,13 +957,7 @@
      "quote": "OFAC is additionally imposing sanctions on 19 entities and vessels responsible for shipping millions of barrels of Iranian oil, comprising part of Iran’s “shadow fleet” of tankers supplying teapot refineries like Luqing Petrochemical."
     }
    ],
-   "reader_notes": "Left out under the trade-data rule: the page's dollar value and barrel volume of the refinery's past Iranian oil purchases, the shipping volume attached to the entities and vessels, and a vessel's dollar shipment value. The page's own word for the refinery type is a forbidden word outside a quote; the text says 'refinery'. Left out: the chief executive's name, vessel and owner names, the concurrent State Department designation under a second executive order, the page's statement that this is the first refinery of its type targeted, and the count of earlier rounds since the February memorandum.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Left out under the trade-data rule: the page's dollar value and barrel volume of the refinery's past Iranian oil purchases, the shipping volume attached to the entities and vessels, and a vessel's dollar shipment value. The page's own word for the refinery type is a forbidden word outside a quote; the text says 'refinery'. Left out: the chief executive's name, vessel and owner names, the concurrent State Department designation under a second executive order, the page's statement that this is the first refinery of its type targeted, and the count of earlier rounds since the February memorandum."
   },
   {
    "event_id": "S3",
@@ -1094,13 +1027,7 @@
      "quote": "OFAC is also issuing an updated sanctions advisory to assist the global shipping and maritime industry in identifying sanctions evasion practices related to the shipment of Iranian-origin petroleum, petroleum products, or petrochemical products and in implementing sanctions compliance best practices to guard against such sanctions risks."
     }
    ],
-   "reader_notes": "Left out under the trade-data rule: the dollar value and shipment count of the refinery's Iranian crude purchases, its wire transfers to a front company, and vessels' dollar values and barrel volumes. Left out: the page's statement that this is OFAC's second action against a refinery of this type (a clause inside a longer sentence, so not usable as the quote), the count of rounds since the February memorandum, the Bessent statement, and vessel and owner names.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Left out under the trade-data rule: the dollar value and shipment count of the refinery's Iranian crude purchases, its wire transfers to a front company, and vessels' dollar values and barrel volumes. Left out: the page's statement that this is OFAC's second action against a refinery of this type (a clause inside a longer sentence, so not usable as the quote), the count of rounds since the February memorandum, the Bessent statement, and vessel and owner names."
   },
   {
    "event_id": "S9",
@@ -1170,13 +1097,7 @@
      "quote": "This is OFAC’s third action against a teapot refinery and its first targeting terminal operators in Shandong Province."
     }
    ],
-   "reader_notes": "Left out under the trade-data rule: the dollar value of Iranian crude received by the refinery and the port terminal, the page's statement that Shandong refineries buy the majority of Iranian crude exports (a trade-share statement), and all barrel volumes and dollar values for vessels. Left out: the Singapore broker subsidiary, firm, vessel and captain names, and the second executive order under which two of the terminal firms are designated (the text names only the refinery's authority). The quote contains the page's word for the refinery type, allowed inside a quote.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Left out under the trade-data rule: the dollar value of Iranian crude received by the refinery and the port terminal, the page's statement that Shandong refineries buy the majority of Iranian crude exports (a trade-share statement), and all barrel volumes and dollar values for vessels. Left out: the Singapore broker subsidiary, firm, vessel and captain names, and the second executive order under which two of the terminal firms are designated (the text names only the refinery's authority). The quote contains the page's word for the refinery type, allowed inside a quote."
   },
   {
    "event_id": "S6",
@@ -1244,13 +1165,7 @@
      "quote": "Financial and trade restrictions related to nuclear and missile programmes; and"
     }
    ],
-   "reader_notes": "The page does not mention oil or any energy good, so no commodity is listed and none is added; a designated name containing the word oil is not used. The quote follows the page's reimposition sentence, which carries double quotation marks and so cannot be quoted. Left out: the notification by the UK, France and Germany to the UN Security Council and its date, the UK's earlier designations announced at the end of September with their count, the reinstatement of UN Security Council resolutions with their count, and the list of designated names.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "The page does not mention oil or any energy good, so no commodity is listed and none is added; a designated name containing the word oil is not used. The quote follows the page's reimposition sentence, which carries double quotation marks and so cannot be quoted. Left out: the notification by the UK, France and Germany to the UN Security Council and its date, the UK's earlier designations announced at the end of September with their count, the reinstatement of UN Security Council resolutions with their count, and the list of designated names."
   },
   {
    "event_id": "S7",
@@ -1321,13 +1236,7 @@
      "quote": "This is the fourth round of sanctions where the Trump Administration has targeted China-based refineries that continue to purchase Iranian oil."
     }
    ],
-   "reader_notes": "Left out under the trade-data rule: all dollar values and barrel and tonnage volumes (the network's aggregate export value, the liquefied petroleum gas network's sales and payments, the refinery's barrels and shipment values, terminal and vessel volumes, and the oil the page says Iran held in storage at Chinese ports), and the destinations of liquefied petroleum gas shipments. Left out for length: the liquefied petroleum gas network firms by name, the designations of Hong Kong firms under a second executive order, the Qingdao shipping agent, tug operators and vessel names.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Left out under the trade-data rule: all dollar values and barrel and tonnage volumes (the network's aggregate export value, the liquefied petroleum gas network's sales and payments, the refinery's barrels and shipment values, terminal and vessel volumes, and the oil the page says Iran held in storage at Chinese ports), and the destinations of liquefied petroleum gas shipments. Left out for length: the liquefied petroleum gas network firms by name, the designations of Hong Kong firms under a second executive order, the Qingdao shipping agent, tug operators and vessel names."
   },
   {
    "event_id": "S8",
@@ -1393,13 +1302,7 @@
      "quote": "Iranian crude oil, liquified petroleum gas (LPG), and other petroleum and petrochemical products to foreign markets, further narrowing the Iranian regime’s options for sustaining its energy sales, the lifeblood of its economy. The following vessels are being added to OFAC’s Specially Designated Nationals and Blocked Persons List (SDN List) as blocked property of their designated owner or manager:"
     }
    ],
-   "reader_notes": "The quote is the page's opening sentence naming the refinery sanctioned; the old quote, about earlier refinery actions, did not state this measure and is replaced. Left out under the trade-data rule: the page's description of the refinery as among Iran's largest customers and as China's second-largest of its type, the claim that such refineries purchase the majority of Iran's crude, and all dollar values, barrel volumes and destinations for the refinery and vessels. Left out: the campaign name, the armed-forces oil sales link, the count of persons sanctioned since February of the year before, vessel names and the naphtha, propane, butane and fuel-oil cargo details (the 19 vessels also carried liquefied petroleum gas; only crude oil is listed as the commodity). The page banner text is site chrome and ignored.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "The quote is the page's opening sentence naming the refinery sanctioned; the old quote, about earlier refinery actions, did not state this measure and is replaced. Left out under the trade-data rule: the page's description of the refinery as among Iran's largest customers and as China's second-largest of its type, the claim that such refineries purchase the majority of Iran's crude, and all dollar values, barrel volumes and destinations for the refinery and vessels. Left out: the campaign name, the armed-forces oil sales link, the count of persons sanctioned since February of the year before, vessel names and the naphtha, propane, butane and fuel-oil cargo details (the 19 vessels also carried liquefied petroleum gas; only crude oil is listed as the commodity). The page banner text is site chrome and ignored."
   },
   {
    "event_id": "R1",
@@ -1470,13 +1373,7 @@
      "quote": "The sea ports Ust‑Luga and Primorsk on the Baltic Sea and Novorossiysk on the Black Sea were also included"
     }
    ],
-   "reader_notes": "Live copy (no snapshot). The page is the Commission's report of the Council's adoption; actor 'the EU' with 'announced' treats it as the EU's own announcement, which the second reader may judge. Left out: the primary aluminium import ban and its quota (stated as a share of the year-before EU imports, a trade figure), dual-use and industrial export restrictions, the oil and gas exploration software ban, bank, crypto and media measures, airport listings, and the new unsafe-tanker listing criterion. 'Ust‑Luga' keeps the page's non-breaking hyphen.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Live copy (no snapshot). The page is the Commission's report of the Council's adoption; actor 'the EU' with 'announced' treats it as the EU's own announcement, which the second reader may judge. Left out: the primary aluminium import ban and its quota (stated as a share of the year-before EU imports, a trade figure), dual-use and industrial export restrictions, the oil and gas exploration software ban, bank, crypto and media measures, airport listings, and the new unsafe-tanker listing criterion. 'Ust‑Luga' keeps the page's non-breaking hyphen."
   },
   {
    "event_id": "R2",
@@ -1542,13 +1439,7 @@
      "quote": "The extension is granted for one year until 28 June 2026."
     }
    ],
-   "reader_notes": "Actor 'the EU' with 'announced', as for the previous package. Left out as effects or outcomes: the page's claimed percentage drop in Russian crude deliveries on listed vessels, its figures for Russian oil and gas revenue, inflation, interest rates, the budget deficit and the wealth fund, and the page's superlative claim about the size of the vessel action. Left out for length: the companies added to the military-industrial annex, the additional individual and entity listings, dual-use export items and the Commissioner's statement. 'Sakhalin‑2' keeps the page's non-breaking hyphen; the exemption end date is a stated term of the measure, not an outcome.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Actor 'the EU' with 'announced', as for the previous package. Left out as effects or outcomes: the page's claimed percentage drop in Russian crude deliveries on listed vessels, its figures for Russian oil and gas revenue, inflation, interest rates, the budget deficit and the wealth fund, and the page's superlative claim about the size of the vessel action. Left out for length: the companies added to the military-industrial annex, the additional individual and entity listings, dual-use export items and the Commissioner's statement. 'Sakhalin‑2' keeps the page's non-breaking hyphen; the exemption end date is a stated term of the measure, not an outcome."
   },
   {
    "event_id": "R3",
@@ -1645,13 +1536,7 @@
      "quote": "The lowered Oil Price Cap of $47.60 per barrel comes into effect at 23:01 (BST), Tuesday, 2 September 2025. Additionally, for any trades with an effective date of contract before this date, and which are compliant with the existing price cap of $60 per barrel, there will be a wind-down period of 45 days, ending at 23:01 (BST), Friday, 17 October 2025."
     }
    ],
-   "reader_notes": "A separate part for each page: the EU page (live copy, no snapshot) and the UK page, both dated 18 July 2025. The package's number is left out for length. The EU page gives no application date for its lower cap, so none is stated for the EU part. Left out from the EU page: the automatic review mechanism (defined against a market price of Urals crude, with a percentage), the import ban on refined products made from Russian crude, the Indian refinery listing, the delisting of some LNG tankers, bank, RDIF and other financial measures, export bans (partly stated as an export value), the entity listings by country, and Belarus measures. Left out from the UK page: its percentage fall in Russian oil revenues (an outcome), its count of ships sanctioned to date, the wind-down period with its length and end date, and the unchanged product caps. The UK quote sentence names both the UK and the EU.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "A separate part for each page: the EU page (live copy, no snapshot) and the UK page, both dated 18 July 2025. The package's number is left out for length. The EU page gives no application date for its lower cap, so none is stated for the EU part. Left out from the EU page: the automatic review mechanism (defined against a market price of Urals crude, with a percentage), the import ban on refined products made from Russian crude, the Indian refinery listing, the delisting of some LNG tankers, bank, RDIF and other financial measures, export bans (partly stated as an export value), the entity listings by country, and Belarus measures. Left out from the UK page: its percentage fall in Russian oil revenues (an outcome), its count of ships sanctioned to date, the wind-down period with its length and end date, and the unchanged product caps. The UK quote sentence names both the UK and the EU."
   },
   {
    "event_id": "R4",
@@ -1713,13 +1598,7 @@
      "quote": "Sanctions also target LITASCO MIDDLE EAST DMCC, which is linked to Russian oil major Lukoil, for its ongoing role in moving large volumes of Russian oil on shadow fleet vessels."
     }
    ],
-   "reader_notes": "Left out under the trade-data rule: the dollar value of cargo carried by the tankers and the annual dollar value moved under the Gabonese flag. Left out: the page's claims of falling Russian oil and gas revenues (outcomes, with a fraction), the Foreign Secretary's statement, and the reference to the price cap lowering, which is a separate page. The full target list is behind a link not in the page file.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Left out under the trade-data rule: the dollar value of cargo carried by the tankers and the annual dollar value moved under the Gabonese flag. Left out: the page's claims of falling Russian oil and gas revenues (outcomes, with a fraction), the Foreign Secretary's statement, and the reference to the price cap lowering, which is a separate page. The full target list is behind a link not in the page file."
   },
   {
    "event_id": "R5",
@@ -1786,13 +1665,7 @@
      "quote": "the UK has today announced that we will ban imports of oil products refined in third countries from Russian-origin crude oil."
     }
    ],
-   "reader_notes": "Publisher is the UK Foreign, Commonwealth & Development Office with HM Treasury on GOV.UK; source written as 'UK government' and actor left empty because the page is the government's own announcement. Quote: the LNG-tanker sentence was chosen over the shorter headline-style sentence about taking Russian oil off the market, because that sentence frames the measure in the page's own rhetoric; the second reader may prefer the shorter sentence. 'Shadow fleet' is the page's own term (the page puts it in single quotes). The page gives no date from which the refined-products import ban applies; 'third-country oil products refined from Russian crude' shortens the page's 'oil products refined in third countries from Russian-origin crude oil'. Left out: the page's export volume for Rosneft and Lukoil, Rosneft's shares of world and Russian production, Nayara's past import volume and value of Russian crude (trade figures), the frozen-asset total, drone deliveries and spending on them, the non-oil supply-chain sanctions on electronics suppliers (including in China), the earlier Gazprom Neft and Surgutneftegas sanctions (background), and the headline's rhetoric.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Publisher is the UK Foreign, Commonwealth & Development Office with HM Treasury on GOV.UK; source written as 'UK government' and actor left empty because the page is the government's own announcement. Quote: the LNG-tanker sentence was chosen over the shorter headline-style sentence about taking Russian oil off the market, because that sentence frames the measure in the page's own rhetoric; the second reader may prefer the shorter sentence. 'Shadow fleet' is the page's own term (the page puts it in single quotes). The page gives no date from which the refined-products import ban applies; 'third-country oil products refined from Russian crude' shortens the page's 'oil products refined in third countries from Russian-origin crude oil'. Left out: the page's export volume for Rosneft and Lukoil, Rosneft's shares of world and Russian production, Nayara's past import volume and value of Russian crude (trade figures), the frozen-asset total, drone deliveries and spending on them, the non-oil supply-chain sanctions on electronics suppliers (including in China), the earlier Gazprom Neft and Surgutneftegas sanctions (background), and the headline's rhetoric."
   },
   {
    "event_id": "R6",
@@ -1880,13 +1753,7 @@
      "quote": "Russia-related General License 126, \"Authorizing the Wind Down of Transactions Involving Rosneft or Lukoil;\""
     }
    ],
-   "reader_notes": "A single part, from the Treasury press release only. The OFAC recent-actions page of the same day is kept as a source but not used in the text: its only fact beyond the press release is the issuance of general licenses, among them a license authorizing the wind down of transactions with Rosneft or Lukoil, and an extra part for it would push the text past the word limit; neither page states a wind-down date. The second reader should judge whether the wind-down license belongs in the text instead of the secondary-sanctions clause. Commodity 'oil' stands for the designated oil companies; the page names no traded good as the target. 'OFAC' is the page's own abbreviation for the Treasury's Office of Foreign Assets Control. Neither page mentions China. Left out: the description of the companies as Russia's largest oil companies, the Secretary's statement and ceasefire and peace-process language, company descriptions, the subsidiary list and its count (the page says only 'a number of'), the majority-ownership blocking rule, the export-restriction note, the other general licenses and the list updates on the recent-actions page. 'Secondary sanctions' paraphrases the page's 'may risk the imposition of secondary sanctions on participating foreign financial institutions'.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "A single part, from the Treasury press release only. The OFAC recent-actions page of the same day is kept as a source but not used in the text: its only fact beyond the press release is the issuance of general licenses, among them a license authorizing the wind down of transactions with Rosneft or Lukoil, and an extra part for it would push the text past the word limit; neither page states a wind-down date. The second reader should judge whether the wind-down license belongs in the text instead of the secondary-sanctions clause. Commodity 'oil' stands for the designated oil companies; the page names no traded good as the target. 'OFAC' is the page's own abbreviation for the Treasury's Office of Foreign Assets Control. Neither page mentions China. Left out: the description of the companies as Russia's largest oil companies, the Secretary's statement and ceasefire and peace-process language, company descriptions, the subsidiary list and its count (the page says only 'a number of'), the majority-ownership blocking rule, the export-restriction note, the other general licenses and the list updates on the recent-actions page. 'Secondary sanctions' paraphrases the page's 'may risk the imposition of secondary sanctions on participating foreign financial institutions'."
   },
   {
    "event_id": "R7",
@@ -1949,13 +1816,7 @@
      "quote": "This involves sanctioning Chinese entities – two refineries and an oil trader – that are significant buyers of Russian crude oil"
     }
    ],
-   "reader_notes": "Actor left empty and verb 'announced': the page is the Commission's own news article on the package; the quote attributes the adoption to EU Member States. The quote keeps the page's typo 'EUropean'. The page says short-term contracts are covered within six months as of the entry into force of the sanctions; the terms shorten this to 'within six months' for the word limit, and the page gives no entry-into-force date. 'Sanctioned' for the Chinese refineries and oil trader is the page's own word (sanctioning). Left out to stay within the word limit: the further vessel listings and the page's total count of listed shadow-fleet vessels, the ban on a variant of liquefied petroleum gas, Litasco Middle East DMCC and the oil traders in Hong Kong and the UAE added to the transaction ban, the exemptions (oil from third countries such as Kazakhstan; transport compliant with the price cap), the port infrastructure ban extension, the anti-circumvention entity listings (including some in China), the additional individual listings (including a petrochemical company, a refinery and a large state-owned company in China), and the financial, crypto, trade and other measures. Left out the value of EU exports covered by new export bans (trade figure) and the phrase about the strongest sanctions yet (rhetoric). Second reader: the excerpts keep the page's non-breaking hyphens in 'long-term' and 'short-term'.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Actor left empty and verb 'announced': the page is the Commission's own news article on the package; the quote attributes the adoption to EU Member States. The quote keeps the page's typo 'EUropean'. The page says short-term contracts are covered within six months as of the entry into force of the sanctions; the terms shorten this to 'within six months' for the word limit, and the page gives no entry-into-force date. 'Sanctioned' for the Chinese refineries and oil trader is the page's own word (sanctioning). Left out to stay within the word limit: the further vessel listings and the page's total count of listed shadow-fleet vessels, the ban on a variant of liquefied petroleum gas, Litasco Middle East DMCC and the oil traders in Hong Kong and the UAE added to the transaction ban, the exemptions (oil from third countries such as Kazakhstan; transport compliant with the price cap), the port infrastructure ban extension, the anti-circumvention entity listings (including some in China), the additional individual listings (including a petrochemical company, a refinery and a large state-owned company in China), and the financial, crypto, trade and other measures. Left out the value of EU exports covered by new export bans (trade figure) and the phrase about the strongest sanctions yet (rhetoric). Second reader: the excerpts keep the page's non-breaking hyphens in 'long-term' and 'short-term'."
   },
   {
    "event_id": "R8",
@@ -2017,13 +1878,7 @@
      "quote": "Under the 18th sanctions package the cap was lowered from $60,00 to $47,60"
     }
    ],
-   "reader_notes": "The page writes the caps with decimal commas; the quote keeps the page's form and the terms use a decimal point for the previous cap (the validator compares numbers by value). The page gives the effective day without a year; the year is the page's own (January 2026), so the effective date reads February 1, 2026. Actor left empty: the page is a Commission (DG FISMA) news article in the passive. Left out: the rule setting the cap a fixed percentage below the average market price of Urals crude over a reference period (it would let a reader derive a market price), the original cap before the earlier package lowered it, the periodic review, and the price-cap coalition background. The UK match is excluded as instructed (undated FAQ).",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "The page writes the caps with decimal commas; the quote keeps the page's form and the terms use a decimal point for the previous cap (the validator compares numbers by value). The page gives the effective day without a year; the year is the page's own (January 2026), so the effective date reads February 1, 2026. Actor left empty: the page is a Commission (DG FISMA) news article in the passive. Left out: the rule setting the cap a fixed percentage below the average market price of Urals crude over a reference period (it would let a reader derive a market price), the original cap before the earlier package lowered it, the periodic review, and the price-cap coalition background. The UK match is excluded as instructed (undated FAQ)."
   },
   {
    "event_id": "R9",
@@ -2089,13 +1944,7 @@
      "quote": "During the transition period, importers of Russian gas will need to provide detailed information to make sure that imports are limited to volumes based on pre-existing contracts."
     }
    ],
-   "reader_notes": "The page is an undated Commission strategy page; its date is the snapshot date, which is also the day the page lists for the regulation's entry into force, so the part date and the effective date coincide. The page states no phase-out end dates and no end date for the transition period, so none are given. The regulation covers both pipeline and liquefied natural gas; the commodity is written as 'natural gas', as in the quote. Second reader: the page says importers must provide information 'to make sure that imports are limited to volumes based on pre-existing contracts'; the terms state the limit directly. Left out: every figure in the page's key-facts box (import shares, volumes and spending; trade figures), the exemption threshold for prior authorisation (a past supply volume), the penalty levels, the Official Journal publication date, the deadline for national diversification plans, the Commission's intended proposal to ban Russian oil imports, the earlier sanctions-package LNG background, and the word 'historic'.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "The page is an undated Commission strategy page; its date is the snapshot date, which is also the day the page lists for the regulation's entry into force, so the part date and the effective date coincide. The page states no phase-out end dates and no end date for the transition period, so none are given. The regulation covers both pipeline and liquefied natural gas; the commodity is written as 'natural gas', as in the quote. Second reader: the page says importers must provide information 'to make sure that imports are limited to volumes based on pre-existing contracts'; the terms state the limit directly. Left out: every figure in the page's key-facts box (import shares, volumes and spending; trade figures), the exemption threshold for prior authorisation (a past supply volume), the penalty levels, the Official Journal publication date, the deadline for national diversification plans, the Commission's intended proposal to ban Russian oil imports, the earlier sanctions-package LNG background, and the word 'historic'."
   },
   {
    "event_id": "R10",
@@ -2170,13 +2019,7 @@
      "quote": "The Council will decide when the maritime services ban is to enter into force"
     }
    ],
-   "reader_notes": "Actor left empty and verb 'announced': the page is the Commission's own news article; the quote attributes the adoption to EU Member States. 'Start set by the Council' paraphrases the page's 'The Council will decide when the maritime services ban is to enter into force'. Left out to stay within the word limit: the page's total of listed shadow-fleet vessels, the delisted vessels, the tanker-sale safeguards, the port infrastructure ban (Russian ports and an Indonesian oil terminal), icebreakers in the maintenance ban, petroleum products in the future transport ban, the wind-down period, coordination with the price cap coalition, the anti-circumvention entity listings (including some in China; no China count given), the listings of third-country suppliers of dual-use goods or weapons systems (including in China; military-industry section, no energy link stated), the overall listing count, and the bank, crypto, trade and other measures. Left out the values of goods covered by new export and import bans (trade figures).",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Actor left empty and verb 'announced': the page is the Commission's own news article; the quote attributes the adoption to EU Member States. 'Start set by the Council' paraphrases the page's 'The Council will decide when the maritime services ban is to enter into force'. Left out to stay within the word limit: the page's total of listed shadow-fleet vessels, the delisted vessels, the tanker-sale safeguards, the port infrastructure ban (Russian ports and an Indonesian oil terminal), icebreakers in the maintenance ban, petroleum products in the future transport ban, the wind-down period, coordination with the price cap coalition, the anti-circumvention entity listings (including some in China; no China count given), the listings of third-country suppliers of dual-use goods or weapons systems (including in China; military-industry section, no energy link stated), the overall listing count, and the bank, crypto, trade and other measures. Left out the values of goods covered by new export and import bans (trade figures)."
   },
   {
    "event_id": "R11",
@@ -2246,13 +2089,7 @@
      "quote": "namely 14 in China (including 4 in Hong Kong)"
     }
    ],
-   "reader_notes": "Source is the live copy (no publication-month snapshot); the live page may have been edited after its date. Quote: the shortest whole sentence stating the measure (the package's adoption) was chosen. The page's sentence on keeping pressure on Russian crude exports so that Russia does not benefit from the closure of the Strait of Hormuz (the plan allows quoting the announcement itself) is kept as an excerpt; it is longer and would need the terms trimmed to stay within the word limit; the second reader may prefer it as the quote. Actor left empty and verb 'announced': the page is the Commission's own news article. Left out: the refinery listing with its delayed entry into force, the LNG tanker sale notification, the LNG transfer exemption, the LNG terminal services clarification, the bunkering vessels, oil traders, the page's earlier total of sanctioned vessels, the per-country split of the listed entities other than China, banking and crypto, visa, legal protection and trade measures, and the overall listing count. Left out all figures in the introduction and background (sovereign wealth fund, GDP, EU energy payments to Russia, EU trade with Russia, metal ore import values: trade figures) and the sentence on higher oil prices (market price).",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Source is the live copy (no publication-month snapshot); the live page may have been edited after its date. Quote: the shortest whole sentence stating the measure (the package's adoption) was chosen. The page's sentence on keeping pressure on Russian crude exports so that Russia does not benefit from the closure of the Strait of Hormuz (the plan allows quoting the announcement itself) is kept as an excerpt; it is longer and would need the terms trimmed to stay within the word limit; the second reader may prefer it as the quote. Actor left empty and verb 'announced': the page is the Commission's own news article. Left out: the refinery listing with its delayed entry into force, the LNG tanker sale notification, the LNG transfer exemption, the LNG terminal services clarification, the bunkering vessels, oil traders, the page's earlier total of sanctioned vessels, the per-country split of the listed entities other than China, banking and crypto, visa, legal protection and trade measures, and the overall listing count. Left out all figures in the introduction and background (sovereign wealth fund, GDP, EU energy payments to Russia, EU trade with Russia, metal ore import values: trade figures) and the sentence on higher oil prices (market price)."
   },
   {
    "event_id": "O1",
@@ -2304,13 +2141,7 @@
      "quote": "May that were originally set for July."
     }
    ],
-   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Only the decision passage was used (found by searching for OPEC+); no tables, prices or forecasts. Verb 'reported' with OPEC+ named in the terms, since the page is EIA's report of the OPEC+ announcement. Commodities left empty: the decision sentence does not name the good (crude oil is named only in price and forecast sentences). Left out: the price movement in the following sentence, the tariff background in the preceding sentence, and EIA's own expectations about OPEC+ production. The page does not use the word 'voluntary' or name the countries.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Only the decision passage was used (found by searching for OPEC+); no tables, prices or forecasts. Verb 'reported' with OPEC+ named in the terms, since the page is EIA's report of the OPEC+ announcement. Commodities left empty: the decision sentence does not name the good (crude oil is named only in price and forecast sentences). Left out: the price movement in the following sentence, the tariff background in the preceding sentence, and EIA's own expectations about OPEC+ production. The page does not use the word 'voluntary' or name the countries."
   },
   {
    "event_id": "O2",
@@ -2370,13 +2201,7 @@
      "quote": "this year."
     }
    ],
-   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Live copy (no snapshot). Only the decision passage was used; no tables, prices or forecasts. 'September of this year' is the page's wording (this edition is dated August 2025). The shortest sentence stating the decision is quoted; the unwinding schedule from the next sentence is in the terms. Commodities left empty: the decision sentences do not name the good. Left out: EIA's price forecasts before the passage and its expectation of inventory builds after it.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Live copy (no snapshot). Only the decision passage was used; no tables, prices or forecasts. 'September of this year' is the page's wording (this edition is dated August 2025). The shortest sentence stating the decision is quoted; the unwinding schedule from the next sentence is in the terms. Commodities left empty: the decision sentences do not name the good. Left out: EIA's price forecasts before the passage and its expectation of inventory builds after it."
   },
   {
    "event_id": "O3",
@@ -2440,13 +2265,7 @@
      "quote": "expected seasonal demand."
     }
    ],
-   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Only the decision passage was used; no tables, prices or forecasts. The page says 'the group'; the preceding sentence identifies it as OPEC+ (second excerpt, used only for that), so the terms name OPEC+. The quote carries EIA's stated reason ('lower expected seasonal demand'); it stays inside the quotation marks and is not in the terms; second reader may judge whether it reads as a forecast. Commodities left empty: the passage does not name the good. Left out: EIA's expectation that production will fall below targets and its inventory and production forecasts in the same paragraph.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). The quoted sentence runs across PDF line breaks; it is stored as consecutive excerpts, one per line, which join with single spaces into the sentence. Only the decision passage was used; no tables, prices or forecasts. The page says 'the group'; the preceding sentence identifies it as OPEC+ (second excerpt, used only for that), so the terms name OPEC+. The quote carries EIA's stated reason ('lower expected seasonal demand'); it stays inside the quotation marks and is not in the terms; second reader may judge whether it reads as a forecast. Commodities left empty: the passage does not name the good. Left out: EIA's expectation that production will fall below targets and its inventory and production forecasts in the same paragraph."
   },
   {
    "event_id": "O4",
@@ -2494,13 +2313,7 @@
      "quote": "On February 1, OPEC+ reaffirmed plans to keep production flat in the first quarter of 2026 (1Q26)."
     }
    ],
-   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). Live copy (no snapshot). The quoted sentence is on one line. Only the decision passage was used; no tables, prices or forecasts. Commodities left empty: the sentence does not name the good. Left out: EIA's following sentence on when targets for the next year will be announced and its expectation about OPEC+ production, and the price forecasts in the preceding paragraph.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "The PDF has no line labelled 'release date'; the date is the edition date on the Chart Gallery cover page (the same date as the 'Current forecast:' line). Live copy (no snapshot). The quoted sentence is on one line. Only the decision passage was used; no tables, prices or forecasts. Commodities left empty: the sentence does not name the good. Left out: EIA's following sentence on when targets for the next year will be announced and its expectation about OPEC+ production, and the price forecasts in the preceding paragraph."
   },
   {
    "event_id": "O5",
@@ -2548,13 +2361,7 @@
      "quote": "The UAE left OPEC on May 1, 2026."
     }
    ],
-   "reader_notes": "Verb 'reported': the page is EIA's press release stating the UAE's departure, not the UAE's own announcement. The page writes 'UAE'; the text keeps that abbreviation. Left out: EIA's note that UAE production is no longer in its OPEC totals (an EIA accounting change), and all forecasts, prices, shut-in estimates and Strait of Hormuz assumptions on the page.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Verb 'reported': the page is EIA's press release stating the UAE's departure, not the UAE's own announcement. The page writes 'UAE'; the text keeps that abbreviation. Left out: EIA's note that UAE production is no longer in its OPEC totals (an EIA accounting change), and all forecasts, prices, shut-in estimates and Strait of Hormuz assumptions on the page."
   },
   {
    "event_id": "H1",
@@ -2599,13 +2406,7 @@
      "quote": "President Donald J. Trump on the United States Military Major Combat Operations in Iran"
     }
    ],
-   "reader_notes": "ADR 0036 version 1. The page holds only the video title and date (no transcript), so the text states only that a video with this title was released. Verb 'announced' because the page is the White House's own release about United States operations; this rests on the title alone, and the second reader may prefer 'reported'. No quote: the title is not a sentence (no full stop), so it is given in the terms; accepted by the owner without a quote, November 10, 2026. Nothing about the strait, shipping or oil is on this page.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "ADR 0036 version 1. The page holds only the video title and date (no transcript), so the text states only that a video with this title was released. Verb 'announced' because the page is the White House's own release about United States operations; this rests on the title alone, and the second reader may prefer 'reported'. No quote: the title is not a sentence (no full stop), so it is given in the terms; accepted by the owner without a quote, November 10, 2026. Nothing about the strait, shipping or oil is on this page."
   },
   {
    "event_id": "H1",
@@ -2690,13 +2491,7 @@
      "quote": "reduced liquefied natural gas (LNG) flows through the Strait of Hormuz"
     }
    ],
-   "reader_notes": "ADR 0036 version 2, self-contained: the first part is the same as version 1, the second is the EIA release. No quote, accepted by the owner without a quote, November 10, 2026. The only candidate without a price is EIA's modeling-assumption sentence ('We make the assumption in our modeling that the effective closure ...'), which forecasts a further fall in Middle East oil production; it also would not fit in the word limit with both parts. The owner accepted the text without a quote instead (November 10, 2026). 'Effective closure' is presupposed in that assumption sentence; the production fall is the assumption and is left out. 'Reduced' paraphrases 'have fallen' for petroleum shipments; the phrase comes from a sentence about prices, whose price content is left out. Left out: all prices and price forecasts, shut-in production, US production and gas forecasts. The release does not say the closure was caused by the military action, so no causal link is stated. Owner, November 10, 2026 (decision A4): the same-day effect 'petroleum shipments and liquefied natural gas flows through the strait reduced' is dropped; the text states the closure, not its effect on flows.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "ADR 0036 version 2, self-contained: the first part is the same as version 1, the second is the EIA release. No quote, accepted by the owner without a quote, November 10, 2026. The only candidate without a price is EIA's modeling-assumption sentence ('We make the assumption in our modeling that the effective closure ...'), which forecasts a further fall in Middle East oil production; it also would not fit in the word limit with both parts. The owner accepted the text without a quote instead (November 10, 2026). 'Effective closure' is presupposed in that assumption sentence; the production fall is the assumption and is left out. 'Reduced' paraphrases 'have fallen' for petroleum shipments; the phrase comes from a sentence about prices, whose price content is left out. Left out: all prices and price forecasts, shut-in production, US production and gas forecasts. The release does not say the closure was caused by the military action, so no causal link is stated. Owner, November 10, 2026 (decision A4): the same-day effect 'petroleum shipments and liquefied natural gas flows through the strait reduced' is dropped; the text states the closure, not its effect on flows."
   },
   {
    "event_id": "H2",
@@ -2752,13 +2547,7 @@
      "quote": "CENTCOM forces will not impede freedom of navigation for vessels transiting the Strait of Hormuz to and from non-Iranian ports."
     }
    ],
-   "reader_notes": "Rewritten on November 8, 2026 from CENTCOM's release of April 12, after the owner moved H2 to April (the earlier text was from the May 2026 STEO, which is now H2's last source and is not used: it is later than the April round). The snapshot is the Wayback copy of April 12 (22:21 UTC); sha256 is of the bytes as downloaded (gzip-compressed). The date is the release's date line. 'Announced' because CENTCOM is the actor. The release names no commodity, so the part has none; EIA's description as a blockade of Iranian oil shipments is May's and is not used. The quote states the blockade's limit (transit to non-Iranian ports is not impeded). Left out: the hour (10 a.m. ET), the President's proclamation, the list of Gulf coasts, and the notice to mariners and radio channel. The Seapower Magazine and Korea Times reprints give the same sentences; Korea Times' own paragraphs (talks in Pakistan, a ceasefire, oil prices, Iranian statements) are not used. Second reader may judge whether 'enforced against vessels of all nations' should keep the page's 'impartially'.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Rewritten on November 8, 2026 from CENTCOM's release of April 12, after the owner moved H2 to April (the earlier text was from the May 2026 STEO, which is now H2's last source and is not used: it is later than the April round). The snapshot is the Wayback copy of April 12 (22:21 UTC); sha256 is of the bytes as downloaded (gzip-compressed). The date is the release's date line. 'Announced' because CENTCOM is the actor. The release names no commodity, so the part has none; EIA's description as a blockade of Iranian oil shipments is May's and is not used. The quote states the blockade's limit (transit to non-Iranian ports is not impeded). Left out: the hour (10 a.m. ET), the President's proclamation, the list of Gulf coasts, and the notice to mariners and radio channel. The Seapower Magazine and Korea Times reprints give the same sentences; Korea Times' own paragraphs (talks in Pakistan, a ceasefire, oil prices, Iranian statements) are not used. Second reader may judge whether 'enforced against vessels of all nations' should keep the page's 'impartially'."
   },
   {
    "event_id": "H3",
@@ -2806,13 +2595,7 @@
      "quote": "President Donald J. Trump and Vice President JD Vance have secured a historic breakthrough by signing a Memorandum of Understanding with Iran."
     }
    ],
-   "reader_notes": "Verb 'reported', terms limited to what was signed and by whom. The White House's own claims in the following sentence (that the agreement ensures Iran will never obtain a nuclear weapon and reopens the Strait of Hormuz) are left out, not stated as fact. The quote is the less promotional of the White House's two own sentences; its 'historic breakthrough' is the White House's wording, attributed by the quotation marks. A plainer sentence exists only inside a third party's quoted statement on the page (Switzerland's foreign ministry); it was not used because the text would attribute it to the White House. Second reader may judge. Left out: all quoted statements from legislators, commentators, foreign governments and others (memorandum terms, signing place, sanctions, prices). The page gives no signing date.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "Verb 'reported', terms limited to what was signed and by whom. The White House's own claims in the following sentence (that the agreement ensures Iran will never obtain a nuclear weapon and reopens the Strait of Hormuz) are left out, not stated as fact. The quote is the less promotional of the White House's two own sentences; its 'historic breakthrough' is the White House's wording, attributed by the quotation marks. A plainer sentence exists only inside a third party's quoted statement on the page (Switzerland's foreign ministry); it was not used because the text would attribute it to the White House. Second reader may judge. Left out: all quoted statements from legislators, commentators, foreign governments and others (memorandum terms, signing place, sanctions, prices). The page gives no signing date."
   },
   {
    "event_id": "H4",
@@ -2861,13 +2644,7 @@
      "quote": "three merchant ships were reportedly struck on Tuesday while transiting the Strait of Hormuz"
     }
    ],
-   "reader_notes": "No quote, accepted by the owner without a quote, November 10, 2026. The truce agreement and its date are left out (another event), and the hostilities are not called renewed. Kept the page's 'Tuesday' and 'Thursday' rather than converting them to dates (the page is dated Thursday). Commodities left empty: oil and gas are named only in a price sentence and a background sentence. Left out: the oil price, the stranded and evacuated seafarer counts, casualties, the share of world oil and gas and the ships-per-day figure, the IMO advice to avoid transit, the IMO Council statements, and the memorandum's terms. Owner, November 10, 2026 (decision A4): the same-day effect, that the hostilities 'brought shipping to a near-standstill in the Strait of Hormuz on Thursday', is dropped. The terms keep two facts the page states: the strikes on Tuesday, and hostilities between the United States and Iran ('reportedly' in the page). The place and the day in that sentence belong to the standstill, so neither is attached to the hostilities, and the strikes are not said to be part of them. The second reader should check this wording against the page.",
-   "second_reader": {
-    "status": "not checked",
-    "reader": "",
-    "date": "",
-    "comments": ""
-   }
+   "reader_notes": "No quote, accepted by the owner without a quote, November 10, 2026. The truce agreement and its date are left out (another event), and the hostilities are not called renewed. Kept the page's 'Tuesday' and 'Thursday' rather than converting them to dates (the page is dated Thursday). Commodities left empty: oil and gas are named only in a price sentence and a background sentence. Left out: the oil price, the stranded and evacuated seafarer counts, casualties, the share of world oil and gas and the ships-per-day figure, the IMO advice to avoid transit, the IMO Council statements, and the memorandum's terms. Owner, November 10, 2026 (decision A4): the same-day effect, that the hostilities 'brought shipping to a near-standstill in the Strait of Hormuz on Thursday', is dropped. The terms keep two facts the page states: the strikes on Tuesday, and hostilities between the United States and Iran ('reportedly' in the page). The place and the day in that sentence belong to the standstill, so neither is attached to the hostilities, and the strikes are not said to be part of them. The second reader should check this wording against the page."
   }
  ]
 }

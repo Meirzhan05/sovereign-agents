@@ -1,5 +1,10 @@
 # Event texts: checklist for the second reader
 
+> **Superseded, November 12, 2026.** The owner decided that the event texts need no
+> second reader (stage-2 decision A6, `docs/research/stage2-owner-decisions.md`). This
+> checklist is kept as a record. The `second_reader` field it describes was removed from
+> `tradeflows/holdout_event_texts.json`; the owner freezes the file directly.
+
 **Date:** November 7, 2026; reworked November 8, 2026 to ADR 0044's accepted template.
 **For:** the second reader of holdout plan 3.7, before the event-text file is frozen
 (Section 7, TM6, stage 2).

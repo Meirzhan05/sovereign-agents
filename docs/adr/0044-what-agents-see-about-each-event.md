@@ -209,6 +209,17 @@ own event notices ("conditions may change").
 | Binding rules | Shown in own state from `rule_month`, labeled with the event ID | — |
 | Partner statistics | None until a D2 ADR | — |
 
+## Deviation recorded November 12, 2026
+
+The owner decided that the event texts need no second reader (stage-2 decision A6,
+`docs/research/stage2-owner-decisions.md`). The checks that stay are the 3.5 phrase
+scan and the machine checks in `tradeflows.event_texts` (template, quotes, numbers,
+page dates, hindsight words). Nobody other than the texts' writer reads them against
+their pages before the owner freezes the file. Where this ADR, plan 3.7 or TM6 say a
+second reader checks the texts or the translations of Chinese pages, that check is
+dropped. The file no longer stores a `second_reader` field, and a frozen file is
+served without one.
+
 ## Consequences
 
 - One event-text file (English, versioned, hashed), one template, and their

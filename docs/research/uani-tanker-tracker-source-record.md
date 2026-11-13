@@ -206,8 +206,8 @@ dropped. What is recorded here is the part of the method that survives the filte
 
 **Still open (for the owner).**
 - The missing points (destination rule, revisions, exact unit) could be asked of
-  UANI in the permission request the owner is sending (A9). That is the record's
-  earlier option 2, joined to a request that is going anyway.
+  UANI in a follow-up to the courtesy request sent November 12, 2026 (A9, revised
+  November 12; that request did not ask them). That is the record's earlier option 2.
 - Otherwise they are read at stage 3 from the vintage. They cannot change a choice
   then (TM6), so that would need recording.
 
@@ -221,6 +221,12 @@ dropped. What is recorded here is the part of the method that survives the filte
 - **Licence: ask UANI** for written permission. The owner sends the request. Until a
   reply, values stay outside git and out of exported packages, and only derived scores
   are reported, citing UANI.
+- **Licence, revised November 12, 2026 (owner).** The owner judges that using the
+  tracker's monthly estimates in a non-commercial academic test fits UANI's terms, since
+  the study uses facts and does not republish UANI's content. The series is used without
+  waiting for a reply. The owner still writes to UANI, as a courtesy. The storage rules
+  above stay: values outside git and out of exported packages, only derived scores
+  reported, UANI cited, every score labeled estimate-based.
 
 ## Still to do (6(b) step 1)
 
@@ -233,8 +239,10 @@ dropped. What is recorded here is the part of the method that survives the filte
   reference does too is checked with the unit rule, before the runs.
 - **The download date.** It is set at stage 3, with the vintage (6(b) step 1, TM2).
 - **The access route for the vintage:** Wayback copies (owner, November 10, 2026).
-- **The licence:** the owner asks UANI for written permission (November 10, 2026); the
-  request has not been sent yet.
+- **The licence:** decided. The owner judges the use fits the terms (November 12, 2026);
+  a courtesy request went to info@unitedagainstnucleariran.com on November 12, 2026; no
+  reply yet. A reply that refuses would go back to the
+  owner.
 - **EIA's SHIP Act report.** Recorded separately in
   `docs/research/eia-ship-act-source-record.md` (November 10, 2026), with its method
   notes added November 12, 2026.

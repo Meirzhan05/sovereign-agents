@@ -2,8 +2,8 @@
 
 **Date:** November 10, 2026. **Status:** the owner decided A1–A5, A7–A12 and A14–A19 on
 November 10, 2026, and A13, B1, B2, B4, readings 16–40 and the October crude merge on
-November 12, 2026 (next sections). B3 was decided November 10 (PR #82). Still open:
-the person for A6. The list below is kept as it was put to the owner. It collects every open owner choice that blocks Milestone 3's stage 2
+November 12, 2026 (next sections). B3 was decided November 10 (PR #82). A6 was
+decided November 12, 2026: no second reader (below). Nothing on this list is still open. The list below is kept as it was put to the owner. It collects every open owner choice that blocks Milestone 3's stage 2
 (holdout plan, Section 7, TM6) or the holdout runs, from `STATUS.md`, the plan, the
 research records, `holdout_scoring/README.md` and the Fine-Tuning Roadmap's "Open
 decisions" table (read November 10).
@@ -29,10 +29,10 @@ recommended option first.
 | A3 | The seven added measure types accepted | Checklist |
 | A4 | The same-day effects dropped from H1 v2 and H4 | `holdout_event_texts.json` (`holdout-event-texts-4`) |
 | A5 | "Impartially" stays out of H2's text | Checklist |
-| A6 | The second reader is a person the owner will name | Open: name and date |
+| A6 | The second reader is a person the owner will name | Superseded November 12: no second reader |
 | A7 | UANI method notes by the filtered read (option 1), approved under TM6 | UANI record; read done November 12 (destination rule, revisions and exact unit not in the kept prose) |
 | A8 | UANI vintage from Wayback copies | UANI record |
-| A9 | Ask UANI for written permission | UANI record; request not sent |
+| A9 | Ask UANI for written permission | Revised November 12: the owner judges the use fits the terms (below) |
 | A10 | SHIP Act method notes by options 1 and 2, approved | SHIP Act record; both reads done November 12 (no licence marking on the Vortexa tables) |
 | A11 | F1 7.32, one factor; F2 CER 1,379.56 m³/t for both; F4 EI 40 MJ/m³; record accepted | `tradeflows/units.py` (`STATUS = "accepted"`); factors record |
 | A12 | The known-events list is frozen before any holdout run (TM6) | Plan TM6 |
@@ -67,7 +67,8 @@ The owner took every recommended option after the open items were explained.
 | B1 | **The four source conflicts: each proposal accepted.** Iran's LNG exports from the partner mirror in every year; Iran's pipeline-gas imports from OPEC's bulletin in every year; Iran's 2018 pipeline-gas exports from the bulletin; Russia's pipeline gas 2010–2015 from the bulletin. **PSD months to December 2024 from a 2024/25 marketing year: option (c)**, spread the last complete marketing year (2023/24) instead. **China's wheat: option (b)**, add China's HS 1101 (wheat flour) world totals to 2010–2024 so both periods include flour. The 14 cells with no source stay missing | Not built yet: the trade-table rebuild (`docs/research/m6-four-commodity-sources.md`) |
 | B2 | **Russia's and Iran's 2025–2026 energy totals: (a), with (b) as the fallback.** World totals only from unofficial sources (company reports, the IEA's monthly headlines), labeled estimates, each source checked first to show no by-destination figure; where no clean source exists for a series, repeat its 2024 monthly pattern, labeled a stand-in | `tradeflows/energy_fill.py`; `b2-russia-iran-energy-totals-sources.md` (November 12, 2026) |
 | B4 | **The neutral corpus matches the country corpora's topic shares**, so C2 measures viewpoint, not topic mix | Not built yet: the neutral corpus rebuild |
-| A6 | The owner will name the second reader (a human who did not write the texts) | Open: name and date |
+| A9 | **The owner judges that non-commercial research use of UANI's monthly estimates fits its terms**, and writes to UANI as a courtesy. The storage rules stay: values outside git and exports, derived scores only, UANI cited | UANI record |
+| A6 | **No second reader.** The event texts are not checked by a second person; the phrase scan and the file's validation stay, and the owner freezes the file. A recorded deviation from plan 3.7, TM6 and ADR 0044 | `holdout_event_texts.json` (no `second_reader` field); `event_texts.py` (a frozen file is served); plan 3.7 and stage 2; ADR 0044 |
 
 ## Summary
 

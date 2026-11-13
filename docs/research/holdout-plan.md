@@ -1687,6 +1687,7 @@ answer pairs and simulation-format examples):
   for two rounds, then a one-line entry for six) has not had its second reader yet.
   Six of its texts have no quote pending an owner decision. ADR 0044's plan edit to
   this subsection is made by re-freeze 1, below.
+  *Owner, November 12, 2026 (decision A6):* no second reader. The texts are not checked by a second person; the 3.5 phrase scan and `tradeflows.event_texts`' validation stay, and the owner freezes the file. This is a recorded deviation from this subsection and from ADR 0044's checks.
 
 *Revised (re-freeze 1, November 9, 2026; ADRs 0036, 0044).* The
 event-description rules above are replaced by these. The generated
@@ -2785,9 +2786,9 @@ come before any holdout run, which "before any score" does not ensure:
     *Owner, November 10, 2026:* the six texts without a quote are accepted as
     recorded deviations from ADR 0044, the seven added measure types are accepted,
     H1 v2's and H4's same-day effects are dropped and H2 keeps "impartially" out
-    (`holdout-event-texts-4`). It waits for the second reader, a person the owner
-    will name (`docs/research/event-texts-second-reader-checklist.md`). TM1's other
-    texts for the real-data runs are not written yet;
+    (`holdout-event-texts-4`). *Owner, November 12, 2026 (A6):* no second reader;
+    the file waits only for the owner's freeze. TM1's other texts for the real-data
+    runs are not written yet;
   - the unit conversion factors (1.0). Proposed November 9, 2026, with ADR 0041's
     bcm-to-mmbtu factor, in `docs/research/conversion-factors-sources.md` (code:
     `tradeflows/units.py`). *Accepted by the owner, November 10, 2026,* with
