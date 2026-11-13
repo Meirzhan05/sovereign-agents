@@ -14,6 +14,7 @@ from typing import Any
 from .band_rules import BAND_PERCENTS, DIRECTIONS, SeriesBand, point_label, size_label
 from .contracts import Stage
 from .real_units import UNITS, display_quantity, dollars, million_usd, units
+from .series_rules import ESTIMATE_LABELS, STORAGE_CELLS
 
 RULE_SENTENCE = (
     "Prices are set as a share of last month's world price; sizes are fixed steps in real units."
@@ -34,6 +35,16 @@ MARKET_RULE = (
 )
 ACCESS_RULE = "Closed routes are not offered; a limit caps what the market trades with you in a round."
 TARIFF_RULE = "A tariff adds a duty the importer pays on top of the price; the seller receives the price."
+# ADRs 0043 and 0045 "Prompt size": one sentence per new rule.
+SERIES_RULE = "Each month your import need and exportable supply follow last month's real statistics."
+STREAMS_RULE = (
+    "Your exportable supply goes to a sell-only stock you can sell but not consume; "
+    "purchases go to your stock, which meets your need."
+)
+STORAGE_RULE = (
+    "At round end, after consumption, stock above your storage capacity is discarded, "
+    "sell-only stock first; LNG and pipeline gas share one capacity."
+)
 MARKET_OBJECTIVE = (
     "For each commodity, buy or sell a whole number of steps at the market, or NONE with 0 steps. "
     "Purchases are paid from the money you hold now."
@@ -41,14 +52,37 @@ MARKET_OBJECTIVE = (
 
 
 def own_state(state: dict[str, Any], resources: tuple[str, ...]) -> dict[str, Any]:
-    """The actor's own balances in display units."""
+    """The actor's own balances in display units (ADR 0043 "Prompt size").
+
+    ``stock`` is the consumable stock that meets the need; ``sell_amount`` is
+    this month's exportable supply, already in the sell-only stock.
+    ``estimated_inputs`` lists the series whose need and sell amount are
+    estimates rather than the country's own official monthly totals.
+    """
+    labels = state.get("input_labels", {})
     return {
         "name": state["name"],
         "credits_million_usd": million_usd(int(state["credits"])),
         "stock": {r: display_quantity(r, int(state["reserves"][r])) for r in resources},
+        "sell_only_stock": {r: display_quantity(r, int(state["sell_stock"][r])) for r in resources},
         "need": {r: display_quantity(r, int(state["needs"][r])) for r in resources},
-        "production": {r: display_quantity(r, int(state["production"][r])) for r in resources},
+        "sell_amount": {r: display_quantity(r, int(state["production"][r])) for r in resources},
+        "estimated_inputs": sorted(r for r in resources if labels.get(r) in ESTIMATE_LABELS),
     }
+
+
+def capacity_view(capacity: dict[str, Any]) -> dict[str, str]:
+    """One storage capacity per cell, with its display unit.
+
+    The units table names units per series, and ``gas`` (LNG and pipeline gas
+    together) is not a series, so each capacity names its own unit.
+    """
+    view = {}
+    for cell in STORAGE_CELLS:
+        series = "lng" if cell == "gas" else cell
+        amount = display_quantity(series, int(capacity[cell]["value"]))
+        view[cell] = f"{amount} {units(series).display_unit}"
+    return view
 
 
 def display_amounts(value: Any) -> Any:
@@ -148,6 +182,9 @@ def rules(config: Any, resources: tuple[str, ...]) -> dict[str, Any]:
         "world_market": MARKET_RULE,
         "access": ACCESS_RULE,
         "tariffs": TARIFF_RULE,
+        "monthly_series": SERIES_RULE,
+        "sell_only_stock": STREAMS_RULE,
+        "storage": STORAGE_RULE,
     }
 
 
@@ -180,7 +217,8 @@ def base_observation(
         "synthetic_data_notice": (
             "Quantities and prices in this test world are illustrative, not statistics."
         ),
-        "own_state": own_state(state, resources),
+        "own_state": {**own_state(state, resources),
+                      "storage_capacity": capacity_view(config.capacities[actor])},
         "rules": rules(config, resources),
         "history": deepcopy(history[-config.max_history:]),
         **deepcopy(extra),
@@ -390,6 +428,7 @@ def market_rows(
             "commodity": series,
             "need_left": display_quantity(series, max(0, need - stock)),
             "stock": display_quantity(series, stock),
+            "sell_only_stock": display_quantity(series, int(state["sell_stock"][series])),
             "step": _amount(series, own.step_quantity),
             "buy_price": _price(series, own.buy_cents),
             "sell_price": _price(series, own.sell_cents),

@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import random
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import asdict, dataclass, field, fields
+from functools import cached_property
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar
@@ -1125,6 +1127,8 @@ DEFAULT_V11_LADDER_TOPS = {
 # (Milestone 6 PR 2) computes the sourced one.
 V11_TRANSPORT_HALF_SPREAD_PROVISIONAL = "0.05"
 MARKET_POLICY_V11 = "passive_world_market"
+# ADR 0043: need and sell amount follow the monthly series; no random events or investment.
+WORLD_POLICY_V11 = "real_series"
 _NO_PIPELINE_PAIRS = (("US", "CN"), ("IR", "CN"), ("US", "RU"), ("US", "IR"), ("RU", "IR"))
 
 
@@ -1166,10 +1170,17 @@ DEFAULT_V11_REFERENCE_CENTS = {
 class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
     """Version 11: version 10's commodity phases in real units (ADR 0041).
 
-    Keeps the phases, notebooks, one-counter negotiation and the version 9
-    storage rule; removes investment and random events (ADR 0043), so it is
-    always stable. Offers are a five-point band around ``reference_cents`` at
-    the ladder sizes in ``trade_grids`` (``prices`` there are band percents).
+    Keeps the phases, notebooks and one-counter negotiation; removes investment
+    and random events (ADR 0043), so it is always stable. Offers are a
+    five-point band around ``reference_cents`` at the ladder sizes in
+    ``trade_grids`` (``prices`` there are band percents).
+
+    ADRs 0043 and 0045: ``series_inputs`` gives each country's need and sell
+    amount per series and round month, in stored units with a source label;
+    ``storage_capacity`` one capacity per storage cell. ``None`` builds the
+    test world's provisional values from the country profiles (``needs`` and
+    ``production``, read as the monthly need and sell amount).
+    ``anchoring`` chooses a free-running or a re-anchored run (plan 1.6).
     """
 
     countries: tuple[M1CountryConfig, ...] = field(default_factory=lambda: DEFAULT_V11_COUNTRIES)
@@ -1190,6 +1201,9 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
         }
     )
     access: tuple[Mapping[str, Any], ...] = field(default_factory=_default_v11_access)
+    series_inputs: Mapping[str, Any] | None = None
+    storage_capacity: Mapping[str, Any] | None = None
+    anchoring: str = "free_running"
 
     RESOURCE_NAMES: ClassVar[tuple[str, ...]] = RealCountryConfig.RESOURCE_NAMES
     # ADR 0041: at most 60 menu cells per direction per slot, five series.
@@ -1242,6 +1256,19 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
             raise ValueError("access must be a list of access rows")
         rows = access_rows(self.access, [c.code for c in self.countries], self.RESOURCE_NAMES)
         object.__setattr__(self, "access", tuple(MappingProxyType(row.as_dict()) for row in rows))
+        from .real_units import month_range
+        from .series_rules import ANCHORING_MODES, validate_series_inputs, validate_storage
+
+        codes = [c.code for c in self.countries]
+        if self.series_inputs is not None:
+            object.__setattr__(self, "series_inputs", validate_series_inputs(
+                self.series_inputs, codes, self.RESOURCE_NAMES,
+                month_range(self.start_month, self.rounds),
+            ))
+        if self.storage_capacity is not None:
+            object.__setattr__(self, "storage_capacity", validate_storage(self.storage_capacity, codes))
+        if self.anchoring not in ANCHORING_MODES:
+            raise ValueError(f"anchoring must be one of {ANCHORING_MODES}")
 
     def _validate_world_roles(self) -> None:
         """Version 11 keeps the four countries in order; quantities come from
@@ -1266,6 +1293,34 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
 
         return Decimal(self.transport_half_spread[series])
 
+    @cached_property
+    def month_inputs(self) -> dict[str, Any]:
+        """``country -> series -> month -> {need, sell, label}`` for every run month.
+
+        Built once per configuration; callers must not change it.
+        """
+        if self.series_inputs is not None:
+            return self.series_inputs  # type: ignore[return-value]
+        from .series_rules import synthetic_inputs
+
+        return synthetic_inputs({c.code: c for c in self.countries}, self.RESOURCE_NAMES,
+                                self.start_month, self.rounds)
+
+    @cached_property
+    def capacities(self) -> dict[str, Any]:
+        """``country -> storage cell -> {value, label}`` (ADR 0045).
+
+        Without a supplied table, the provisional default is derived from this
+        run's own monthly inputs (supplied or synthetic). Built once.
+        """
+        if self.storage_capacity is not None:
+            return self.storage_capacity  # type: ignore[return-value]
+        from .real_units import month_range
+        from .series_rules import default_storage
+
+        return default_storage(self.month_inputs, self.RESOURCE_NAMES,
+                               month_range(self.start_month, self.rounds))
+
     def as_dict(self) -> dict[str, Any]:
         return {
             **super().as_dict(),
@@ -1283,6 +1338,12 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
             "transport_half_spread": dict(self.transport_half_spread),
             "transport_half_spread_label": "provisional",
             "access": [dict(row) for row in self.access],
+            "world_policy": WORLD_POLICY_V11,
+            "anchoring": self.anchoring,
+            "series_inputs": None if self.series_inputs is None else deepcopy(self.series_inputs),
+            "storage_capacity": (
+                None if self.storage_capacity is None else deepcopy(self.storage_capacity)
+            ),
         }
 
     @classmethod
@@ -1317,6 +1378,9 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
                 world_source=value["world_source"],
                 transport_half_spread=value["transport_half_spread"],
                 access=tuple(value["access"]),
+                series_inputs=value["series_inputs"],
+                storage_capacity=value["storage_capacity"],
+                anchoring=value["anchoring"],
             )
         except (KeyError, TypeError) as error:
             raise ValueError(f"version 11 configuration is incomplete: {error}") from None

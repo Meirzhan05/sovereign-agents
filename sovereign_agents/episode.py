@@ -229,6 +229,10 @@ class EpisodeController:
                     "need": country.need,
                 }
             self.countries[country.code] = state
+            if self.has_real_world:
+                # ADR 0043 (S2): the sell amount goes to a stock that is never consumed.
+                state["sell_stock"] = {resource: 0 for resource in self._resources}
+                state["input_labels"] = {}
             if self.is_m2:
                 state["investments"] = []
             if self.is_m4:
@@ -1929,6 +1933,10 @@ class EpisodeController:
             item = self.notebook_queue[0]
             country = item["country"]
             self.stage = "revise_notebook"
+            real_world: dict[str, Any] = (
+                {"resources": self._resources, "capacity": self._capacity(country)}
+                if self.has_real_world else {}
+            )
             observation = self._apply_observation_policy(revision_observation(
                 country, self.countries[country], self.notebooks[country], self.turns,
                 item["trigger"],
@@ -1937,7 +1945,7 @@ class EpisodeController:
                 )
                 if self.has_round_feedback else None,
                 storage=self.has_world_rules,
-                **({"resources": self._resources} if self.has_real_world else {}),
+                **real_world,
             ))
             self._notify_progress()
             _result, notebook = self._validated_stage(
@@ -1974,7 +1982,10 @@ class EpisodeController:
             from .m2_rules import mature_projects
 
             self.events.extend(mature_projects(self.countries, self.round))
-        if self.is_m1:
+        month_inputs: dict[str, Any] = {}
+        if self.has_real_world:
+            month_inputs = self._apply_month_inputs()
+        elif self.is_m1:
             self._round_opening = {
                 code: dict(state["reserves"]) for code, state in self.countries.items()
             }
@@ -1996,12 +2007,62 @@ class EpisodeController:
             assert isinstance(self.config, M4PhasesEpisodeConfig)
             self.events.append(
                 {"type": "production", "round": self.round, "order": list(self._turn_order),
-                 "phase_order": phase_order(self.config, self.round)}
+                 "phase_order": phase_order(self.config, self.round), **month_inputs}
             )
             return
         self.events.append(
             {"type": "production", "round": self.round, "order": list(self._turn_order)}
         )
+
+    def _apply_month_inputs(self) -> dict[str, Any]:
+        """Version 11 round start (ADRs 0043, 0045): the month's inputs, applied once.
+
+        A re-anchored run first empties both stocks (plan 1.6, RF1). Each
+        country's need and sell amount then follow the month's inputs, and the
+        sell amount enters its sell-only stock. The round's ``production``
+        event records the openings, the inputs and any reset, so the round end
+        and a resumed run read them from the recording. The opening consumable
+        stock is ``_round_opening`` (recorded as ``opening_reserves``); the event
+        records only the opening sell-only stock.
+        """
+        assert isinstance(self.config, RealWorldEpisodeConfig)
+        month = self._month()
+        inputs = self.config.month_inputs
+        removed: dict[str, Any] = {}
+        if self.config.anchoring == "re_anchored":
+            for code, state in self.countries.items():
+                removed[code] = {"reserves": dict(state["reserves"]),
+                                 "sell_stock": dict(state["sell_stock"])}
+                for resource in self._resources:
+                    state["reserves"][resource] = 0
+                    state["sell_stock"][resource] = 0
+        self._round_opening = {
+            code: dict(state["reserves"]) for code, state in self.countries.items()
+        }
+        opening_sell_stock = {
+            code: dict(state["sell_stock"]) for code, state in self.countries.items()
+        }
+        applied: dict[str, dict[str, Any]] = {}
+        for code, state in self.countries.items():
+            applied[code] = {}
+            for resource in self._resources:
+                cell = inputs[code][resource][month]
+                state["needs"][resource] = cell["need"]
+                state["production"][resource] = cell["sell"]
+                state["sell_stock"][resource] += cell["sell"]
+                state["input_labels"][resource] = cell["label"]
+                applied[code][resource] = dict(cell)
+        return {"month": month, "inputs": applied, "opening_sell_stock": opening_sell_stock,
+                **({"reanchored": removed} if removed else {})}
+
+    def _capacity(self, code: str) -> dict[str, Any]:
+        """A country's fixed storage capacity per cell (version 11, ADR 0045)."""
+        assert isinstance(self.config, RealWorldEpisodeConfig)
+        return self.config.capacities[code]
+
+    def _round_inputs_event(self) -> dict[str, Any]:
+        """This round's ``production`` event (version 11 records its inputs there)."""
+        return next(event for event in self._this_round_events() if event["type"] == "production")
 
     def _apply_scenario_events(self, round_number: int) -> None:
         """Apply the already-sampled M4 schedule exactly once at round start."""
@@ -2297,13 +2358,14 @@ class EpisodeController:
             )
             state = deepcopy(self.countries[code])
             try:
-                settle_orders(state, priced)
+                reexported = settle_orders(state, priced)
             except ValueError:
                 raise ModelFailure(
                     "Atomic settlement became infeasible.", model="engine", category="settlement_error"
                 ) from None
             self.countries[code] = state
-            self.events.append({**event, "orders": priced, "skipped": None, "explanation": explanation})
+            self.events.append({**event, "orders": priced, "reexported": reexported,
+                                "skipped": None, "explanation": explanation})
             self.stage = "ready"
             self._persist_checkpoint()
             self._notify_progress()
@@ -2902,6 +2964,15 @@ class EpisodeController:
 
     def _need(self, state: dict[str, Any], resource: str) -> int:
         return int(state["needs"][resource] if self.is_m1 else state["need"])
+
+    def _spare(self, state: dict[str, Any], resource: str) -> int:
+        """What a seller may deliver while keeping its own need in stock."""
+        if self.has_real_world:
+            from .series_rules import spare_stock
+
+            return spare_stock(state, resource)
+        stock = self._stock(state, resource)
+        return min(stock, stock - self._need(state, resource))
 
     def _transfer_stock(self, state: dict[str, Any], resource: str, quantity: int) -> None:
         if self.is_m1:
@@ -3618,8 +3689,7 @@ class EpisodeController:
             or closed
             or buyer == seller
             or buyer_state["credits"] < payment + paid_duty
-            or self._stock(seller_state, resource) - quantity < self._need(seller_state, resource)
-            or self._stock(seller_state, resource) < quantity
+            or quantity > self._spare(seller_state, resource)
         ):
             raise ModelFailure(
                 "Atomic settlement became infeasible.",
@@ -3628,7 +3698,13 @@ class EpisodeController:
             )
         buyer_state["credits"] -= offer["payment"] + paid_duty
         seller_state["credits"] += offer["payment"]
-        self._transfer_stock(seller_state, resource, -quantity)
+        reexported = 0
+        if self.has_real_world:
+            from .series_rules import withdraw
+
+            reexported = withdraw(seller_state, resource, quantity)
+        else:
+            self._transfer_stock(seller_state, resource, -quantity)
         self._transfer_stock(buyer_state, resource, quantity)
         self.events.append(
             {
@@ -3639,7 +3715,10 @@ class EpisodeController:
                 "seller": seller,
                 "payment": offer["payment"],
                 "quantity": offer["quantity"] if self.has_real_world else quantity,
-                **({"volume": quantity, "month": self._month(), "duty": paid_duty}
+                # Version 11: the part of the sale taken from the seller's
+                # consumable stock, its exact re-export (ADR 0043, S2).
+                **({"volume": quantity, "month": self._month(), "duty": paid_duty,
+                    "reexported": reexported}
                    if self.has_real_world else {}),
                 **({"resource": resource} if self.is_m1 else {}),
             }
@@ -3712,7 +3791,23 @@ class EpisodeController:
                 for resource, amount in consumed_map.items():
                     state["reserves"][resource] -= amount
                 discarded: dict[str, int] | None = None
-                if self.has_world_rules:
+                streams: dict[str, Any] = {}
+                if self.has_real_world:
+                    # ADR 0045: fixed capacity per storage cell, sell-only stock first.
+                    from .series_rules import apply_storage
+
+                    discarded, from_sell_only = apply_storage(
+                        state, self._capacity(code), self._resources
+                    )
+                    inputs = self._round_inputs_event()
+                    streams = {
+                        "opening_sell_stock": deepcopy(inputs["opening_sell_stock"][code]),
+                        "discarded_sell_only": from_sell_only,
+                        "closing_sell_stock": deepcopy(state["sell_stock"]),
+                        **({"reanchored": deepcopy(inputs["reanchored"][code])}
+                           if "reanchored" in inputs else {}),
+                    }
+                elif self.has_world_rules:
                     # ADR 0033: after consumption, stock above capacity is an explicit sink.
                     from .world_rules import storage_capacity
 
@@ -3731,6 +3826,7 @@ class EpisodeController:
                     "shortfall": {r: state["needs"][r] - consumed_map[r] for r in consumed_map},
                     **({"discarded": discarded} if discarded is not None else {}),
                     **({"market": self._round_market_flows(code)} if self.has_real_world else {}),
+                    **streams,
                     "closing_reserves": deepcopy(state["reserves"]),
                     "credits": state["credits"],
                 }

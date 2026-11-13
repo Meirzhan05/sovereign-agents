@@ -126,13 +126,16 @@ def revision_observation(
     *,
     storage: bool = False,
     resources: tuple[str, ...] | None = None,
+    capacity: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build one notebook revision request.
 
     ``storage`` (version 9 on) adds the country's own storage capacity and
     the public storage rule, matching its economic observations (ADR 0033).
     ``resources`` (version 11 only) shows own facts and evidence in real
-    units, without the M4 reserve objective (ADR 0041: w = 0).
+    units, without the M4 reserve objective (ADR 0041: w = 0), with the
+    country's fixed ``capacity`` per storage cell and version 11's storage
+    rule (ADR 0045).
     """
     real_world = resources is not None
     recent = recent_evidence(turns, country, real_world=real_world)
@@ -150,12 +153,15 @@ def revision_observation(
         if fact["evidence_id"] not in available:
             available.append(fact["evidence_id"])
     if resources is not None:
-        from .real_inputs import display_amounts
+        from .real_inputs import STORAGE_RULE as REAL_STORAGE_RULE
+        from .real_inputs import capacity_view, display_amounts
         from .real_inputs import own_state as real_own_state
 
         current_own_facts = {"evidence_id": current_id, **real_own_state(state, resources)}
         if storage:
-            current_own_facts["storage_capacity"] = display_amounts(storage_capacity(state["needs"], resources))
+            if capacity is None:
+                raise ValueError("a version 11 revision needs the country's storage capacity")
+            current_own_facts["storage_capacity"] = capacity_view(capacity)
         own_evidence = [display_amounts(fact) for fact in own_evidence or []]
     else:
         current_own_facts = {"evidence_id": current_id, **own_state(state)}
@@ -177,7 +183,7 @@ def revision_observation(
         "reference_limit": 12,
     }
     if storage:
-        value["storage_rule"] = STORAGE_RULE
+        value["storage_rule"] = REAL_STORAGE_RULE if real_world else STORAGE_RULE
     return value
 
 

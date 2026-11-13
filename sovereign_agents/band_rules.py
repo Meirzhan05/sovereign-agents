@@ -11,8 +11,9 @@ comparator reuses the exact stored forecast vector.
   below; the top is the largest 2019 – April 2022 link to one significant
   figure (computed in the world-inputs file). Lower steps are the top divided
   by 3, 9 and 27, rounded half-even to a whole traded unit.
-- **Legality:** the buyer can pay, with any duty, and the seller's stock after
-  the sale still covers its own protected need. A pair closed by the access
+- **Legality:** the buyer can pay, with any duty, and the seller can deliver
+  from its sell-only stock plus any consumable stock above its own protected
+  need (ADR 0043, S2). A pair closed by the access
   table (ADR 0042) offers no cell; a tariff adds a duty the importer pays on
   top of the payment (T-a, a sink), shown on the cell.
 - **F2 forecasts (Decision 5):** one probability per partner, direction and
@@ -34,6 +35,7 @@ from typing import Any
 
 from .m1_rules import selection_reference
 from .real_units import payment_thousand_usd, stock_volume, units, value_thousand_usd
+from .series_rules import spare_stock
 
 # Percent of the reference price at each band point (ADR 0041 Decision 3).
 BAND_PERCENTS = (70, 85, 100, 115, 130)
@@ -247,8 +249,7 @@ def terms_feasible(state: Mapping[str, Any], terms: Mapping[str, Any], actor: st
     """Own feasibility of a party to the terms: buyer pays (with any duty), seller keeps its need."""
     if terms["buyer"] == actor:
         return int(state["credits"]) >= int(terms["payment"]) + int(terms.get("duty", 0))
-    series = terms["resource"]
-    return int(state["reserves"][series]) - int(terms["volume"]) >= int(state["needs"][series])
+    return int(terms["volume"]) <= spare_stock(state, terms["resource"])
 
 
 def terms_payoff(
@@ -282,14 +283,16 @@ def legal_cells(
 ) -> dict[str, dict[str, Any]]:
     """The legal menu of one commodity slot, HOLD included, sorted by ID.
 
-    Uses only the actor's own state: credits in $ thousand, ``reserves`` and
-    ``needs`` in stored units, and its own pairs in the access table.
+    Uses only the actor's own state: credits in $ thousand, ``reserves``,
+    ``sell_stock`` and ``needs`` in stored units, and its own pairs in the
+    access table.
     """
     series = band.series
     credits = int(own_state["credits"])
     stock = int(own_state["reserves"][series])
     need = int(own_state["needs"][series])
     gap = max(0, need - stock)
+    spare = spare_stock(own_state, series)
     cells: dict[str, dict[str, Any]] = {"HOLD": {"action_id": "HOLD", "payoff": 0.0}}
     for partner in partners:
         if partner == actor:
@@ -309,7 +312,7 @@ def legal_cells(
                     paid_duty = duty(payment, rate)
                     if direction == "BUY" and credits < payment + paid_duty:
                         continue
-                    if direction == "SELL" and stock - volume < need:
+                    if direction == "SELL" and volume > spare:
                         continue
                     payoff = (
                         buyer_payoff(band, volume, payment + paid_duty, gap, market)

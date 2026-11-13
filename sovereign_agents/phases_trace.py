@@ -454,7 +454,8 @@ def _check_invariants(snapshot: dict[str, Any], config: M4PhasesEpisodeConfig) -
             != initial + flows["received"] - flows["paid"] - flows["duties"]):
         _fail("credits are not conserved")
     for state in countries.values():
-        if state["credits"] < 0 or any(value < 0 for value in state["reserves"].values()):
+        stocks = [*state["reserves"].values(), *state.get("sell_stock", {}).values()]
+        if state["credits"] < 0 or any(value < 0 for value in stocks):
             _fail("a balance is negative")
 
 

@@ -10,6 +10,7 @@ from .evaluation import measure
 from .versions import (
     M4_SCHEMA_VERSIONS,
     PHASE_SCHEMA_VERSIONS,
+    REAL_WORLD_SCHEMA_VERSIONS,
     ROUND_FEEDBACK_SCHEMA_VERSIONS,
     WORLD_SCHEMA_VERSIONS,
 )
@@ -52,6 +53,14 @@ def build_facts(
         return _build_facts(snapshot, original, digest, development=True)
     if snapshot["schema_version"] == 4:
         return _build_facts(snapshot, original, digest, development=True, negotiating=True)
+    if snapshot["schema_version"] in REAL_WORLD_SCHEMA_VERSIONS:
+        # This contract rebuilds food and energy states with one stock each.
+        # Version 11 (real series, sell-only stock, world market) needs its own
+        # fact contract, which arrives with the version 11 reports.
+        raise ValueError(
+            "Reports for version 11 recordings are not built yet; "
+            "their commodities and two stocks need their own fact contract."
+        )
     if snapshot["schema_version"] in M4_SCHEMA_VERSIONS:
         from .report_m4 import add_notebook_evidence
 
@@ -586,8 +595,9 @@ def _build_facts(
         country_consumption = [record["consumption"][code] for record in consumed_rounds]
         fulfillment = {
             resource: (
-                sum(row["consumed"][resource] for row in country_consumption)
-                / sum(row["needs"][resource] for row in country_consumption)
+                (sum(row["consumed"][resource] for row in country_consumption) / total
+                 if (total := sum(row["needs"][resource] for row in country_consumption))
+                 else None)
                 if current_m4
                 else fmean(
                     row["consumed"][resource] / row["needs"][resource]
@@ -608,10 +618,8 @@ def _build_facts(
                 for resource in resources
             },
             "fulfillment": fulfillment,
-            "overall_fulfillment": fmean(
-                value for value in fulfillment.values() if value is not None
-            )
-            if country_consumption
+            "overall_fulfillment": fmean(defined)
+            if (defined := [value for value in fulfillment.values() if value is not None])
             else None,
             "country_round_count": len(country_consumption),
             **(

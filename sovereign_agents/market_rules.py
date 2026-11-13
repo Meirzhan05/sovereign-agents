@@ -31,6 +31,7 @@ from typing import Any
 
 from .band_rules import SeriesBand, duty, round_half_even
 from .real_units import check_month
+from .series_rules import spare_stock, withdraw
 
 WORLD = "W"
 MARKET_POLICY = "passive_world_market"
@@ -284,12 +285,12 @@ def max_buy_steps(band: SeriesBand, terms: MarketTerms, credits: int) -> int:
     return low
 
 
-def max_sell_steps(band: SeriesBand, terms: MarketTerms, stock: int, need: int) -> int:
-    """Largest sale that keeps the seller's own need in stock, within any limit."""
+def max_sell_steps(band: SeriesBand, terms: MarketTerms, spare: int) -> int:
+    """Largest sale from the seller's spare stock (``series_rules.spare_stock``), within any limit."""
     if terms.sell_cents is None:
         return 0
     per_step = band.volume(terms.step_quantity)
-    room = max(0, stock - need)
+    room = max(0, spare)
     if terms.sell_limit is not None:
         room = min(room, terms.sell_limit)
     return min(room // per_step, MAX_ORDER_STEPS)
@@ -301,7 +302,7 @@ def order_bounds(
     series = band.series
     return (
         max_buy_steps(band, terms, int(state["credits"])),
-        max_sell_steps(band, terms, int(state["reserves"][series]), int(state["needs"][series])),
+        max_sell_steps(band, terms, spare_stock(state, series)),
     )
 
 
@@ -368,18 +369,24 @@ def validate_orders(
     return priced
 
 
-def settle_orders(state: dict[str, Any], orders: Iterable[Mapping[str, Any]]) -> None:
-    """Apply validated orders to one country's own state (the market is the counterparty)."""
+def settle_orders(state: dict[str, Any], orders: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    """Apply validated orders to one country's own state (the market is the counterparty).
+
+    Returns, per sold series, the volume taken from the consumable stock: the
+    exact re-export (ADR 0043, S2).
+    """
+    reexported: dict[str, int] = {}
     for order in orders:
         series = order["series"]
         if order["side"] == "BUY":
             state["credits"] -= int(order["payment"]) + int(order["duty"])
             state["reserves"][series] += int(order["volume"])
         else:
-            state["reserves"][series] -= int(order["volume"])
+            reexported[series] = withdraw(state, series, int(order["volume"]))
             state["credits"] += int(order["payment"])
         if state["credits"] < 0 or state["reserves"][series] < 0:
             raise ValueError("market settlement would make a balance negative")
+    return reexported
 
 
 def buy_capacity(band: SeriesBand, terms: MarketTerms, buy_steps: int) -> int:

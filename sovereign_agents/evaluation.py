@@ -123,6 +123,11 @@ def _measure_v1(snapshot: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _change(after: float | None, before: float | None) -> float | None:
+    """A window difference; undefined when either side is (a zero total need, version 11)."""
+    return None if after is None or before is None else after - before
+
+
 def _resources(snapshot: dict[str, Any]) -> tuple[str, ...]:
     """Traded series of a recording: the real series from version 11 on."""
     if snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS:
@@ -172,6 +177,8 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
                     round_need,
                     sum(
                         state["produced"][resource] + state["opening_reserves"][resource]
+                        # Version 11: unsold supply carried in sell-only stock (ADR 0043).
+                        + state.get("opening_sell_stock", {}).get(resource, 0)
                         # Version 11: what the world market could have supplied (ADR 0042).
                         + state.get("market", {}).get("available", {}).get(resource, 0)
                         for state in states
@@ -181,10 +188,12 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
         return result
 
     def outcome_summary(states: list[dict[str, Any]]) -> dict[str, Any]:
+        # Version 11's needs follow real imports (ADR 0043), so a country may
+        # need none of a series: its fulfillment there is undefined (None).
         fulfillment = {
             resource: (
-                sum(state["consumed"][resource] for state in states)
-                / sum(state["needs"][resource] for state in states)
+                (sum(state["consumed"][resource] for state in states) / total
+                 if (total := sum(state["needs"][resource] for state in states)) else None)
                 if current_m4
                 else fmean(
                     min(1.0, state["consumed"][resource] / state["needs"][resource])
@@ -195,13 +204,10 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
             else None
             for resource in resources
         }
+        defined = [value for value in fulfillment.values() if value is not None]
         return {
             "fulfillment": fulfillment,
-            "overall_fulfillment": fmean(
-                value for value in fulfillment.values() if value is not None
-            )
-            if states
-            else None,
+            "overall_fulfillment": fmean(defined) if defined else None,
             "shortages": {
                 resource: sum(state["shortfall"][resource] for state in states)
                 for resource in resources
@@ -305,11 +311,8 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
             if world_rules:
                 bound = needs_met_upper_bound(records)
                 result["needs_met_upper_bound"] = bound
-                result["overall_needs_met_upper_bound"] = (
-                    fmean(value for value in bound.values() if value is not None)
-                    if records
-                    else None
-                )
+                bounded = [value for value in bound.values() if value is not None]
+                result["overall_needs_met_upper_bound"] = fmean(bounded) if bounded else None
                 result["upper_bound_gap"] = {
                     resource: bound[resource] - result["fulfillment"][resource]
                     if bound[resource] is not None and result["fulfillment"][resource] is not None
@@ -344,21 +347,24 @@ def _measure_m1(snapshot: dict[str, Any]) -> dict[str, Any]:
         else window(set(), require_full=current_m4)
     )
     overall_change = None
-    resource_change = {resource: None for resource in resources}
+    resource_change: dict[str, float | None] = {resource: None for resource in resources}
     forecast_change = None
     joint_status = "unavailable"
     if total >= 8 and (early["completed_rounds"] < 4 or late["completed_rounds"] < 4):
         joint_status = "incomplete"
     elif total >= 8:
-        overall_change = late["overall_fulfillment"] - early["overall_fulfillment"]
+        overall_change = _change(late["overall_fulfillment"], early["overall_fulfillment"])
         resource_change = {
-            resource: late["fulfillment"][resource] - early["fulfillment"][resource]
+            resource: _change(late["fulfillment"][resource], early["fulfillment"][resource])
             for resource in resources
         }
         if early["forecast_count"] and late["forecast_count"]:
             forecast_change = early["forecast_error"] - late["forecast_error"]
             if snapshot["status"] != "complete" or completed != set(range(1, total + 1)):
                 joint_status = "incomplete"
+            elif overall_change is None:
+                # Version 11: no country needed anything in a window.
+                joint_status = "unavailable"
             else:
                 joint_status = "met" if overall_change > 0 and forecast_change > 0 else "unmet"
     result = {
@@ -407,15 +413,19 @@ def _phase_diagnostics(snapshot: dict[str, Any]) -> dict[str, Any]:
     Skipped slots are counted and excluded from forecast and gap measures. The
     cross-commodity split gives, per completed round, country and commodity,
     the credits paid and received in settled trades and the need left unmet at
-    round end. ``reexport_upper_bound`` is ``min(bought, sold)`` per country,
-    round and commodity: an upper bound on re-exported units, since a country
-    that bought and sold in one round may have sold its own stock. From version
-    11 the units are stored volumes, the unit of the unmet need.
+    round end. ``reexport_upper_bound`` (versions before 11) is ``min(bought,
+    sold)`` per country, round and commodity: an upper bound on re-exported
+    units, since a country that bought and sold in one round may have sold its
+    own stock. Version 11 keeps its own supply in a separate sell-only stock
+    (ADR 0043, S2), so every sale records the volume it took from the
+    consumable stock, and ``reexports`` gives those exact volumes, in stored
+    units (the unit of the unmet need), from trades and market sales.
     """
     turns = snapshot.get("turns", [])
     # Version 11 compares in stored units (crude kb, not the traded kb/d rate),
     # the unit of the unmet need.
-    amount = "volume" if snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS else "quantity"
+    real_world = snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS
+    amount = "volume" if real_world else "quantity"
     skipped: dict[str, int] = {}
     slots = {"trade": 0, "domestic": 0, "skipped": 0}
     for turn in turns:
@@ -462,9 +472,17 @@ def _phase_diagnostics(snapshot: dict[str, Any]) -> dict[str, Any]:
                 )
                 split.append({"round": number, "country": code, "commodity": resource,
                               **entry, "unmet_need": unmet})
-                if entry["bought"] and entry["sold"]:
+                if not real_world and entry["bought"] and entry["sold"]:
                     reexports.append({"round": number, "country": code, "commodity": resource,
                                       "units_upper_bound": min(entry["bought"], entry["sold"])})
+    if real_world:
+        return {
+            "slot_counts": slots,
+            "skipped_by_reason": dict(sorted(skipped.items())),
+            "cross_commodity_split": split,
+            "reexports": _exact_reexports(snapshot),
+            "basis": "Descriptive only. Skipped slots are excluded from forecast and gap measures.",
+        }
     return {
         "slot_counts": slots,
         "skipped_by_reason": dict(sorted(skipped.items())),
@@ -472,6 +490,29 @@ def _phase_diagnostics(snapshot: dict[str, Any]) -> dict[str, Any]:
         "reexport_upper_bound": reexports,
         "basis": "Descriptive only. Skipped slots are excluded from forecast and gap measures.",
     }
+
+
+def _exact_reexports(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+    """Version 11: stored volume each country sold from its consumable stock, per round.
+
+    Settled trades record it on the ``execution`` event and market sales on the
+    ``market`` event; only completed rounds are reported.
+    """
+    completed = {record["round"] for record in snapshot.get("rounds", [])}
+    totals: dict[tuple[int, str, str], int] = {}
+    for event in snapshot.get("events", []):
+        if event.get("round") not in completed:
+            continue
+        if event.get("type") == "execution" and event.get("reexported"):
+            key = (event["round"], event["seller"], event["resource"])
+            totals[key] = totals.get(key, 0) + event["reexported"]
+        elif event.get("type") == "market":
+            for series, volume in (event.get("reexported") or {}).items():
+                if volume:
+                    key = (event["round"], event["country"], series)
+                    totals[key] = totals.get(key, 0) + volume
+    return [{"round": number, "country": code, "commodity": series, "units": units}
+            for (number, code, series), units in sorted(totals.items())]
 
 
 def _adaptation_evidence(
@@ -500,7 +541,9 @@ def _adaptation_evidence(
         ]
         comparison = {
             "overall_improvement": (
-                after["overall_fulfillment"] - before["overall_fulfillment"] if available else None
+                _change(after["overall_fulfillment"], before["overall_fulfillment"])
+                if available
+                else None
             ),
             "forecast_improvement": (
                 before["forecast_error"] - after["forecast_error"]
@@ -508,7 +551,7 @@ def _adaptation_evidence(
                 else None
             ),
             "resource_improvement": {
-                resource: after["fulfillment"][resource] - before["fulfillment"][resource]
+                resource: _change(after["fulfillment"][resource], before["fulfillment"][resource])
                 if available
                 else None
                 for resource in _resources(snapshot)
