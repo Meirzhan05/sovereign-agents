@@ -127,6 +127,7 @@ def revision_observation(
     storage: bool = False,
     resources: tuple[str, ...] | None = None,
     capacity: dict[str, Any] | None = None,
+    public_events: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build one notebook revision request.
 
@@ -135,7 +136,9 @@ def revision_observation(
     ``resources`` (version 11 only) shows own facts and evidence in real
     units, without the M4 reserve objective (ADR 0041: w = 0), with the
     country's fixed ``capacity`` per storage cell and version 11's storage
-    rule (ADR 0045).
+    rule (ADR 0045). ``public_events`` (version 11 with event texts) is the
+    round's "Public events" block, shown in every request of the round
+    (ADR 0044 Decision 2).
     """
     real_world = resources is not None
     recent = recent_evidence(turns, country, real_world=real_world)
@@ -184,6 +187,8 @@ def revision_observation(
     }
     if storage:
         value["storage_rule"] = REAL_STORAGE_RULE if real_world else STORAGE_RULE
+    if public_events is not None:
+        value["public_events"] = deepcopy(public_events)
     return value
 
 

@@ -895,6 +895,33 @@ extend it:
 - `--pages DIR` also checks every excerpt against page texts saved as `DIR/<key>.txt`.
 - `--scan PATH ...` runs TM1's scan of other 2026 text: `.py`, `.md`, `.json`, `.yaml`,
   `.txt` and similar files, for holdout phrases and years 2025–2030.
+- `--window` validates the development window's file instead (below).
+
+### The development window's texts
+
+`development_event_texts.json` (`development-event-texts-1`, a draft) holds the texts for
+the development window's dated access rows (ADR 0043 and ADR 0044, Decision 6). It lists
+its own events, because the holdout event table covers 2025–2026 only. It has one text:
+
+- **D1:** Executive Order 14066 as printed in the Federal Register of March 10, 2022,
+  which bans US imports of Russian crude oil, LNG and coal. It is shown from 2022-03,
+  the month its access row closes Russia's crude and LNG to the United States. The world
+  inputs builder labels that row with `events: ["D1"]`.
+
+The same template and checks apply, plus two: every month is before 2025, and no text
+names a year from 2025 on. D1 has no quote: the order's only provision that states the
+measure is a list item inside a sentence too long for the 60-word limit. That is an owner
+decision, listed in `deviations_pending`. D1 is not frozen yet; as for the holdout file, the
+owner freezes it and no second reader checks it (decision A6).
+
+### The run entry
+
+`run_entry(path, window=...)` validates a file and returns what a version 11
+configuration carries as `event_texts`: the file's version and sha256 (read from the same
+bytes), whether the owner froze it, and only the model-visible fields
+of each text (`event_id`, `version`, `shown_from`, `text`, `one_line`). The engine
+(`sovereign_agents/event_notices.py`) applies ADR 0044's timing to it and refuses an
+entry that is not frozen for any run month from 2025 on.
 
 ## The primary comparator (stage 1)
 

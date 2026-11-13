@@ -1181,6 +1181,11 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
     test world's provisional values from the country profiles (``needs`` and
     ``production``, read as the monthly need and sell amount).
     ``anchoring`` chooses a free-running or a re-anchored run (plan 1.6).
+
+    ADR 0044: ``event_texts`` carries the model-visible fields of one event-text
+    file with its version and sha256 (``tradeflows.event_texts.run_entry``);
+    ``None`` shows no public events. ``event_notices`` validates it and refuses an
+    unfrozen file for any run month from 2025 on.
     """
 
     countries: tuple[M1CountryConfig, ...] = field(default_factory=lambda: DEFAULT_V11_COUNTRIES)
@@ -1204,6 +1209,7 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
     series_inputs: Mapping[str, Any] | None = None
     storage_capacity: Mapping[str, Any] | None = None
     anchoring: str = "free_running"
+    event_texts: Mapping[str, Any] | None = None
 
     RESOURCE_NAMES: ClassVar[tuple[str, ...]] = RealCountryConfig.RESOURCE_NAMES
     # ADR 0041: at most 60 menu cells per direction per slot, five series.
@@ -1269,6 +1275,12 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
             object.__setattr__(self, "storage_capacity", validate_storage(self.storage_capacity, codes))
         if self.anchoring not in ANCHORING_MODES:
             raise ValueError(f"anchoring must be one of {ANCHORING_MODES}")
+        if self.event_texts is not None:
+            from .event_notices import validate_event_texts
+
+            object.__setattr__(self, "event_texts", validate_event_texts(
+                self.event_texts, month_range(self.start_month, self.rounds)
+            ))
 
     def _validate_world_roles(self) -> None:
         """Version 11 keeps the four countries in order; quantities come from
@@ -1344,6 +1356,7 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
             "storage_capacity": (
                 None if self.storage_capacity is None else deepcopy(self.storage_capacity)
             ),
+            "event_texts": None if self.event_texts is None else deepcopy(self.event_texts),
         }
 
     @classmethod
@@ -1381,6 +1394,7 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
                 series_inputs=value["series_inputs"],
                 storage_capacity=value["storage_capacity"],
                 anchoring=value["anchoring"],
+                event_texts=value["event_texts"],
             )
         except (KeyError, TypeError) as error:
             raise ValueError(f"version 11 configuration is incomplete: {error}") from None

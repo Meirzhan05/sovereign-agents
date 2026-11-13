@@ -527,7 +527,9 @@ class LegalText:
     """A legal text the access table relies on, saved with a sidecar.
 
     ``phrase`` must appear in the saved text (whitespace normalized) for the row to be
-    built; ``from_month`` is the first month it binds.
+    built; ``from_month`` is the first month it binds. ``events`` names the window
+    event whose text announces a dated row (``development_event_texts.json``, ADR 0044
+    Decision 6); a row in force at the first warm-up month is base access and has none.
     """
 
     key: str
@@ -540,6 +542,7 @@ class LegalText:
     importer: str
     series: tuple[str, ...]
     from_month: str
+    events: tuple[str, ...] = ()
 
 
 def legal_texts(window: Window) -> list[LegalText]:
@@ -576,6 +579,7 @@ def legal_texts(window: Window) -> list[LegalText]:
             "USA",
             (CRUDE, LNG),
             "2022-03",
+            ("D1",),
         ),
     ]
 
@@ -625,7 +629,8 @@ def legal_rules(window: Window, sources: Sources) -> list[Rule]:
             origin = "in_force" if text.from_month <= window.warmup[0] else "dated"
             rules.append(
                 Rule(text.key, origin, text.exporter, text.importer, series, "closed", None,
-                     REPORTED, source, "", max(text.from_month, window.rounds[0]))
+                     REPORTED, source, "", max(text.from_month, window.rounds[0]),
+                     events=text.events if origin == "dated" else ())
             )  # fmt: skip
     return rules
 

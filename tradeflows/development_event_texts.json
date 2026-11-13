@@ -1,0 +1,113 @@
+{
+ "file_version": "development-event-texts-1",
+ "status": "Draft (ADR 0044 Decision 6). Not frozen: the owner freezes the file; no second reader checks the texts (stage-2 decision A6, November 12, 2026).",
+ "written": "2026-11-12",
+ "window": "development (warm-up 2021-07 - 2021-12, run 2022-01 - 2022-04)",
+ "rules": [
+  "ADR 0043 Decision 6 and ADR 0044 Decision 6: each dated access row of the window gets a text from its row's page, from its information month, with the holdout template and checks (tradeflows.event_texts).",
+  "A window text states only facts from before 2025, so TM1's text rule is met by construction.",
+  "Rows in force at the window's first warm-up month (31 CFR 560.201) are the base access table, not events, and have no text."
+ ],
+ "form": "As the holdout file: tradeflows/event_texts.py render_part, render_text, render_one_line, at most 60 words.",
+ "researcher_only_fields": [
+  "parts",
+  "quote",
+  "quote_missing",
+  "sources",
+  "excerpts",
+  "reader_notes"
+ ],
+ "frozen": null,
+ "deviations_pending": [
+  "D1 v1: owner-pending: the order's only provision that states the measure, section 1(a)(i), is a list item ending in a semicolon inside one sentence that runs through clause (iii) and is too long to fit within 60 words with the needed fields; its other whole sentences are the preamble, general provisions and definitions, none of which states the measure"
+ ],
+ "deviations_accepted": [],
+ "not_shown": [],
+ "events": [
+  {
+   "event_id": "D1",
+   "information_month": "2022-03",
+   "rule_month": "2022-03",
+   "legal_text": "us_russia_energy_import_ban",
+   "sources": [
+    "https://www.federalregister.gov/documents/2022/03/10/2022-05232/prohibiting-certain-imports-and-new-investments-with-respect-to-continued-russian-federation-efforts"
+   ],
+   "source_published": [
+    "2022-03-10"
+   ]
+  }
+ ],
+ "texts": [
+  {
+   "event_id": "D1",
+   "version": 1,
+   "shown_from": "2022-03",
+   "text": "March 10, 2022, US Federal Register: the President of the United States announced an import ban on crude oil, petroleum, petroleum fuels, liquefied natural gas and coal (importation into the United States of products of Russian Federation origin).",
+   "one_line": "March 10, 2022: the President of the United States, an import ban on crude oil, petroleum, petroleum fuels, liquefied natural gas and coal.",
+   "parts": [
+    {
+     "page_key": "D1_0",
+     "date": "2022-03-10",
+     "source": "US Federal Register",
+     "actor": "the President of the United States",
+     "verb": "announced",
+     "measure": "import ban",
+     "commodities": [
+      "crude oil",
+      "petroleum",
+      "petroleum fuels",
+      "liquefied natural gas",
+      "coal"
+     ],
+     "terms": "importation into the United States of products of Russian Federation origin",
+     "effective": null
+    }
+   ],
+   "quote": null,
+   "quote_missing": "owner-pending: the order's only provision that states the measure, section 1(a)(i), is a list item ending in a semicolon inside one sentence that runs through clause (iii) and is too long to fit within 60 words with the needed fields; its other whole sentences are the preamble, general provisions and definitions, none of which states the measure",
+   "sources": [
+    {
+     "key": "D1_0",
+     "url": "https://www.federalregister.gov/documents/2022/03/10/2022-05232/prohibiting-certain-imports-and-new-investments-with-respect-to-continued-russian-federation-efforts",
+     "published": "2022-03-10",
+     "read_from": "https://www.federalregister.gov/documents/full_text/text/2022/03/10/2022-05232.txt",
+     "copy": "saved page text (world inputs legal texts, raw/world_inputs/legal/fr_2022-05232_eo14066.txt)",
+     "accessed": "2026-11-10",
+     "sha256": "38fc9ca40168ef7f404b4a4be8e6b514a6f5a0f4fb503c32924e7e32c8453122",
+     "language": "en"
+    }
+   ],
+   "excerpts": [
+    {
+     "key": "D1_0",
+     "quote": "[Federal Register Volume 87, Number 47 (Thursday, March 10, 2022)]"
+    },
+    {
+     "key": "D1_0",
+     "quote": "Executive Order 14066 of March 8, 2022"
+    },
+    {
+     "key": "D1_0",
+     "quote": "President of the United States"
+    },
+    {
+     "key": "D1_0",
+     "quote": "Section 1. (a) The following are prohibited:"
+    },
+    {
+     "key": "D1_0",
+     "quote": "(i) the importation into the United States of the following products of"
+    },
+    {
+     "key": "D1_0",
+     "quote": "Russian Federation origin: crude oil; petroleum; petroleum fuels, oils, and"
+    },
+    {
+     "key": "D1_0",
+     "quote": "products of their distillation; liquefied natural gas; coal; and coal"
+    }
+   ],
+   "reader_notes": "One part, from the order as printed in the Federal Register of March 10, 2022 (the page date; the order is dated March 8). The page states no separate effective date, so none is given. Clauses (ii) and (iii), on new investment and facilitation, are left out: the simulation has no investment. Coal is named because the page names it, although the simulation does not trade coal. The engine closes Russia's crude and LNG to the United States from 2022-03 (world inputs, legal text us_russia_energy_import_ban)."
+  }
+ ]
+}

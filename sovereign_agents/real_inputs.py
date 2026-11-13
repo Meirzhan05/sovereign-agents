@@ -1,7 +1,8 @@
 """Allowlisted model inputs of configuration version 11 (ADR 0041).
 
 Every observation is built fresh from the actor's own state, the public band
-of the slot and the actor's own history. Quantities are shown in display
+of the slot, the actor's own history and, when the configuration carries event
+texts, the round's public events (ADR 0044). Quantities are shown in display
 units (kb, bcm, kt), prices in dollars and money in million dollars. No
 precomputed payoff appears in any request (ADR 0041 "Prompt size").
 """
@@ -13,6 +14,7 @@ from typing import Any
 
 from .band_rules import BAND_PERCENTS, DIRECTIONS, SeriesBand, point_label, size_label
 from .contracts import Stage
+from .event_notices import EVENTS_RULE, public_events
 from .real_units import UNITS, display_quantity, dollars, million_usd, units
 from .series_rules import ESTIMATE_LABELS, STORAGE_CELLS
 
@@ -185,6 +187,7 @@ def rules(config: Any, resources: tuple[str, ...]) -> dict[str, Any]:
         "monthly_series": SERIES_RULE,
         "sell_only_stock": STREAMS_RULE,
         "storage": STORAGE_RULE,
+        **({"public_events": EVENTS_RULE} if config.event_texts is not None else {}),
     }
 
 
@@ -220,9 +223,16 @@ def base_observation(
         "own_state": {**own_state(state, resources),
                       "storage_capacity": capacity_view(config.capacities[actor])},
         "rules": rules(config, resources),
+        **_events_block(config, month),
         "history": deepcopy(history[-config.max_history:]),
         **deepcopy(extra),
     }
+
+
+def _events_block(config: Any, month: str) -> dict[str, Any]:
+    """``{"public_events": ...}`` placed after the rules, or nothing (ADR 0044)."""
+    block = public_events(config.event_texts, month)
+    return {} if block is None else {"public_events": block}
 
 
 def forecast_extra(cells: dict[str, dict[str, Any]], band: SeriesBand, keys: list[str]) -> dict[str, Any]:
@@ -385,31 +395,47 @@ def _price(series: str, cents: int | None) -> str:
     return "closed" if cents is None else f"{dollars(cents)} {units(series).price_unit}"
 
 
+def _labeled(entry: dict[str, Any], events: tuple[str, ...]) -> dict[str, Any]:
+    """Add the IDs of the events behind a rule's effect (ADR 0044 Decision 5)."""
+    return {**entry, "events": list(events)} if events else entry
+
+
 def route_view(
-    actor: str, partners: list[str], series: str, closed: Any, market: Any
+    actor: str, partners: list[str], series: str, access: Any, market: Any
 ) -> dict[str, Any]:
     """The actor's own access row for one series (ADR 0042 "Observations").
 
-    ``closed(exporter, importer)`` gives ``(closed, tariff rate)``; ``market``
-    is the actor's own market terms. No other country's access is shown.
+    ``access(exporter, importer)`` gives the pair's ``market_rules.Access``;
+    ``market`` is the actor's own market terms. No other country's access is
+    shown. A closed route, a tariff the actor pays, and its market terms name
+    the events whose texts announced them (ADR 0044 Decision 5).
     """
     closed_routes, tariffs = [], []
     for partner in partners:
         if partner == actor:
             continue
         for direction, exporter, importer in (("BUY", partner, actor), ("SELL", actor, partner)):
-            is_closed, rate = closed(exporter, importer)
-            if is_closed:
-                closed_routes.append({"partner": partner, "direction": direction})
-            elif rate and direction == "BUY":
-                tariffs.append({"partner": partner, "rate": str(rate)})
+            found = access(exporter, importer)
+            if found.closed:
+                closed_routes.append(
+                    _labeled({"partner": partner, "direction": direction}, found.events)
+                )
+            elif found.tariff_rate and direction == "BUY":
+                tariffs.append(
+                    _labeled({"partner": partner, "rate": str(found.tariff_rate)}, found.events)
+                )
+    prices: dict[str, Any] = {
+        "buy": _price(series, market.buy_cents),
+        "sell": _price(series, market.sell_cents),
+        **({"tariff_on_market_purchases": str(market.tariff_rate)} if market.tariff_rate else {}),
+    }
+    if market.buy_events:
+        prices["buy_events"] = list(market.buy_events)
+    if market.sell_events:
+        prices["sell_events"] = list(market.sell_events)
     return {
         "own_routes": {"commodity": series, "closed": closed_routes, "tariffs_you_pay": tariffs},
-        "own_market_prices": {
-            "buy": _price(series, market.buy_cents),
-            "sell": _price(series, market.sell_cents),
-            **({"tariff_on_market_purchases": str(market.tariff_rate)} if market.tariff_rate else {}),
-        },
+        "own_market_prices": prices,
     }
 
 
@@ -441,6 +467,10 @@ def market_rows(
             row["buy_limit"] = display_quantity(series, own.buy_limit)
         if own.sell_limit is not None:
             row["sell_limit"] = display_quantity(series, own.sell_limit)
+        if own.buy_events:
+            row["buy_events"] = list(own.buy_events)
+        if own.sell_events:
+            row["sell_events"] = list(own.sell_events)
         rows.append(row)
     return rows
 

@@ -3,6 +3,7 @@
     uv run python -m tradeflows.event_texts                     # validate, phrase scan, summary
     uv run python -m tradeflows.event_texts --pages DIR         # also check excerpts on pages
     uv run python -m tradeflows.event_texts --scan PATH [PATH]  # TM1 scan of other 2026 texts
+    uv run python -m tradeflows.event_texts --window            # the development window's file
 
 Holdout plan 3.7, ADR 0036 and ADR 0044 (accepted November 7, 2026)
 fix the rules:
@@ -46,13 +47,24 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from tradeflows.events import EVENTS_FILE, Event, load_events, table_identity
 from tradeflows.snapshot import sha256_hex
 
 EVENT_TEXTS_FILE = Path(__file__).with_name("holdout_event_texts.json")
 FILE_VERSION = "holdout-event-texts-4"
+# ADR 0043 Decision 6 and ADR 0044 Decision 6: the development window's dated rows get
+# texts with the same template and checks, in their own file. Its events are listed in
+# the file itself (the holdout event table covers 2025-2026 only).
+DEVELOPMENT_TEXTS_FILE = Path(__file__).with_name("development_event_texts.json")
+DEVELOPMENT_FILE_VERSION = "development-event-texts-1"
+# A window text states only facts from before the training cutoff (TM1's text rule is
+# met by construction), so its months end before this one.
+WINDOW_TEXTS_END = "2025-01"
+# The only fields a run's configuration carries (``run_entry``); all others are
+# researcher-only (``researcher_only_fields`` in the holdout file).
+MODEL_FIELDS = ("event_id", "version", "shown_from", "text", "one_line")
 MAX_WORDS = 60  # ADR 0044, Decision 3
 FULL_ROUNDS = 2  # ADR 0044, Decision 2: the full text in its month and the next
 RECENT_ROUNDS = 6  # then the one-line entry for six more rounds
@@ -87,8 +99,10 @@ VERBS = ("announced", "reported")
 # recorded in the file's ``deviations_pending`` while open (``owner-pending: ``) and in
 # ``deviations_accepted`` once the owner accepts the text without a quote
 # (``owner-accepted: ``, a recorded deviation from ADR 0044).
-DEVIATION_LISTS = {"owner-pending: ": "deviations_pending",
-                   "owner-accepted: ": "deviations_accepted"}
+DEVIATION_LISTS = {
+    "owner-pending: ": "deviations_pending",
+    "owner-accepted: ": "deviations_accepted",
+}
 CHINESE_ONLY = "chinese page, no official English version for that date"
 
 V1_PHRASE_MONTHS: dict[str, str] = {
@@ -218,6 +232,37 @@ class EventTextError(ValueError):
     def __init__(self, problems: list[str]) -> None:
         super().__init__("\n".join(problems))
         self.problems = problems
+
+
+class TextEvent(Protocol):
+    """What a text's checks need from its event: the holdout table's ``Event`` or a
+    development window's ``WindowEvent``."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def information_month(self) -> str: ...
+    @property
+    def sources(self) -> tuple[str, ...]: ...
+    @property
+    def source_published(self) -> tuple[str, ...]: ...
+
+
+@dataclass(frozen=True)
+class WindowEvent:
+    """A dated row of a pre-2025 window (ADR 0043 Decision 6), listed in its text file.
+
+    ``rule_month`` is the month its access row binds; the text informs no later
+    (ADR 0036 rule 6). ``legal_text`` names the world-inputs builder's legal text
+    (``tradeflows.world_inputs.legal_texts``) whose row the event labels.
+    """
+
+    id: str
+    information_month: str
+    rule_month: str
+    legal_text: str
+    sources: tuple[str, ...]
+    source_published: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -476,7 +521,9 @@ def _check_parts(
 
 
 def _check_text(
-    entry: dict[str, Any], event: Event | None, problems: list[str],
+    entry: dict[str, Any],
+    event: TextEvent | None,
+    problems: list[str],
     deviations: dict[str, set[str]],
 ) -> None:
     label = f"{entry.get('event_id')} v{entry.get('version')}"
@@ -557,8 +604,10 @@ def _check_text(
         elif prefix := next((p for p in DEVIATION_LISTS if reason.startswith(p)), None):
             deviations[DEVIATION_LISTS[prefix]].add(f"{label}: {reason}")
         else:
-            problem(f"quote_missing must be {CHINESE_ONLY!r} or start with one of "
-                    f"{', '.join(repr(p) for p in DEVIATION_LISTS)}")
+            problem(
+                f"quote_missing must be {CHINESE_ONLY!r} or start with one of "
+                f"{', '.join(repr(p) for p in DEVIATION_LISTS)}"
+            )
     evidence = " ".join(e.get("quote", "") for e in excerpts)
     missing = sorted(numeral_values(text) - numeral_values(evidence))
     if missing:
@@ -585,7 +634,19 @@ def validate(
         problems.append(f"file_version is {payload.get('file_version')!r}, not {FILE_VERSION!r}")
     if payload.get("event_table") != table_identity(events_path):
         problems.append("the event table changed since the texts were written (event_table)")
-    by_id = {e.id: e for e in events}
+    _check_texts(payload, events, phrases, problems)
+    return problems
+
+
+def _check_texts(
+    payload: dict[str, Any],
+    events: list[Event] | list[WindowEvent],
+    phrases: list[Phrase] | None,
+    problems: list[str],
+) -> None:
+    """The checks shared by the holdout and window files: each text, the quote
+    deviations, coverage and versions, the frozen flag and the phrase scan."""
+    by_id: dict[str, TextEvent] = {e.id: e for e in events}
     versions: dict[str, list[dict[str, Any]]] = {}
     deviations: dict[str, set[str]] = {name: set() for name in DEVIATION_LISTS.values()}
     for entry in payload["texts"]:
@@ -636,6 +697,88 @@ def validate(
                 f"{result.event_id} v{result.version}: phrase {leak.text!r} first public "
                 f"{leak.first_month}, after the text is shown ({result.shown_from})"
             )
+
+
+def window_events(payload: dict[str, Any]) -> tuple[list[WindowEvent], list[str]]:
+    """The events a window file lists, and every problem with them."""
+    problems: list[str] = []
+    found: list[WindowEvent] = []
+    raw = payload.get("events")
+    if not isinstance(raw, list) or not raw:
+        return [], ["a window file lists its events in a non-empty 'events' list"]
+    names = {
+        "event_id",
+        "information_month",
+        "rule_month",
+        "legal_text",
+        "sources",
+        "source_published",
+    }
+    for item in raw:
+        if not isinstance(item, dict) or set(item) != names:
+            problems.append(f"a window event has exactly the fields {sorted(names)}")
+            continue
+        label = f"{item['event_id']}"
+        months = (item["information_month"], item["rule_month"])
+        if not all(isinstance(m, str) and _MONTH.fullmatch(m) for m in months):
+            problems.append(f"{label}: information_month and rule_month must be YYYY-MM")
+            continue
+        if item["information_month"] > item["rule_month"]:
+            problems.append(f"{label}: its rule binds before its text informs (ADR 0036 rule 6)")
+        if item["rule_month"] >= WINDOW_TEXTS_END:
+            problems.append(f"{label}: a window event binds before {WINDOW_TEXTS_END}")
+        sources, published = item["sources"], item["source_published"]
+        if (
+            not isinstance(sources, list)
+            or not isinstance(published, list)
+            or not sources
+            or len(sources) != len(published)
+        ):
+            problems.append(f"{label}: sources and source_published are equal non-empty lists")
+            continue
+        if any(day[:7] > item["information_month"] for day in published):
+            problems.append(f"{label}: a source is published after its information month")
+        if not isinstance(item["legal_text"], str) or not item["legal_text"]:
+            problems.append(f"{label}: legal_text names the builder's legal text")
+        found.append(
+            WindowEvent(
+                item["event_id"],
+                item["information_month"],
+                item["rule_month"],
+                item["legal_text"],
+                tuple(sources),
+                tuple(published),
+            )
+        )
+    ids = [e.id for e in found]
+    if len(ids) != len(set(ids)):
+        problems.append("window event IDs repeat")
+    return found, problems
+
+
+def validate_window(payload: dict[str, Any], phrases: list[Phrase] | None = None) -> list[str]:
+    """Every problem in a development-window file (ADR 0043 and 0044, Decision 6).
+
+    The same text checks as the holdout file, against the events the file lists,
+    plus: every month before ``WINDOW_TEXTS_END``, and no year from 2025 to 2030
+    in what a model sees.
+    """
+    problems: list[str] = []
+    if payload.get("file_version") != DEVELOPMENT_FILE_VERSION:
+        problems.append(
+            f"file_version is {payload.get('file_version')!r}, not {DEVELOPMENT_FILE_VERSION!r}"
+        )
+    events, found = window_events(payload)
+    problems += found
+    _check_texts(payload, events, phrases, problems)
+    for entry in payload["texts"]:
+        if str(entry.get("shown_from")) >= WINDOW_TEXTS_END:
+            problems.append(
+                f"{entry.get('event_id')}: a window text is shown before {WINDOW_TEXTS_END}"
+            )
+        shown = f"{entry.get('text') or ''} {entry.get('one_line') or ''}"
+        if _YEAR_AFTER_CUTOFF.search(shown):
+            problems.append(f"{entry.get('event_id')}: a window text names a year from 2025 on")
     return problems
 
 
@@ -646,6 +789,47 @@ def load_event_texts(path: Path = EVENT_TEXTS_FILE) -> dict[str, Any]:
     if problems:
         raise EventTextError(problems)
     return payload
+
+
+def load_window_texts(path: Path = DEVELOPMENT_TEXTS_FILE) -> dict[str, Any]:
+    """The validated development-window file; raises ``EventTextError``."""
+    payload = load_payload(path)
+    problems = validate_window(payload)
+    if problems:
+        raise EventTextError(problems)
+    return payload
+
+
+def is_frozen(payload: dict[str, Any]) -> bool:
+    """The owner froze the file (plan 3.7; stage-2 decision A6, November 12, 2026: no
+    second reader checks the texts)."""
+    return bool(payload.get("frozen"))
+
+
+def run_entry(path: Path, *, window: bool = False) -> dict[str, Any]:
+    """The ``event_texts`` entry of a version 11 configuration (ADR 0044 "Versioning").
+
+    Validates the file, then keeps only what a model may see (``MODEL_FIELDS``) with
+    the file's version and sha256, both read from the same bytes, and whether the
+    owner froze it. The engine refuses an entry that is not frozen
+    for any month from 2025 on.
+    """
+    data = path.read_bytes()
+    try:
+        payload = json.loads(data.decode("utf-8"))
+    except ValueError as error:
+        raise EventTextError([f"unreadable event-text file {path}: {error}"]) from error
+    if not isinstance(payload, dict) or not isinstance(payload.get("texts"), list):
+        raise EventTextError([f"{path}: expected an object with a 'texts' list"])
+    problems = validate_window(payload) if window else validate(payload, load_events())
+    if problems:
+        raise EventTextError(problems)
+    return {
+        "file_version": str(payload["file_version"]),
+        "sha256": sha256_hex(data),
+        "frozen": is_frozen(payload),
+        "texts": [{key: text[key] for key in MODEL_FIELDS} for text in payload["texts"]],
+    }
 
 
 def file_identity(path: Path = EVENT_TEXTS_FILE) -> dict[str, str]:
@@ -676,7 +860,7 @@ def observation_events(
     run). ``month`` must be exactly YYYY-MM.
     """
     check_month(month)
-    if require_frozen and not payload.get("frozen"):
+    if require_frozen and not is_frozen(payload):
         raise EventTextError(
             [
                 "the event-text file is not frozen; "
@@ -755,14 +939,20 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
-    parser.add_argument("--file", type=Path, default=EVENT_TEXTS_FILE)
+    parser.add_argument("--file", type=Path, help="default: the holdout or window file")
+    parser.add_argument(
+        "--window", action="store_true", help="validate a window file (ADR 0044 Decision 6)"
+    )
     parser.add_argument("--pages", type=Path, help="folder of <key>.txt page texts")
     parser.add_argument("--scan", type=Path, nargs="+", help="other 2026 texts to scan (TM1)")
     args = parser.parse_args(argv)
-    payload = load_payload(args.file)
-    events = load_events()
+    path = args.file or (DEVELOPMENT_TEXTS_FILE if args.window else EVENT_TEXTS_FILE)
+    payload = load_payload(path)
     phrases = load_phrases()
-    problems = validate(payload, events, phrases)
+    if args.window:
+        problems = validate_window(payload, phrases)
+    else:
+        problems = validate(payload, load_events(), phrases)
     if args.pages:
         problems += check_pages(payload, args.pages)
     texts = payload["texts"]
@@ -784,7 +974,7 @@ def main(argv: list[str] | None = None) -> None:
                 for p in result.matches
             )
             print(f"  {result.event_id} v{result.version} ({result.shown_from}): {names}")
-    identity = file_identity(args.file)
+    identity = file_identity(path)
     print(f"{identity['file_version']} sha256 {identity['sha256']}")
     if args.scan:
         hits = scan_project_texts(args.scan, phrases)

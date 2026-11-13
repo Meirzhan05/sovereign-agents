@@ -87,6 +87,9 @@ class AccessRow:
     end: str | None
     label: str
     source: str
+    # ADR 0044 Decision 5: the events whose texts announced this row. The country
+    # whose own menu or market request the row changes sees them beside the effect.
+    events: tuple[str, ...] = ()
 
     def applies(self, month: str) -> bool:
         return self.start <= month and (self.end is None or month < self.end)
@@ -102,19 +105,29 @@ class AccessRow:
             "end": self.end,
             "label": self.label,
             "source": self.source,
+            # Left out when empty, so tables written before the field round-trip.
+            **({"events": list(self.events)} if self.events else {}),
         }
 
 
 ROW_FIELDS = frozenset(AccessRow.__dataclass_fields__)
+REQUIRED_ROW_FIELDS = ROW_FIELDS - {"events"}
 
 
 def access_row(value: Mapping[str, Any], countries: Iterable[str], series: Iterable[str]) -> AccessRow:
     """Validate one access row given as a mapping."""
-    if not isinstance(value, Mapping) or set(value) != ROW_FIELDS:
-        raise ValueError(f"an access row has exactly the fields {sorted(ROW_FIELDS)}")
+    if not isinstance(value, Mapping) or not REQUIRED_ROW_FIELDS <= set(value) <= ROW_FIELDS:
+        raise ValueError(
+            f"an access row has the fields {sorted(REQUIRED_ROW_FIELDS)} and may name events"
+        )
+    events = value.get("events", [])
+    if (not isinstance(events, (list, tuple)) or ("events" in value and not events)
+            or any(not isinstance(e, str) or not e.strip() for e in events)
+            or len(set(events)) != len(events)):
+        raise ValueError("an access row's events are a non-empty list of distinct event IDs")
     codes = set(countries)
     nodes = codes | {WORLD}
-    row = AccessRow(**{key: value[key] for key in ROW_FIELDS})
+    row = AccessRow(**{key: value[key] for key in REQUIRED_ROW_FIELDS}, events=tuple(events))
     if row.exporter not in nodes or row.importer not in nodes or row.exporter == row.importer:
         raise ValueError("an access row names two different countries or W")
     if row.series not in set(series):
@@ -175,6 +188,7 @@ def access_rows(
 class Access:
     state: str
     parameter: str | None = None
+    events: tuple[str, ...] = ()
 
     @property
     def closed(self) -> bool:
@@ -201,7 +215,7 @@ def access_state(
 ) -> Access:
     for row in rows:
         if (row.exporter, row.importer, row.series) == (exporter, importer, series) and row.applies(month):
-            return Access(row.state, row.parameter)
+            return Access(row.state, row.parameter, row.events)
     return OPEN
 
 
@@ -216,6 +230,9 @@ class MarketTerms:
     tariff_rate: Decimal
     buy_limit: int | None
     sell_limit: int | None
+    # The events of the actor's own rows with W (ADR 0044 Decision 5).
+    buy_events: tuple[str, ...] = ()
+    sell_events: tuple[str, ...] = ()
 
 
 def market_terms(
@@ -238,6 +255,8 @@ def market_terms(
         tariff_rate=inbound.tariff_rate,
         buy_limit=inbound.limit,
         sell_limit=outbound.limit,
+        buy_events=inbound.events,
+        sell_events=outbound.events,
     )
 
 

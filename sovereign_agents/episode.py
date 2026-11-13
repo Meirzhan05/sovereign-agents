@@ -1933,10 +1933,18 @@ class EpisodeController:
             item = self.notebook_queue[0]
             country = item["country"]
             self.stage = "revise_notebook"
-            real_world: dict[str, Any] = (
-                {"resources": self._resources, "capacity": self._capacity(country)}
-                if self.has_real_world else {}
-            )
+            real_world: dict[str, Any] = {}
+            if self.has_real_world:
+                from .event_notices import public_events
+
+                assert isinstance(self.config, RealWorldEpisodeConfig)
+                real_world = {
+                    "resources": self._resources,
+                    "capacity": self._capacity(country),
+                    "public_events": public_events(
+                        self.config.event_texts, self._month(item["trigger"]["round"])
+                    ),
+                }
             observation = self._apply_observation_policy(revision_observation(
                 country, self.countries[country], self.notebooks[country], self.turns,
                 item["trigger"],
@@ -3097,12 +3105,17 @@ class EpisodeController:
 
     def _route_view(self, actor: str) -> dict[str, Any]:
         """The actor's own access row and market prices for the slot's series."""
+        from .market_rules import access_state
         from .real_inputs import route_view
 
         series = self._slot_band().series
+        month = self._month()
+
+        def access(exporter: str, importer: str) -> Any:
+            return access_state(self._access_table, exporter, importer, series, month)
+
         return route_view(
-            actor, list(self.countries), series, self._pair_access(series),
-            self._market_terms(actor, series),
+            actor, list(self.countries), series, access, self._market_terms(actor, series),
         )
 
     def _real_observation(self, actor: str, stage: Stage, extra: dict[str, Any]) -> dict[str, Any]:
