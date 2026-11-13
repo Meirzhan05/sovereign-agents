@@ -24,8 +24,8 @@
    monthly volume replaces Comtrade's weights, which understate it; the dollar value is
    Comtrade's, and blank where Comtrade has no record (method ``eia``).
 2. From 2025, China's imports from GACC's monthly bulletin table (14), ``reported``.
-   Its wheat row is wheat and wheat flour (HS 1001 and 1101), against HS 1001 to 2024:
-   flagged on each row as a definition break (not decided).
+   Its wheat row is wheat and wheat flour (HS 1001 and 1101); to 2024 China's wheat
+   world total adds its HS 1101 imports (step 9), so both periods include flour.
 3. Crude oil: its JODI-Oil total, ``reported`` (method ``jodi``).
 4. Its annual Comtrade record spread as above (years to 2024), ``estimated``.
 5. Russia and Iran, crude oil and pipeline gas, a year with no month resolved above (or
@@ -43,11 +43,25 @@
    (method ``partner_mirror``). A lower bound: reporters that filed nothing are absent.
    The value is the partners' own valuation (CIF for their imports), noted as a basis
    break against the country's FOB records in other years.
+5-6b. **Owner decision B1, November 12, 2026.** In the years of ``PREFER_OPEC`` and
+   ``PREFER_MIRROR`` the country's own records (steps 1-4) are set aside and steps 5-6
+   fill the year: Iran's LNG exports from the partner mirror (2010-2011, 2013-2023; 2012
+   and 2024 were already), Iran's pipeline-gas imports from the bulletin (2010-2011,
+   2013-2023), Iran's 2018 pipeline-gas exports from the bulletin, Russia's pipeline-gas
+   exports and imports from the bulletin (2010-2011, 2013-2015). Each such row names the
+   decision and the record it replaces (kept in ``other_*`` in the by-origin table).
 7. Wheat and soybeans: USDA PSD's local marketing-year total, minus the months of that
    marketing year already resolved, spread evenly over the rest, ``estimated``. A month
-   to December 2024 from a marketing year ending in 2025 is noted: its share includes
-   trade after 2024 (not decided).
+   to December 2024 in a marketing year that ends in 2025 (owner decision B1 (c)) takes
+   instead the last complete marketing year's total (the one ending by December 2024)
+   divided by 12, so no 2025 trade enters a 2024 row; the 2025 months of that marketing
+   year keep its own total divided by 12.
 8. Otherwise ``missing``.
+9. China's wheat imports to December 2024 (owner decision B1 (b)): its HS 1101 (wheat
+   flour) world-total imports, resolved by steps 1, 1a and 4, are added to the month,
+   so the series includes flour before 2025 as GACC's row does from 2025. The rows by
+   origin stay HS 1001; China's wheat ``ROW`` row therefore includes flour from every
+   origin.
 
 **The rest of the world** (partner ``ROW``): the world total minus the three bilateral
 rows, from the same reporter's rows. Missing if any part is missing; a negative
@@ -78,9 +92,11 @@ from tradeflows.commodities import (
     LAST_BY_ORIGIN,
     M3_GAS_PER_TONNE,
     M3_PER_CUBIC_FOOT,
+    OWNER_B1,
     REST,
     TONNES_LNG_PER_M3_GAS,
-    WHEAT_DEFINITION_BREAK,
+    WHEAT_FLOUR,
+    WHEAT_WITH_FLOUR,
     WORLD,
     month_range,
 )
@@ -156,10 +172,40 @@ LNG_FROM_MIRROR = {"IRN": "Iran's own LNG export records are contradicted by its
 # Iraq and Belarus file no partner for them, and China records Iranian crude under other
 # origins, so the mirror is far below the trade (sources document).
 MIRROR_FILLS = {"lng"}
-# A month to December 2024 spread from a marketing year that ends in 2025 carries part
-# of a total that includes 2025 trade (a world total, not by origin, so TM6 holds; but a
-# model fitted on 2010-2024 sees it). Flagged on each such row; not decided.
-PSD_LOOKAHEAD = "flag for the owner: not decided"
+
+# Owner decision B1, November 12, 2026 (docs/research/stage2-owner-decisions.md): world
+# totals whose own records (steps 1-4) are set aside in the years given, so that the OPEC
+# bulletin (step 5) or the partner mirror (step 6) fills them. The evidence is in the
+# sources document's flags (docs/research/m6-four-commodity-sources.md). The years are
+# those the country's own records filled; the others already came from these sources.
+PREFER_OPEC: dict[tuple[str, str, str], tuple[tuple[int, ...], str]] = {
+    ("IRN", "pipeline_gas", IMPORT): (
+        (2010, 2011, *range(2013, 2024)),
+        "Iran's own pipeline-gas import records, under 50 t a year, against the bulletin's "
+        "up to 11.7 bcm",
+    ),
+    ("IRN", "pipeline_gas", EXPORT): (
+        (2018,),
+        "Iran's own 2018 pipeline-gas export record, 40 t, against the bulletin's 12.3 bcm",
+    ),
+    ("RUS", "pipeline_gas", EXPORT): (
+        (2010, 2011, 2013, 2014, 2015),
+        "Russia's own annual records, which break the series at 2012 and 2016 where the "
+        "bulletin already applied",
+    ),
+    ("RUS", "pipeline_gas", IMPORT): (
+        (2010, 2011, 2013, 2014, 2015),
+        "Russia's own annual records, which break the series at 2012 and 2016 where the "
+        "bulletin already applied",
+    ),
+}
+PREFER_MIRROR: dict[tuple[str, str, str], tuple[tuple[int, ...], str]] = {
+    ("IRN", "lng", EXPORT): (
+        (2010, 2011, *range(2013, 2024)),
+        "Iran's own HS 271111 export records (up to 25.4 Mt a year), which its partners "
+        "contradict (at most 54 kt of LNG from Iran in a year)",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -267,6 +313,11 @@ class Inputs:
     opec: dict[tuple[str, str, str, int], OpecFigure] = field(default_factory=dict)
     # (country, flow, commodity, year) -> what its partners recorded with it, summed
     mirror: dict[tuple[str, str, str, int], MirrorSum] = field(default_factory=dict)
+    # ``YYYY-MM`` or ``YYYY`` -> the raw file of China's wheat-flour imports for the period
+    flour_files: dict[str, str] = field(default_factory=dict)
+    # (country, flow, commodity, month) -> why ``resolve_world`` leaves the month missing,
+    # where a rule chose to (owner decision B1 (c)); added to the missing row's note
+    gaps: dict[tuple[str, str, str, str], str] = field(default_factory=dict)
     _repeats: dict[Key, int] | None = None
 
     def repeats(self, key: Key) -> int:
@@ -615,7 +666,7 @@ def resolve_world(
                 continue
             note = "GACC monthly bulletin, table (14); values in US dollars as published"
             if commodity == "wheat":
-                note += f"; {WHEAT_DEFINITION_BREAK}"
+                note += f"; {WHEAT_WITH_FLOUR}"
             cells[m] = Cell(
                 VALUE, GACC, _gacc_amount(line), REPORTED, country,
                 f"GACC monthly bulletin table (14), row {spec.gacc_row!r}",
@@ -643,11 +694,14 @@ def resolve_world(
             )  # fmt: skip
     # 4. annual Comtrade record
     _annual_step(inputs, cells, months, [(country, flow, WORLD)], country, commodity)
+    # 5-6b. owner decision B1: own records set aside where the bulletin or mirror is preferred
+    set_aside, reason, covered = _set_aside(cells, country, flow, commodity, months)
     # 5. OPEC bulletin, whole years
     _opec_step(inputs, cells, country, flow, commodity, months)
     # 6. partner mirror, whole years
     if commodity in MIRROR_FILLS:
         _mirror_step(inputs, cells, country, flow, commodity, months)
+    _mark_replaced(cells, set_aside, reason, covered)
     # 7. PSD marketing year
     if spec.psd_code:
         spans = inputs.psd_years.get((commodity, country), [])
@@ -671,17 +725,190 @@ def resolve_world(
             for m, amount in spread.items():
                 if m not in month_set:
                     continue
-                cell_note = note
                 if m <= LAST_BY_ORIGIN < window[-1]:
-                    cell_note += (
-                        f"; the marketing year runs to {window[-1]}, so this month's share "
-                        f"includes trade after {LAST_BY_ORIGIN} ({PSD_LOOKAHEAD})"
-                    )
+                    # owner decision B1 (c): no 2025 trade in a 2024 month
+                    earlier = _psd_last_complete(inputs, spans, country, flow, commodity, year)
+                    why = (
+                        f"{OWNER_B1} (c): the marketing year {year} runs from {window[0]} to "
+                        f"{window[-1]} and includes trade after {LAST_BY_ORIGIN}, so it is not "
+                        "used for this month"
+                    )  # fmt: skip
+                    if earlier is not None:
+                        cells[m] = replace(earlier, note=f"{earlier.note}; {why}")
+                    else:
+                        inputs.gaps[(country, flow, commodity, m)] = (
+                            f"{why}, and the marketing year before it has no PSD figure"
+                        )
+                    continue
                 cells[m] = Cell(
-                    VALUE, PSD_SPREAD, amount, ESTIMATED, country, source, psd.source_file,
-                    cell_note,
+                    VALUE, PSD_SPREAD, amount, ESTIMATED, country, source, psd.source_file, note,
                 )  # fmt: skip
+    # 9. owner decision B1 (b): China's wheat to 2024 includes its wheat-flour imports
+    if (country, flow, commodity) == ("CHN", IMPORT, "wheat"):
+        _add_wheat_flour(inputs, cells, months)
     return cells
+
+
+def _psd_last_complete(
+    inputs: Inputs,
+    spans: list[tuple[int, int, int]],
+    country: str,
+    flow: str,
+    commodity: str,
+    year: int,
+) -> Cell | None:
+    """A month's share of the marketing year before ``year``, its total divided by 12
+    (owner decision B1 (c)). ``year`` is the marketing year that runs past December 2024,
+    so the one before it ends by then; None where PSD has no figure for it."""
+    earlier = year - 1
+    first = f"{earlier:04d}-{psd_begin_month(spans, earlier):02d}"
+    last = _add_months(first, 11)
+    psd = inputs.psd.get((country, flow, commodity, earlier))
+    if psd is None or last > LAST_BY_ORIGIN:  # the second: only if the start month moved
+        return None
+    return Cell(
+        VALUE, PSD_SPREAD, Amount(psd.tonnes / 12, True, None, False, None, ""), ESTIMATED,
+        country, f"USDA PSD Online, {country} {commodity} {flow}s, marketing year {earlier}",
+        psd.source_file,
+        f"USDA PSD {flow}s for the marketing year {first} to {last}, the last complete "
+        f"one by {LAST_BY_ORIGIN} ({psd.tonnes:,.0f} t), divided evenly over 12 months; "
+        "PSD gives no value in US dollars",
+    )  # fmt: skip
+
+
+def _join(*notes: str) -> str:
+    return "; ".join(n for n in notes if n)
+
+
+def _set_aside(
+    cells: dict[str, Cell], country: str, flow: str, commodity: str, months: Sequence[str]
+) -> tuple[dict[str, Cell], str, list[str]]:
+    """Remove the cells of the years where owner decision B1 prefers the bulletin or the
+    partner mirror to the country's own records; returns them, the reason and the months
+    of those years."""
+    rule = PREFER_OPEC.get((country, commodity, flow)) or PREFER_MIRROR.get(
+        (country, commodity, flow)
+    )
+    if rule is None:
+        return {}, "", []
+    years, reason = rule
+    covered = [m for m in months if m <= LAST_BY_ORIGIN and int(m[:4]) in years]
+    removed = {m: cells.pop(m) for m in covered if m in cells}
+    return removed, reason, covered
+
+
+def _describe_cell(cell: Cell) -> str:
+    amount = cell.amount
+    tonnes = "no volume" if amount is None or amount.tonnes is None else f"{amount.tonnes:,.1f} t"
+    return f"{cell.record_of}'s {cell.method} figure, {tonnes} this month ({cell.source_file})"
+
+
+def _mark_replaced(
+    cells: dict[str, Cell], set_aside: dict[str, Cell], reason: str, covered: Sequence[str]
+) -> None:
+    """Name the decision on each month of the preferred years the bulletin or the mirror
+    now fills; restore the own record, with a note, where neither could (a figure absent
+    from the inputs)."""
+    for m in covered:
+        old, new = set_aside.get(m), cells.get(m)
+        filled = new is not None and new.method in (OPEC_ASB, OPEC_ASB_LESS_LNG, PARTNER_MIRROR)
+        if old is not None and not filled:
+            cells[m] = replace(old, note=_join(
+                old.note, f"{OWNER_B1}: the preferred source has no figure for {m[:4]}, so "
+                "the own record is kept",
+            ))  # fmt: skip
+            continue
+        if new is None or not filled:
+            continue
+        source = "the partner mirror" if new.method == PARTNER_MIRROR else "the OPEC bulletin"
+        if old is None:
+            cells[m] = replace(new, note=_join(
+                new.note, f"{OWNER_B1}: {source} is preferred to {reason}; there was no own "
+                "record for this month",
+            ))  # fmt: skip
+            continue
+        cells[m] = replace(
+            new,
+            note=_join(
+                new.note,
+                f"{OWNER_B1}: {source} replaces {reason}; replaced {_describe_cell(old)}",
+            ),
+            other=(old.record_of, old.status, old.amount),
+        )
+
+
+def _plus(a: float | None, b: float | None) -> float | None:
+    return None if a is None or b is None else a + b
+
+
+def _add_wheat_flour(inputs: Inputs, cells: dict[str, Cell], months: Sequence[str]) -> None:
+    """Step 9: add China's HS 1101 world-total imports to its wheat, months to 2024."""
+    early = [m for m in months if m <= LAST_BY_ORIGIN]
+    if not early:
+        return
+    flour = resolve_world(inputs, "CHN", IMPORT, WHEAT_FLOUR.name, early)
+    for m in early:
+        cell = cells.get(m)
+        if cell is None or cell.amount is None:
+            continue
+        f = flour.get(m)
+        if f is None or f.amount is None:
+            cells[m] = replace(cell, note=_join(
+                cell.note, f"{OWNER_B1} (b): China's HS 1101 (wheat flour) imports have no "
+                f"source for {m}, so this month is wheat (HS 1001) only",
+            ))  # fmt: skip
+            continue
+        a, b = cell.amount, f.amount
+        notes = []
+        tonnes = _plus(a.tonnes, b.tonnes)
+        if a.tonnes is None:
+            notes.append("the wheat record has no weight, so the month has no tonnes")
+        elif b.tonnes is None:
+            tonnes = a.tonnes
+            notes.append("the flour has no weight, so only its value is added")
+        bases = {x.basis for x in (a, b) if x.value}
+        value = _plus(a.value, b.value) if len(bases) <= 1 else None
+        value_added = value is not None
+        if value is None and a.value is not None:
+            value = a.value
+            notes.append("the flour's value is not added (no value or another basis)")
+        elif value is None and b.value is not None:
+            notes.append("the wheat record has no value, so the month has no value")
+        # A flour figure spread from a total (base ESTIMATED) makes the sum partly an
+        # estimate, even where the wheat is a reported monthly record.
+        flour_spread = f.base == ESTIMATED
+        tonnes_est = a.tonnes_est or (bool(b.tonnes) and (b.tonnes_est or flour_spread))
+        value_est = a.value_est or (value_added and bool(b.value) and (b.value_est or flour_spread))
+        if flour_spread and cell.base != ESTIMATED:
+            notes.append(
+                "the flour is spread from a total, so the added part is an estimate and "
+                "the month's sum is labelled estimated"
+            )
+        flour_file = (
+            inputs.flour_files.get(m if f.method.startswith(MONTHLY) else m[:4]) or f.source_file
+        )
+        flour_t = "no weight" if b.tonnes is None else f"{b.tonnes:,.0f} t"
+        combined = Amount(
+            tonnes,
+            tonnes_est,
+            None, False,
+            value,
+            next(iter(bases)) if bases and value else a.basis,
+            value_est=value_est,
+        )  # fmt: skip
+        status = VALUE if cell.status == VALUE or f.status == VALUE else cell.status
+        cells[m] = replace(
+            cell,
+            status=status,
+            amount=combined,
+            note=_join(
+                cell.note,
+                f"plus China's HS 1101 (wheat flour) imports from the world, {flour_t} "
+                f"({f.method}, {flour_file})",
+                *notes,
+                f"{OWNER_B1} (b): both periods include flour",
+            ),
+        )
 
 
 def _open_years(
@@ -1024,7 +1251,8 @@ def build_tables(
                 world_cells = resolve_world(inputs, reporter, flow, commodity, totals_months)
                 world_rows = {
                     m: to_row(m, reporter, WORLD, flow, commodity, world_cells.get(m),
-                              _missing_world(reporter, flow, commodity, m))
+                              _join(_missing_world(reporter, flow, commodity, m),
+                                    inputs.gaps.get((reporter, flow, commodity, m), "")))
                     for m in totals_months
                 }  # fmt: skip
                 for m in totals_months:
@@ -1041,11 +1269,18 @@ def build_tables(
                                   _missing_bilateral(reporter, partner, flow, m))
                         for m in by_origin_months
                     }  # fmt: skip
+                flour = (reporter, flow, commodity) == ("CHN", IMPORT, "wheat")
                 for m in by_origin_months:
                     parts = [bilateral[p][m] for p in bilateral]
                     by_origin.extend(parts)
                     by_origin.append(world_rows[m])
-                    by_origin.append(derive_rest(world_rows[m], parts))
+                    rest = derive_rest(world_rows[m], parts)
+                    if flour and rest.status != MISSING:
+                        rest = replace(rest, note=_join(rest.note, (
+                            "includes wheat flour (HS 1101) from every origin: the world total "
+                            f"does and the rows by country are HS 1001 only ({OWNER_B1} (b))"
+                        )))  # fmt: skip
+                    by_origin.append(rest)
     order = {name: i for i, name in enumerate(c.name for c in COMMODITIES)}
     partner_order = {p: i for i, p in enumerate((*COUNTRIES, WORLD, REST))}
     by_origin.sort(

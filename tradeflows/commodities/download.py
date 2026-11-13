@@ -7,14 +7,15 @@ Files go to ``<data root>/raw/tradeflows/four_commodities/<snapshot>/``, each wi
 ``.source.json`` sidecar (URL, publisher page, retrieval time, sha256, size). A file
 already in the snapshot is not fetched again, so an interrupted run can be rerun.
 ``manifest.json`` is written last and marks the snapshot complete. No source needs a
-key. About 350 requests, two seconds apart (roughly 15 minutes).
+key. About 540 requests, two seconds apart (roughly 25 minutes, more with quota waits).
 
 Every request passes the blindness guard first (``sources.check_comtrade_blind``,
 ``sources.check_psd_blind``): nothing split by partner is requested for any month from
 January 2025. China's imports by origin for October 2017 to April 2022 are not
 requested here: the comparator session's snapshot already holds them, and the build
 reads them from there. Partner mirrors (every reporter's records with Russia or Iran)
-stop at 2024; no OPEC bulletin after the 2025 edition is requested.
+stop at 2024; no OPEC bulletin after the 2025 edition is requested. China's wheat flour
+(HS 1101) is requested as its world-total imports only, 2010 to 2024.
 """
 
 from __future__ import annotations
@@ -74,6 +75,13 @@ def comtrade_totals_name(period: str) -> str:
     return f"comtrade/totals_usa_{period.replace('-', '')}.json"
 
 
+def comtrade_flour_name(period: str) -> str:
+    """China's HS 1101 world-total imports: ``YYYY-MM`` monthly or ``YYYY`` annual."""
+    if len(period) == 4:
+        return f"comtrade/flour_chn_annual_{period}.json"
+    return f"comtrade/flour_chn_{period.replace('-', '')}.json"
+
+
 def gacc_index_name(year: int) -> str:
     return f"gacc/index_monthly_{year}.html"
 
@@ -120,6 +128,14 @@ def planned_files(current_year: int) -> list[Planned]:
     for year in YEARS:
         url = src.comtrade_url("A", str(year))
         plan.append(Planned(comtrade_annual_name(year), url, page, src.validate_comtrade_preview))
+    # China's wheat flour (HS 1101), world-total imports only, 2010-2024 (owner decision
+    # B1 (b), November 12, 2026)
+    for period in BY_ORIGIN_PERIODS:
+        plan.append(Planned(comtrade_flour_name(period), src.comtrade_flour_url("M", period),
+                            page, src.validate_comtrade_flour))  # fmt: skip
+    for year in YEARS:
+        plan.append(Planned(comtrade_flour_name(str(year)), src.comtrade_flour_url("A", str(year)),
+                            page, src.validate_comtrade_flour))  # fmt: skip
     for partner, years in src.MIRROR_YEARS.items():
         for year in years:
             plan.append(Planned(src.comtrade_mirror_name(partner, year),
@@ -190,6 +206,8 @@ def check_planned(planned: Planned) -> None:
     """The blindness guard, applied to every request before it is made."""
     if planned.url.startswith(src.COMTRADE):
         src.check_comtrade_blind(planned.url)
+    if planned.relative.startswith("comtrade/flour_"):
+        src.check_flour_url(planned.url)
     if planned.body is not None:
         src.check_psd_blind(planned.body)
     if planned.relative.startswith("opec/"):

@@ -227,6 +227,106 @@ class Record:
         return any(x is not None for x in (self.net_kg, self.barrels, self.value_usd))
 
 
+# China's wheat flour (HS 1101) world-total imports, 2010-2024 (owner decision B1 (b),
+# November 12, 2026). Only China's total with the world, only imports, only before 2025:
+# the request and every record are checked for all three.
+FLOUR_HS = "1101"
+CHINA_M49 = ISO3_TO_M49["CHN"]
+
+
+def comtrade_flour_url(frequency: str, period: str) -> str:
+    """China's HS 1101 imports from the world; ``period`` ``YYYY-MM`` (M) or ``YYYY`` (A)."""
+    if _period_key(period.replace("-", "")) >= BLIND_FROM:
+        raise BlindnessError(f"China's wheat flour is taken to 2024 only, not {period}")
+    query = urllib.parse.urlencode(
+        {
+            "reporterCode": str(CHINA_M49),
+            "period": period.replace("-", ""),
+            "partnerCode": str(WORLD_M49),
+            "cmdCode": FLOUR_HS,
+            "flowCode": "M",
+            "includeDesc": "true",
+        },
+        safe=",",
+    )
+    url = f"{COMTRADE}/public/v1/preview/C/{frequency}/HS?{query}"
+    check_flour_url(url)
+    return url
+
+
+def check_flour_url(url: str) -> None:
+    """A flour request names China, the world, HS 1101, imports, one period before 2025,
+    on Comtrade's monthly (``M``, a ``YYYYMM`` period) or annual (``A``, ``YYYY``) path."""
+    check_comtrade_blind(url)
+    parts = urllib.parse.urlparse(url)
+    query = urllib.parse.parse_qs(parts.query)
+    expected = {
+        "reporterCode": [str(CHINA_M49)], "partnerCode": [str(WORLD_M49)],
+        "cmdCode": [FLOUR_HS], "flowCode": ["M"],
+    }  # fmt: skip
+    if any(query.get(k) != v for k, v in expected.items()) or "partner2Code" in query:
+        raise BlindnessError(f"not a request for China's world-total flour imports: {url}")
+    periods = query.get("period", [])
+    if len(periods) != 1 or "," in periods[0] or _period_key(periods[0]) >= BLIND_FROM:
+        raise BlindnessError(f"a flour request must name one period before 2025: {url}")
+    period = periods[0]
+    frequency = (
+        "M" if re.fullmatch(r"\d{6}", period) else "A" if re.fullmatch(r"\d{4}", period) else ""
+    )
+    if (
+        not frequency
+        or f"{parts.scheme}://{parts.netloc}" != COMTRADE
+        or parts.path != f"/public/v1/preview/C/{frequency}/HS"
+    ):
+        raise BlindnessError(
+            f"a flour request must use Comtrade's /public/v1/preview/C/M/HS path for a "
+            f"YYYYMM period or /C/A/HS for a YYYY period: {url}"
+        )
+
+
+def read_comtrade_flour(data: bytes, source_file: str) -> list[Record]:
+    """China's HS 1101 world-total import record(s), as commodity ``wheat_flour``.
+
+    Refuses any record that is not China's, with the world, HS 1101, imports and before
+    2025. Totals only (customs C00, all modes, no second partner).
+    """
+    records: dict[str, Record] = {}
+    for row in _comtrade_json(data)["data"]:
+        raw_period = str(row.get("period", ""))
+        if (
+            row.get("reporterCode") != CHINA_M49
+            or row.get("partnerCode") != WORLD_M49
+            or str(row.get("cmdCode")) != FLOUR_HS
+            or row.get("flowCode") != "M"
+            or _period_key(raw_period) >= BLIND_FROM
+        ):
+            raise BlindnessError(
+                f"{source_file} holds a record other than China's 1101 world imports to 2024"
+            )
+        if not is_total_row(row):
+            continue
+        if re.fullmatch(r"\d{6}", raw_period):
+            period = f"{raw_period[:4]}-{raw_period[4:]}"
+        elif re.fullmatch(r"\d{4}", raw_period):
+            period = raw_period
+        else:
+            raise SourceError(f"unexpected Comtrade period {raw_period!r} in {source_file}")
+        weight, weight_estimated = net_kg(row)
+        value, basis = _value(row, IMPORT)
+        if period in records:
+            raise SourceError(f"duplicate flour record {period} in {source_file}")
+        records[period] = Record(
+            "CHN", WORLD, IMPORT, "wheat_flour", period, weight, weight_estimated, None, False,
+            value, basis, source_file,
+        )  # fmt: skip
+    return list(records.values())
+
+
+def validate_comtrade_flour(data: bytes) -> None:
+    _validate_preview_size(data)
+    read_comtrade_flour(data, "response")
+
+
 def read_comtrade(data: bytes, source_file: str) -> list[Record]:
     """Country-total records (customs C00, all modes, no second partner) for the slice."""
     records: dict[tuple[str, str, str, str, str], Record] = {}
@@ -790,6 +890,9 @@ def _asb(
 # exports by country" and "... imports by country", million standard cubic metres; the
 # bulletin does not state the reference conditions. Iran has no row in the 2025 crude-
 # imports table (it is inside "Others"), so no figure is given for it.
+# Added November 12, 2026 for the owner's decision B1 (``resolve.PREFER_OPEC``), from the
+# same files: Russia's natural-gas exports and imports 2010-2011 and 2013-2015, Iran's
+# natural-gas imports 2010-2011 and 2013-2023 (its 2018 exports were already here).
 OPEC_ASB: tuple[OpecFigure, ...] = tuple(
     [
         *_asb("RUS", EXPORT, "crude_oil", 2025, "5.2", 48,
@@ -816,6 +919,19 @@ OPEC_ASB: tuple[OpecFigure, ...] = tuple(
         *_asb("RUS", IMPORT, NATURAL_GAS, 2015, "8.5", 101, {2012: 33_770}),
         *_asb("IRN", IMPORT, NATURAL_GAS, 2015, "8.5", 101, {2012: 6_720}),
         *_asb("IRN", IMPORT, NATURAL_GAS, 2025, "9.4", 79, {2024: 0}),
+        # B1, November 12, 2026
+        *_asb("RUS", EXPORT, NATURAL_GAS, 2015, "8.4", 100,
+              {2010: 228_650, 2011: 227_100, 2013: 222_800, 2014: 195_175}),
+        *_asb("RUS", EXPORT, NATURAL_GAS, 2020, "9.4", 80, {2015: 197_740}),
+        *_asb("RUS", IMPORT, NATURAL_GAS, 2015, "8.5", 101,
+              {2010: 34_389, 2011: 33_110, 2013: 28_010, 2014: 29_130.4}),
+        *_asb("RUS", IMPORT, NATURAL_GAS, 2020, "9.5", 81, {2015: 18_000}),
+        *_asb("IRN", IMPORT, NATURAL_GAS, 2015, "8.5", 101,
+              {2010: 7_243, 2011: 11_659, 2013: 5_329, 2014: 4_422}),
+        *_asb("IRN", IMPORT, NATURAL_GAS, 2020, "9.5", 81,
+              {2015: 9_015, 2016: 9_246, 2017: 4_731, 2018: 6_000, 2019: 1_000}),
+        *_asb("IRN", IMPORT, NATURAL_GAS, 2025, "9.4", 79,
+              {2020: 20, 2021: 0, 2022: 0, 2023: 0}),
     ]
 )  # fmt: skip
 
@@ -834,8 +950,10 @@ def check_opec_pdf(edition: int, sha256: str) -> None:
 MIRROR_HS = ("2709", "271111", "271121")
 # (partner, years): Russia's LNG for the years it filed nothing (2022-2024), and 2019-2021
 # to compare the mirror with Russia's own records; Iran's every year, the LNG subtracted
-# from its gas totals (``resolve.LNG_FROM_MIRROR``).
-MIRROR_YEARS = {"RUS": range(2019, 2025), "IRN": range(2010, 2025)}
+# from its gas totals (``resolve.LNG_FROM_MIRROR``). Russia's 2013 and 2014 (added November
+# 12, 2026, owner decision B1): its LNG import rows hold months with a value of about $60
+# and no weight, so the LNG subtracted from the bulletin's gas imports is its partners'.
+MIRROR_YEARS = {"RUS": (2013, 2014, *range(2019, 2025)), "IRN": tuple(range(2010, 2025))}
 # Comtrade reporters that are groups of countries, whose records repeat their members'
 # (0 World, 97 European Union). None appears in the November 7, 2026 mirrors, whose
 # reporters are single economies (490 "Other Asia, nes" is Taiwan); a mirror holding one

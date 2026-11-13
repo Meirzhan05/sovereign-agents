@@ -4,12 +4,19 @@ Monthly flows of crude oil (HS 2709), LNG (271111), pipeline gas (271121), soybe
 (1201) and wheat (1001) among China, the US, Russia, Iran and the rest of the world,
 built by `tradeflows/commodities/` (rules and columns in
 [`tradeflows/README.md`](../../tradeflows/README.md#four-commodities)). Snapshot
-`2026-11-07` (342 files): the 318 files of snapshot `2026-11-06` (downloaded November
-5–6, 2026 US time), copied with their sidecars, plus 21 Comtrade partner-mirror files and
-three OPEC bulletins downloaded on November 7 on the Stetson server. Every URL below was
-opened on those days. Raw files and tables are outside git under
-`~/sovereign-agents-data/` (on the Mac and on the Stetson server; both snapshots'
-hashes were checked on both machines).
+`2026-11-12` (539 files): the 342 files of snapshot `2026-11-07`, copied with their
+sidecars, plus 195 files of China's wheat-flour (HS 1101) world-total imports and
+Russia's partner mirrors for 2013 and 2014, downloaded on November 12 on the Stetson
+server for the owner's decisions B1 ([below](#missing-and-quality-flags)). Snapshot
+`2026-11-07` was itself the 318 files of `2026-11-06` (downloaded November 5–6, 2026 US
+time) plus 21 partner-mirror files and three OPEC bulletins downloaded on November 7.
+Every URL below was opened on those days. Raw files and tables are outside git under
+`~/sovereign-agents-data/` (on the Mac and on the Stetson server; the snapshots and the
+`2026-11-12` tables match by hash on both machines). The `2026-11-12` tables were built on
+Stetson from commit `0528c97` and built again, byte-identical, from `b43e0eb` and
+`6d894da` after review fixes that change no row (a clean git checkout; the manifest names
+`6d894da`). The
+`2026-11-07` tables stay in place for comparison.
 
 - `by_origin_monthly.csv`: January 2010 to December 2024, 36,000 rows.
 - `totals_monthly.csv`: January 2010 to August 2026, 8,000 rows; from January 2025
@@ -21,7 +28,9 @@ No trade value split by partner was downloaded by this code for any month from J
 2025. Every 2025–2026 request is a world total: Comtrade `partnerCode=0` for the US,
 GACC table (14) for China, EIA's US totals, PSD's Imports and Exports attributes. The
 partner mirrors stop at 2024, and the OPEC bulletins at the 2025 edition, whose last
-data year is 2024 (its text mentions no later year). The code refuses anything else,
+data year is 2024 (its text mentions no later year). China's wheat flour (HS 1101) is
+China's imports from the world only, one period per request, 2010 to 2024; the code
+refuses any other reporter, partner, code, flow or a period from 2025. The code refuses anything else,
 both before a request and when a file is read (README, "Blindness"). The Energy
 Institute's Statistical Review was not downloaded: its 2026 edition holds 2025 trade
 movements by origin.
@@ -58,7 +67,8 @@ by origin.
 | EIA natural gas history pages N9133US2, N9132US2, N9103US2, N9102US2 | US LNG and pipeline-gas exports and imports, million cubic feet | No key; totals only | 2010-01 to 2026-08 |
 | USDA PSD Online: `PSDOnlineApi/api/query/RunQuery` (POST, attributes 57 Imports and 88 Exports) and `downloadableData/GetAvailabilityByCommodity` | Local marketing-year imports and exports of wheat and soybeans, 1,000 t; each country's marketing-year months | No key | Marketing years 2009 to 2026 |
 | OPEC Annual Statistical Bulletin, editions 2015, 2020 and 2025 (`www.opec.org/assets/assetdb/asb-<edition>.pdf`; the bulletin's site `asb.opec.org` refuses scripted access, the PDFs do not) | Annual crude-oil exports and imports by country (1,000 b/d; tables 5.2/5.3 and 5.6) and natural-gas exports and imports by country (million standard cubic metres, pipeline gas and LNG together; tables 8.4–8.5 and 9.3–9.5), with rows for Russia and IR Iran | Open PDFs; sha256 pinned in `sources.OPEC_ASB_SHA256`; figures transcribed by hand into `sources.OPEC_ASB` with table and page | Russia and Iran, 2010–2024, only for years the other sources lack (below) |
-| UN Comtrade partner mirrors (`preview`, annual, no reporter, partner Russia or Iran, HS 2709, 271111, 271121) | Every other reporter's records with that country, summed per code and flow | No key; one call per country and year | Russia 2019–2024, Iran 2010–2024 |
+| UN Comtrade partner mirrors (`preview`, annual, no reporter, partner Russia or Iran, HS 2709, 271111, 271121) | Every other reporter's records with that country, summed per code and flow | No key; one call per country and year | Russia 2013–2014 and 2019–2024, Iran 2010–2024 |
+| UN Comtrade `preview`, reporter China, partner World, HS 1101 (wheat flour), imports | China's wheat-flour imports from the world: net weight, CIF value | No key; one period per call | Monthly 2010-01 to 2024-12 and annual 2010 to 2024 (owner decision B1 (b)) |
 | Canada Energy Regulator, [Energy conversion tables](https://apps.cer-rec.gc.ca/Conversion/conversion-tables.aspx) | Tonnes of LNG per cubic metre of gas (7.2487 × 10⁻⁴), cubic metres per cubic foot (0.028317) | Open page | Read at every build |
 | UN Energy Statistics Yearbook 2023, Table II | 7.32 barrels per tonne of crude | Open PDF | as in the crude slice |
 
@@ -92,10 +102,13 @@ monthly record with tonnes at the annual unit value, `an` annual spread, `jo` JO
 | pipeline gas | US | mo180 | — | mo180 | mo180 | eia180 |
 | soybeans | China | — | mo143 uv37 | mo177 an3 | mo141 an39 | mo140 uv1 an39 |
 | soybeans | Iran | mo141 an39 | mo178 uv2 | mo111 an57 m12 | — | mo3 an153 psd24 |
-| wheat | China | — | mo145 uv35 | mo177 an3 | mo141 an39 | mo140 uv1 an39 |
+| wheat | China | — | mo145 uv35 | mo177 an3 | mo141 an39 | mo140 uv1 an39 (plus flour) |
 | wheat | Iran | mo141 an39 | mo177 uv3 | mo111 an57 m12 | — | mo3 an153 psd24 |
 
-Every link into China has a value for all 180 months. The full per-row breakdown, and
+China's wheat world total adds its HS 1101 (wheat flour) imports in every month
+(owner decision B1 (b)): from China's monthly flour record in 141 months, its annual
+flour record spread over the 39 months of its gap. Every link into China has a value
+for all 180 months. The full per-row breakdown, and
 every missing span, is in `summary.json`. Missing cells to December 2024: 14 of the
 7,200 totals cells (626 before the November 7 fills) and 496 of the 36,000 by-origin
 rows (1,588 before).
@@ -112,13 +125,14 @@ named in the rule (README, rule 4), "mirror" the partners' records.
 | Russia crude imports | JODI 2010–2012; own monthly 2013–2021; **OPEC 2022–2024: zero** |
 | Russia LNG exports | own annual 2010–2012; own monthly 2013–2021; **mirror 2022–2024** (30.6; 29.3; 31.2 Mt; dollar values are the partners' CIF, against Russia's FOB to 2021) |
 | Russia LNG imports | own 2010–2021; **mirror 2022–2024** (0.23 Mt from Cameroon in 2022; none in 2023–2024) |
-| Russia pipeline-gas exports | own annual 2010–2011, 2013–2015; **OPEC − LNG 2012** (the own annual value kept) **and 2016–2024** (193.7 bcm in 2012; 193.1, 214.3, 225.9, 220.9, 195.1, 204.2, 126.4, 96.7, 115.9 bcm in 2016–2024; 2022–2024 are upper bounds, below) |
-| Russia pipeline-gas imports | own annual 2010–2011, 2013–2015; **OPEC − LNG 2012 and 2016–2024** (33.8 bcm in 2012; 15.9, 18.2, 15.0, 14.7, 8.6, 13.1, 8.0, 9.2, 11.0 bcm in 2016–2024) |
+| Russia pipeline-gas exports | **OPEC − LNG every year** (2012 keeps Russia's own annual dollar value): 213.9, 212.9, 193.7, 206.5, 182.5, 184.5 bcm in 2010–2015 (B1: 2010–2011 and 2013–2015 replaced Russia's own annual records); 193.1, 214.3, 225.9, 220.9, 195.1, 204.2, 126.4, 96.7, 115.9 bcm in 2016–2024; 2022–2024 are upper bounds, below |
+| Russia pipeline-gas imports | **OPEC − LNG every year**: 34.4, 33.1, 33.8, 28.0, 29.1, 18.0 bcm in 2010–2015 (B1: 2010–2011 and 2013–2015 replaced Russia's own annual records; 2013–2014 subtract the LNG its partners recorded, so they are upper bounds); 15.9, 18.2, 15.0, 14.7, 8.6, 13.1, 8.0, 9.2, 11.0 bcm in 2016–2024 |
 | Iran crude exports | JODI 2010, 2012–2015 (2012-06 missing); own annual 2011, 2016–2018, 2022–2023; **OPEC 2019–2021** (651; 404; 763 kb/d; Iran's own value-only annual records kept for the dollars) **and 2024** (1,566 kb/d) |
 | Iran crude imports | JODI or own records 2010–2023, all zero; **2012-06 and 2024 missing** |
-| Iran LNG exports and imports | own annual 2010–2011, 2013–2023 (exports contradicted, below); **mirror 2012 and 2024** (under 0.1 kt; imports zero) |
-| Iran pipeline-gas exports | **OPEC − LNG 2010–2017 and 2019–2024** (8.4–18.8 bcm a year; the LNG subtracted is the mirror's, under 54 kt); own annual 2018 (below) |
-| Iran pipeline-gas imports | own annual 2010–2011, 2013–2023 (below); **OPEC 2012** (6.72 bcm) **and 2024** (zero) |
+| Iran LNG exports | **mirror every year** (B1: 2010–2011 and 2013–2023 replaced Iran's own records; at most 53.9 kt, in 2019) |
+| Iran LNG imports | own annual 2010–2011, 2013–2023; **mirror 2012 and 2024** (zero) |
+| Iran pipeline-gas exports | **OPEC − LNG every year** (8.4–18.8 bcm a year; the LNG subtracted is the mirror's, under 54 kt; B1: 2018 replaced Iran's own 40 t record with 12.3 bcm) |
+| Iran pipeline-gas imports | **OPEC − LNG every year**: 7.24, 11.66, 6.72, 5.33, 4.42, 9.02, 9.25, 4.73, 6.00, 1.00 bcm in 2010–2019, 0.02 bcm in 2020, zero in 2021–2024 (B1: 2010–2011 and 2013–2023 replaced Iran's own records, under 50 t a year) |
 
 The fills are whole years spread evenly, so their months carry no seasonal shape, and
 OPEC's figures carry no dollar value (except where a value-only record was kept).
@@ -169,29 +183,51 @@ exports in 2019, 1.09 billion barrels.
 gives the pair by country), and therefore Russia's and Iran's `ROW` rows for 2024, and
 Iran's crude `ROW` rows in June 2012.
 
-**Flags for the owner.** *Decided November 12, 2026: every proposal below is accepted,
-PSD option (c) and China's wheat option (b)
-(`docs/research/stage2-owner-decisions.md`, B1). The rows change when the tables are
-rebuilt; until then they stay as they are.* The bulletin and the mirrors contradict
-some of the countries' own records that fill other years:
+**Flags for the owner: decided and applied.** The owner accepted every proposal below,
+PSD option (c) and China's wheat option (b), on November 12, 2026
+(`docs/research/stage2-owner-decisions.md`, B1). The `2026-11-12` tables apply them:
+each changed row's note names "owner decision B1, November 12, 2026" and the record it
+replaces, and the by-origin table keeps that record in `other_*`. Against the
+`2026-11-07` tables, 659 of the 8,000 totals rows changed a number, status or method,
+and 29 changed only their note; in the by-origin table 1,242 of 36,000 rows changed,
+all of them `WLD` rows or the `ROW` rows derived from them. No other row changed, and the
+14 missing totals cells to 2024 stay missing (no source gives them). The bulletin and
+the mirrors contradict some of the countries' own records that fill other years:
 
 - **Iran's LNG exports.** Iran's own annual records of HS 271111 give 7.9–25.4 Mt a
   year in 2016–2018 and 2021–2023, while every partner together recorded at most 54 kt
   of LNG from Iran in a year. They are probably another product or pipeline gas
   recorded under 271111. Adding Iran's LNG and pipeline-gas exports would count the gas
   twice in those years. Proposal: replace Iran's LNG rows with the partner mirror in
-  every year.
+  every year. **Applied:** Iran's LNG exports are the mirror in every year (156 months
+  changed, 2010–2011 and 2013–2023); the largest year is 2019, 53.9 kt. Iran's LNG
+  imports keep its own records (the decision names exports).
 - **Iran's pipeline-gas imports**, 2010–2011 and 2013–2023, are Iran's own records,
   under 50 t a year, while the bulletin gives 7.2, 11.7, 5.3, 4.4, 9.0, 9.2, 4.7,
   6.0 and 1.0 bcm for 2010–2011 and 2013–2019 (zero or near zero from 2020).
-  Proposal: the bulletin for every year, as in 2012 and 2024.
+  Proposal: the bulletin for every year, as in 2012 and 2024. **Applied:** the
+  bulletin less the LNG Iran's partners sent it, in every year: 7.24, 11.66, 5.33, 4.42,
+  9.02, 9.25, 4.73, 6.00 and 1.00 bcm in 2010–2011 and 2013–2019, 0.02 bcm in 2020 and
+  zero in 2021–2023. Iran's 2010–2011 and 2013–2023 figures (million standard cubic
+  metres, Tables 8.5, 9.5 and 9.4) were transcribed into `sources.OPEC_ASB` from the
+  pinned 2015, 2020 and 2025 editions.
 - **Iran's pipeline-gas exports, 2018**: Iran's own annual record, 40 t, against the
-  bulletin's 12.3 bcm.
+  bulletin's 12.3 bcm. **Applied:** 12.33 bcm (the bulletin's 12,327 million m³ less
+  0.5 kt of LNG its partners recorded).
 - **Russia's pipeline gas, 2010–2011 and 2013–2015**, from Russia's own annual records:
   exports 126.1, 246.4, 185.9, 118.5 and 118.3 bcm against the bulletin's 213.9,
   212.9, 206.5, 182.5 and 184.5 bcm minus LNG; imports 0.5, 0.6, 0.5, 10.3 and 0.5 bcm
   against 34.4, 33.1, 28.0, 29.1 and 18.0 bcm. The series therefore jumps at 2012 and
   2016, where the bulletin takes over. Proposal: the bulletin for 2010–2015 too.
+  **Applied:** the bulletin less Russia's LNG in 2010–2011 and 2013–2015 (2012 already
+  was, and keeps its dollar value): exports 213.9, 212.9, 206.5, 182.5 and 184.5 bcm,
+  imports 34.4, 33.1, 28.0, 29.1 and 18.0 bcm. The LNG subtracted is Russia's own LNG
+  row, except for its 2013–2014 imports: Russia's LNG import records there hold months
+  with a value of about $60 and no weight, so the rule takes the LNG its partners
+  recorded (0.2 kt and less), and Russia's partner mirrors for 2013 and 2014 were
+  downloaded for this. Those two years are noted as upper bounds. The figures were
+  transcribed from the 2015 edition (Tables 8.4 and 8.5) and the 2020 edition (Tables
+  9.4 and 9.5).
 
 Two more flags come from the method rather than a contradiction:
 
@@ -203,13 +239,29 @@ Two more flags come from the method rather than a contradiction:
   origin, so TM6's rule holds, but a model fitted on 2010–2024 sees them. Each row's
   note says so. Options: (a) keep and note (now); (b) leave those months missing;
   (c) spread the last complete marketing year (2023/24) instead. **Decided: (c).**
+  **Applied:** each of the 44 months takes the last complete marketing year's total
+  (the one ending by December 2024) divided by 12, so no 2025 trade enters a 2024 row.
+  For example, Russia's wheat exports for 2024-07 to 2024-12 are 4,625 kt a month
+  (2023/24) instead of 3,583 kt (2024/25), and Iran's wheat imports for 2024-04 to
+  2024-12 are 216.7 kt instead of 75.0 kt. Nine rows keep their numbers because the
+  two years are equal (Russia's wheat imports, Iran's soybean exports, zero). The
+  2025 months of those marketing years keep the 2024/25 total divided by 12, as
+  before.
 - **China's wheat from 2025.** GACC's table (14) has only "Wheat and wheat flour" (HS
   1001 and 1101); to 2024 China's wheat is HS 1001 without flour. The series changes
   definition at the first holdout month. The flour share was not measured (China's
   HS 1101 imports were not downloaded). Each 2025–2026 row's note says so. Options:
   (a) keep and note (now); (b) download China's HS 1101 world totals for 2010–2024
   (allowed: before 2025, and totals) and add them to the earlier months so both
-  periods include flour. **Decided: (b).**
+  periods include flour. **Decided: (b).** **Applied:** China's HS 1101 imports from
+  the world were downloaded for 2010–2024 (monthly, and annual for China's 39-month
+  gap) and added to each month of China's wheat world total, with the flour's tonnes
+  and file in the note. Flour is 0.3–1.1% of the wheat in 2010–2016, 2.7–8.7% in
+  2017–2020 and 0.6–1.8% in 2021–2024 (279.7 kt in 2019, 147.2 kt in 2024). China's
+  wheat imports by origin stay HS 1001, so its wheat `ROW` rows now include flour from
+  every origin (noted on each row). China's wheat exports are unchanged. Two months
+  (2024-01, 2024-10) still have no tonnes: their wheat record has a value but no weight,
+  as before.
 
 ### Review fixes, November 8
 
@@ -282,7 +334,7 @@ row.
 
 | Country | Imports | Exports |
 |---|---|---|
-| China | GACC table (14), every commodity, `reported` (wheat includes wheat flour: a definition break, flagged below) | wheat and soybeans from PSD (`estimated`); crude, LNG, pipeline gas **missing** |
+| China | GACC table (14), every commodity, `reported` (wheat includes wheat flour, as China's earlier wheat totals now do: B1 (b)) | wheat and soybeans from PSD (`estimated`); crude, LNG, pipeline gas **missing** |
 | US | Comtrade world totals (crude, soybeans, wheat); EIA (LNG, pipeline gas) | same |
 | Russia | wheat and soybeans from PSD; energy **missing** | same |
 | Iran | wheat and soybeans from PSD; energy **missing** | same |
@@ -327,6 +379,4 @@ kt = tons / 1,000.
   repeats its 2024 monthly pattern, labeled a stand-in. To 2024 it is filled from the
   OPEC bulletin and the partner mirrors. *Applied November 12, 2026:* `tradeflows/energy_fill.py`; record
   [`b2-russia-iran-energy-totals-sources.md`](b2-russia-iran-energy-totals-sources.md).
-- Rebuild the tables with the owner's choices on the six flags above (November 12,
-  2026, B1).
 - Starting states (stocks, production) are not in these tables.

@@ -19,7 +19,8 @@ are read from the comparator session's snapshot, hash-checked the same way. Ever
 Comtrade record and the PSD queries pass the blindness guard again here; so do the
 OPEC files (no edition after 2025) and the GACC files (index pages and table (14) only).
 Each OPEC bulletin must be the file ``sources.OPEC_ASB`` was transcribed from (pinned
-sha256). A filed period counts only for the reporters whose records were downloaded.
+sha256). China's wheat-flour files must each hold China's HS 1101 world-total imports
+for one period before 2025, and nothing else. A filed period counts only for the reporters whose records were downloaded.
 Build from a git checkout so the manifest records the code commit.
 """
 
@@ -51,22 +52,27 @@ from tradeflows.commodities import (
     M3_PER_CUBIC_FOOT_SOURCE,
     SLICE,
     TOTALS_PERIODS,
+    YEARS,
     build_dir,
     comparator_dir,
     raw_dir,
 )
 from tradeflows.commodities import resolve as rs
 from tradeflows.commodities import sources as src
-from tradeflows.commodities.download import JODI_YEARS
+from tradeflows.commodities.download import JODI_YEARS, comtrade_flour_name
 from tradeflows.output import git_commit, to_csv, write_outputs
 from tradeflows.snapshot import SnapshotError, data_files, read_verified
 
-BUILD_VERSION = "tradeflows-four-commodities-2"
+BUILD_VERSION = "tradeflows-four-commodities-3"
 SNAPSHOT_NAME = re.compile(r"\d{4}-\d{2}-\d{2}")
 COMPARATOR_FILE = re.compile(r"comtrade/preview_chn_imports_(\d{6})\.json")
 # The only GACC pages a snapshot may hold: the bulletin index pages and table (14).
 GACC_FILE = re.compile(r"gacc/(index_monthly_\d{4}|table14_\d{6})\.html")
 OPEC_FILE = re.compile(r"opec/asb-(\d{4})\.pdf")
+# China's wheat flour: world-total imports per month or year, to 2024 (owner decision B1 (b))
+FLOUR_FILE = re.compile(
+    r"comtrade/flour_chn_(20(1\d|2[0-4])(0[1-9]|1[0-2])|annual_20(1\d|2[0-4]))\.json"
+)
 
 
 class BuildError(Exception):
@@ -132,6 +138,12 @@ def check_file_blind(relative: str, url: str, data: bytes) -> None:
         src.check_opec_blind(edition)
         if url != src.OPEC_ASB_URL.format(edition=edition):
             raise BuildError(f"{relative} was not fetched from OPEC's bulletin URL: {url}")
+    if relative.startswith("comtrade/flour_"):
+        if FLOUR_FILE.fullmatch(relative) is None:
+            raise BuildError(f"unexpected flour file {relative}")
+        src.check_flour_url(url)
+        # Its records are read once, in ``assemble``, which reads every file this name
+        # pattern allows and refuses any record other than China's world-total flour.
     if relative.startswith("gacc/"):
         if GACC_FILE.fullmatch(relative) is None:
             raise BuildError(f"{relative} is not a GACC index page or table (14)")
@@ -213,6 +225,23 @@ def assemble(contents: dict[str, bytes], comparator: dict[str, bytes]) -> rs.Inp
             downloaded[frequency].add((iso3, key))
             for flow in (src.IMPORT, src.EXPORT):
                 inputs.files.setdefault((iso3, flow, key), relative)
+    # China's wheat flour (HS 1101), world-total imports, 2010-2024 (owner decision B1 (b))
+    flour_names = {comtrade_flour_name(p): p for p in [*BY_ORIGIN_PERIODS, *map(str, YEARS)]}
+    unread = sorted(r for r in contents if r.startswith("comtrade/flour_") and r not in flour_names)
+    if unread:
+        raise BuildError(f"flour files outside the planned periods: {unread}")
+    if not any(r in contents for r in flour_names):
+        raise BuildError(
+            "the snapshot has no China wheat-flour (HS 1101) files: owner decision B1 (b), "
+            "November 12, 2026, adds them from the 2026-11-12 snapshot on. Build an older "
+            "snapshot from its own commit (the one its tables' manifest names)"
+        )
+    for relative, period in flour_names.items():
+        records = src.read_comtrade_flour(_file(contents, relative), relative)
+        if any(r.period != period for r in records):
+            raise BuildError(f"{relative} holds a record for another period")
+        inputs.add_records(records, "M" if len(period) == 7 else "A")
+        inputs.flour_files[period] = relative
     for relative, data in sorted(comparator.items()):
         records = src.read_comtrade(data, f"comparator:{relative}")
         if any(r.reporter != "CHN" or r.flow != src.IMPORT for r in records):

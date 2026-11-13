@@ -335,7 +335,9 @@ uv run python -m tradeflows.commodities.build
     comtrade/  monthly_YYYYMM.json (2010-01 to 2024-12), monthly_chn_exports_YYYYMM.json
                (2017-10 to 2022-04), annual_YYYY.json (2010 to 2024),
                totals_usa_YYYYMM.json (2025-01 to 2026-08, world totals only),
-               mirror_RUS_YYYY.json (2019 to 2024), mirror_IRN_YYYY.json (2010 to 2024),
+               mirror_RUS_YYYY.json (2013, 2014, 2019 to 2024), mirror_IRN_YYYY.json (2010 to 2024),
+               flour_chn_YYYYMM.json, flour_chn_annual_YYYY.json (2010 to 2024: China's
+               HS 1101 imports from the world, owner decision B1),
                availability_{M,A}_<ISO3>.json, partnerAreas.json, QuantityUnits.json
     gacc/      index_monthly_YYYY.html, table14_YYYYMM.html (2025-01 to 2026-08)
     jodi/      primary_YYYY.csv (2010 to 2015)
@@ -348,7 +350,7 @@ uv run python -m tradeflows.commodities.build
     by_origin_monthly.csv  totals_monthly.csv  summary.json  manifest.json
 ```
 
-The download makes about 345 requests, two seconds apart, and needs no key. A file
+The download makes about 540 requests, two seconds apart, and needs no key. A file
 already saved is not fetched again. China's imports by origin for October 2017 to
 April 2022 are **not** downloaded here: the build reads them from the comparator
 snapshot (`raw/tradeflows/chn_imports_by_origin_201710_202204/2026-11-05/`, override
@@ -377,6 +379,10 @@ The holdout's scoring data are downloaded only after the runs (holdout plan TM6)
   included, and as USDA's current release it very likely holds 2025/26: it must not be
   downloaded** (one copy was, before this code existed; sources document, "Blindness").
 - JODI-Oil files are taken for 2010–2015 only, and hold country totals.
+- **China's wheat flour** (HS 1101) is requested as China's imports from the world only,
+  one period per request, 2010 to 2024 (`sources.comtrade_flour_url`); the request and
+  every record are refused if they name another reporter, partner, code, flow or a
+  period from 2025, at download and again at build.
 - **Partner mirrors** (every reporter's records with Russia or Iran as the partner) are
   requested for 2010–2024 only; `comtrade_mirror_url` refuses a later year.
 - **OPEC's Annual Statistical Bulletin** is taken in its 2015, 2020 and 2025 editions,
@@ -464,6 +470,15 @@ month `t − 1` (ADR 0031).
      is noted as an upper bound (Russia 2022–2024, Iran every year). The figures are
      transcribed in `sources.OPEC_ASB` with table and page, and the build refuses a
      bulletin whose sha256 differs from the one transcribed.
+   - **Owner decision B1 (November 12, 2026).** Where the bulletin or the partner mirror
+     contradicts a country's own records, the own records are set aside in these years
+     and the bulletin or mirror fills them (`PREFER_OPEC`, `PREFER_MIRROR` in
+     `resolve.py`): Iran's LNG exports from the mirror (2010–2011, 2013–2023; the other
+     years already were), Iran's pipeline-gas imports from the bulletin (2010–2011,
+     2013–2023), Iran's 2018 pipeline-gas exports from the bulletin, and Russia's
+     pipeline-gas exports and imports from the bulletin (2010–2011, 2013–2015). Each
+     such row names the decision and the record it replaces; the by-origin table keeps
+     that record in `other_*`. Russia's 2012 keeps its own dollar value, as before.
    - **Partner mirror** (Russia and Iran, LNG only, 2010–2024): a year still open gets
      the sum of every other reporter's annual records with that country, spread evenly
      (`estimated`, method `partner_mirror`). It is a lower bound: countries that filed
@@ -481,12 +496,19 @@ month `t − 1` (ADR 0031).
      is spread only when the total has one and every resolved month's value has the
      same basis. Months of a marketing year that lie outside the table count as
      unresolved, so a partial year gets the full year's monthly share. An annual
-     filing without a record for the partner is a zero. A month to December 2024 spread
-     from a marketing year that ends in 2025 is noted: its share comes from a total
-     that includes 2025 trade (a world total, not by origin; flagged for the owner).
-   - **China's wheat from 2025** is GACC's row "Wheat and wheat flour" (HS 1001 and
-     1101), against HS 1001 without flour to 2024; table (14) has no wheat-only row.
-     Each such row is noted as a definition break (flagged for the owner).
+     filing without a record for the partner is a zero. **A month to December 2024 in a
+     marketing year that ends in 2025** (owner decision B1 (c)) takes the last complete
+     marketing year's total (the one ending by December 2024) divided by 12, so no 2025
+     trade enters a 2024 row; the 2025 months of that marketing year keep its own total
+     divided by 12. This applies to 44 `WLD` rows (Russia's and Iran's wheat and
+     soybeans, both flows, from July, September, October or April 2024).
+   - **China's wheat imports include flour in both periods** (owner decision B1 (b)).
+     From 2025 they are GACC's row "Wheat and wheat flour" (HS 1001 and 1101). To 2024
+     the world total is HS 1001 plus China's HS 1101 imports from the world, resolved by
+     the same rules (monthly record, annual unit value, annual spread in China's gap);
+     each such row names the flour's amount and file. China's wheat imports by origin
+     stay HS 1001, so its wheat `ROW` row includes flour from every origin (noted).
+     China's wheat exports are HS 1001 only.
    - **Marketing years** come from PSD's own data-availability endpoint for each
      country and commodity, read from the snapshot: soybeans from October (China,
      Iran) or September (Russia, the US); wheat from July (China, Russia), April (Iran)

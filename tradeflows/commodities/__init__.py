@@ -66,16 +66,21 @@ COMMODITIES = (
     Commodity("soybeans", "1201", "", "Soya beans", psd_code="2222000"),
     Commodity("wheat", "1001", "", "Wheat and wheat flour", psd_code="0410000"),
 )
-# China's wheat imports change definition at the first holdout month: HS 1001 (wheat and
-# meslin, no flour) to 2024, GACC's row "Wheat and wheat flour" (HS 1001 and 1101) from
-# 2025. Table (14) has no wheat-only row. Flagged on every such row and in the sources
-# document; whether to adjust it is the owner's decision (not decided).
-WHEAT_DEFINITION_BREAK = (
-    "definition break: from 2025 China's wheat is GACC's 'Wheat and wheat flour' (HS 1001 "
-    "and 1101); to 2024 it is HS 1001 without flour"
+# China's wheat imports: from 2025 GACC's row "Wheat and wheat flour" (HS 1001 and 1101);
+# table (14) has no wheat-only row. Owner decision B1 (b), November 12, 2026: China's HS
+# 1101 world-total imports for 2010-2024 are added to its HS 1001 world total, so both
+# periods include flour (``resolve.add_wheat_flour``). Only the world total: China's
+# imports of wheat by origin stay HS 1001.
+OWNER_B1 = "owner decision B1, November 12, 2026"
+WHEAT_WITH_FLOUR = (
+    "from 2025 China's wheat is GACC's 'Wheat and wheat flour' (HS 1001 and 1101); to 2024 "
+    f"its world total is HS 1001 plus HS 1101, so both periods include flour ({OWNER_B1} (b))"
 )
+# China's wheat flour, HS 1101: downloaded as China's world-total imports only, 2010-2024
+# (no partner split, nothing from 2025). Not one of the table's commodities.
+WHEAT_FLOUR = Commodity("wheat_flour", "1101", "", "")
 BY_HS = {c.hs_code: c for c in COMMODITIES}
-BY_NAME = {c.name: c for c in COMMODITIES}
+BY_NAME = {c.name: c for c in (*COMMODITIES, WHEAT_FLOUR)}
 
 # --- Conversion factors (fixed before any holdout run: holdout plan 1.0, TM6 stage 2) --
 
