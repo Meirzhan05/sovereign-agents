@@ -216,10 +216,7 @@ def base_observation(
             "actor": actor,
             "total_turns": len(turn_order),
         },
-        "synthetic_world": True,
-        "synthetic_data_notice": (
-            "Quantities and prices in this test world are illustrative, not statistics."
-        ),
+        **_data_notice(config),
         "own_state": {**own_state(state, resources),
                       "storage_capacity": capacity_view(config.capacities[actor])},
         "rules": rules(config, resources),
@@ -227,6 +224,21 @@ def base_observation(
         "history": deepcopy(history[-config.max_history:]),
         **deepcopy(extra),
     }
+
+
+TEST_WORLD_NOTICE = "Quantities and prices in this test world are illustrative, not statistics."
+# Milestone 6 PR 6: a run built from a world-inputs file.
+REAL_DATA_NOTICE = (
+    "Needs, exportable supply and prices follow published monthly statistics, some estimated "
+    "(listed under estimated_inputs); starting money and storage capacity are set by fixed "
+    "rules from such statistics; the trading rules are simplified."
+)
+
+
+def _data_notice(config: Any) -> dict[str, Any]:
+    if config.world_inputs is None:
+        return {"synthetic_world": True, "synthetic_data_notice": TEST_WORLD_NOTICE}
+    return {"synthetic_world": False, "data_notice": REAL_DATA_NOTICE}
 
 
 def _events_block(config: Any, month: str) -> dict[str, Any]:

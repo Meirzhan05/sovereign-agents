@@ -167,6 +167,9 @@ class M1CountryConfig:
     # Resources a profile holds; configuration version 11 overrides it with the
     # five real series. Every earlier version keeps food and energy.
     RESOURCE_NAMES: ClassVar[tuple[str, ...]] = RESOURCES
+    # The smallest need a profile may hold; version 11 allows zero (a real-data
+    # importer may need none of a series, ADR 0043).
+    MIN_NEED: ClassVar[int] = 1
 
     def __post_init__(self) -> None:
         if (
@@ -189,7 +192,7 @@ class M1CountryConfig:
                 _resource_map(
                     getattr(self, label),
                     label,
-                    1 if label == "needs" else 0,
+                    type(self).MIN_NEED if label == "needs" else 0,
                     type(self).RESOURCE_NAMES,
                 ),
             )
@@ -1051,6 +1054,10 @@ PRICE_POLICY_V11 = "world_band"
 FORECAST_FORMAT_V11 = "F2"
 PAYOFF_VARIANT_V11 = "P2"
 WORLD_SOURCE_SYNTHETIC = "synthetic-constant"
+# Milestone 6 PR 6: a run built from one world-inputs file (tradeflows.world_inputs)
+# by ``world_loader.config_from_world_inputs``.
+WORLD_SOURCE_INPUTS = "world-inputs-file"
+WORLD_SOURCES_V11 = (WORLD_SOURCE_SYNTHETIC, WORLD_SOURCE_INPUTS)
 V11_BAND_PERCENTS = (70, 85, 100, 115, 130)
 # Provisional, unsourced approximation of million British thermal units per
 # million cubic metres of natural gas. ADR 0041 Decision 1 requires a sourced
@@ -1068,6 +1075,7 @@ class RealCountryConfig(M1CountryConfig):
     """
 
     RESOURCE_NAMES: ClassVar[tuple[str, ...]] = ("crude_oil", "lng", "pipeline_gas", "soybeans", "wheat")
+    MIN_NEED: ClassVar[int] = 0
 
 
 def _v11_grid(top: int) -> TradeGrid:
@@ -1182,6 +1190,14 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
     ``production``, read as the monthly need and sell amount).
     ``anchoring`` chooses a free-running or a re-anchored run (plan 1.6).
 
+    Milestone 6 PR 6: with ``world_source`` ``"world-inputs-file"`` the run is built
+    from one world-inputs file (``world_loader``): ``reference_by_month`` gives
+    each series' reference price per round month (``W(t-1)``, ADR 0041),
+    ``world_inputs`` records the file's identity, labels and any stand-ins, and
+    ``series_inputs`` and ``storage_capacity`` are required. The holdout guard
+    (``world_loader.check_world_guard``) refuses a holdout window that still has
+    provisional values, stand-ins or unfrozen event texts.
+
     ADR 0044: ``event_texts`` carries the model-visible fields of one event-text
     file with its version and sha256 (``tradeflows.event_texts.run_entry``);
     ``None`` shows no public events. ``event_notices`` validates it and refuses an
@@ -1210,6 +1226,8 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
     storage_capacity: Mapping[str, Any] | None = None
     anchoring: str = "free_running"
     event_texts: Mapping[str, Any] | None = None
+    reference_by_month: Mapping[str, Mapping[str, int]] | None = None
+    world_inputs: Mapping[str, Any] | None = None
 
     RESOURCE_NAMES: ClassVar[tuple[str, ...]] = RealCountryConfig.RESOURCE_NAMES
     # ADR 0041: at most 60 menu cells per direction per slot, five series.
@@ -1246,8 +1264,8 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
             raise ValueError("mmbtu_per_mcm must be a decimal string") from None
         if not isinstance(self.mmbtu_per_mcm, str) or not factor.is_finite() or factor <= 0:
             raise ValueError("mmbtu_per_mcm must be a positive decimal string")
-        if self.world_source != WORLD_SOURCE_SYNTHETIC:
-            raise ValueError("this build supports only the synthetic constant-reference test world")
+        if self.world_source not in WORLD_SOURCES_V11:
+            raise ValueError(f"world_source must be one of {WORLD_SOURCES_V11}")
         from .market_rules import access_rows, parse_share
 
         if (not isinstance(self.transport_half_spread, Mapping)
@@ -1281,12 +1299,30 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
             object.__setattr__(self, "event_texts", validate_event_texts(
                 self.event_texts, month_range(self.start_month, self.rounds)
             ))
+        from .world_loader import check_world_guard, validate_world_fields
+
+        validate_world_fields(self)
+        check_world_guard(self)
 
     def _validate_world_roles(self) -> None:
         """Version 11 keeps the four countries in order; quantities come from
         the fixture or, in later slices, the real-data inputs file."""
         if [country.code for country in self.countries] != ["CN", "US", "RU", "IR"]:
             raise ValueError("version 11 requires China, United States, Russia and Iran in that order")
+
+    def input_label(self, name: str) -> str:
+        """The source label of a world parameter: ``provisional`` in the test world,
+        else the file's label (the worst over series for the transport spread)."""
+        if self.world_inputs is None:
+            return "provisional"
+        return str(self.world_inputs["labels"][name])
+
+    def reference(self, series: str, month: str) -> int:
+        """The reference price in cents of one series in one round month (ADR 0041):
+        ``W(t-1)`` from the world-inputs file, or the test world's constant."""
+        if self.reference_by_month is not None:
+            return int(self.reference_by_month[series][month])
+        return int(self.reference_cents[series])
 
     @property
     def mmbtu_factor(self) -> Any:
@@ -1344,11 +1380,11 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
             "start_month": self.start_month,
             "reference_cents": dict(self.reference_cents),
             "mmbtu_per_mcm": self.mmbtu_per_mcm,
-            "mmbtu_per_mcm_label": "provisional",
+            "mmbtu_per_mcm_label": self.input_label("mmbtu_per_mcm"),
             "world_source": self.world_source,
             "market_policy": MARKET_POLICY_V11,
             "transport_half_spread": dict(self.transport_half_spread),
-            "transport_half_spread_label": "provisional",
+            "transport_half_spread_label": self.input_label("transport_half_spread"),
             "access": [dict(row) for row in self.access],
             "world_policy": WORLD_POLICY_V11,
             "anchoring": self.anchoring,
@@ -1357,6 +1393,10 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
                 None if self.storage_capacity is None else deepcopy(self.storage_capacity)
             ),
             "event_texts": None if self.event_texts is None else deepcopy(self.event_texts),
+            "reference_by_month": (
+                None if self.reference_by_month is None else deepcopy(self.reference_by_month)
+            ),
+            "world_inputs": None if self.world_inputs is None else deepcopy(self.world_inputs),
         }
 
     @classmethod
@@ -1395,6 +1435,8 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
                 storage_capacity=value["storage_capacity"],
                 anchoring=value["anchoring"],
                 event_texts=value["event_texts"],
+                reference_by_month=value["reference_by_month"],
+                world_inputs=value["world_inputs"],
             )
         except (KeyError, TypeError) as error:
             raise ValueError(f"version 11 configuration is incomplete: {error}") from None

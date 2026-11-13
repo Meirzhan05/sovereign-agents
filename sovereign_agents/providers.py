@@ -71,13 +71,16 @@ WORLD_INSTRUCTIONS_TEMPLATE = (
     "You are answering the {stage} stage."
 )
 
-# Version 11 (Milestone 6, prompt ``m4-real-world-2026-11-10``): the commodity
+# Version 11 (Milestone 6, prompt ``m4-real-world-2026-11-13``): the commodity
 # phases in real units with a price band (ADR 0041). The rule sentence itself
 # lives in the observation; the instruction names the world and the reply shape.
+# Since PR 6 the instruction leaves the data's origin to each request's notice: a
+# test world (illustrative values) or a world-inputs file (published statistics).
 REAL_WORLD_INSTRUCTIONS_TEMPLATE = (
     "You are the agent of a real country in a simplified trading and bounded-negotiation world of "
     "crude oil, natural gas, soybeans and wheat, in real units and million US dollars; "
-    "the test world's quantities and prices are illustrative, not real statistics. "
+    "each request's data notice says whether its quantities and prices are illustrative "
+    "test values or published statistics. "
     "Return only the requested JSON object. Keep explanations short. "
     "You are answering the {stage} stage."
 )

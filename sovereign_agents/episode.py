@@ -300,7 +300,7 @@ class EpisodeController:
         return SeriesBand(
             series,
             self._month(round_number),
-            int(self.config.reference_cents[series]),
+            self.config.reference(series, self._month(round_number)),
             tuple(self.config.trade_grids[series].quantities),
             self.config.mmbtu_factor,
         )

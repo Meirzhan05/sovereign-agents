@@ -315,11 +315,11 @@ def fill(
             )
             continue
         base = by_key.get((pattern_month(period), country, flow, series))
-        amount = _volume(base, series) if base and base["status"] != "missing" else None
-        if amount is None:
+        pattern_amount = _volume(base, series) if base and base["status"] != "missing" else None
+        if base is None or pattern_amount is None:
             row.update(method=NO_VALUE_METHOD, note=NO_PATTERN_REASON.format(year=PATTERN_YEAR))
             continue
-        _set_volume(row, series, amount, "estimated")
+        _set_volume(row, series, pattern_amount, "estimated")
         row.update(
             method=STAND_IN_METHOD,
             source=f"the table's own {pattern_month(period)} row ({base['method']}): "
