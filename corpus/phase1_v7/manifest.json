@@ -1,0 +1,675 @@
+{
+  "training_version": "phase1-v7",
+  "cutoff": "2024-12-31",
+  "built_at": "2026-11-12T21:23:11+00:00",
+  "code_commit": "a32e40b234c1bdfec137dc1427c2afcc879a1c6c",
+  "code_dirty": false,
+  "settings": {
+    "seed": "sovereign-agents-phase1-v5",
+    "holdout_share": 0.1,
+    "kept_topics": [
+      "trade",
+      "energy",
+      "diplomacy",
+      "economy"
+    ],
+    "min_words": 10,
+    "balance_unit": "olmo3_tokens",
+    "target_tokens_per_corpus": 4681400,
+    "smallest_country": "china",
+    "training_text": "the record's `text` field (other speakers are not counted)",
+    "neutral_sampling": "topic_shares",
+    "neutral_target": "each stratum (combination of kept topic tags) gets the mean over the four country corpora of its share of their kept tokens (train and holdout), times the cap; the four corpora are the same size, so the mean equals the share in the four pooled",
+    "neutral_target_shares": {
+      "diplomacy": 0.27006507770720295,
+      "diplomacy+economy": 0.1195250122299271,
+      "economy": 0.10740923690546855,
+      "energy": 0.024442988271296102,
+      "energy+diplomacy": 0.019064333989677714,
+      "energy+diplomacy+economy": 0.04886067418827156,
+      "energy+economy": 0.04706124655250757,
+      "trade": 0.0204861847732868,
+      "trade+diplomacy": 0.01644922582219634,
+      "trade+diplomacy+economy": 0.09610335873190744,
+      "trade+economy": 0.036000814914672725,
+      "trade+energy": 0.009690410618804084,
+      "trade+energy+diplomacy": 0.005358722188522121,
+      "trade+energy+diplomacy+economy": 0.1487571473706486,
+      "trade+energy+economy": 0.03072556573561057
+    },
+    "neutral_stratum_budgets": {
+      "diplomacy": 1264283,
+      "diplomacy+economy": 559544,
+      "economy": 502826,
+      "energy": 114427,
+      "energy+diplomacy": 89248,
+      "energy+diplomacy+economy": 228736,
+      "energy+economy": 220313,
+      "trade": 95904,
+      "trade+diplomacy": 77005,
+      "trade+diplomacy+economy": 449898,
+      "trade+economy": 168534,
+      "trade+energy": 45365,
+      "trade+energy+diplomacy": 25086,
+      "trade+energy+diplomacy+economy": 696392,
+      "trade+energy+economy": 143839
+    }
+  },
+  "tokenizer": {
+    "name": "allenai/Olmo-3-7B-Instruct tokenizer.json",
+    "unit": "olmo3_tokens",
+    "path": "/home/<user>/.cache/huggingface/hub/models--allenai--Olmo-3-7B-Instruct/snapshots/6e5971d9eba42665f5bd5a0fcf047f299ce1dccc/tokenizer.json",
+    "sha256": "7738a25c46a6043a0e2e605138851baa450269ce9d800af6ca9bf6192e45510c",
+    "special_tokens": false
+  },
+  "base_build": {
+    "path": "/home/<user>/sovereign-agents-data/corpus/phase1-v4-with-terms-unclear-ungdc",
+    "manifest": {
+      "corpus_version": "phase1-v4",
+      "cutoff": "2024-12-31",
+      "min_words": 10,
+      "near_dedup": true,
+      "excluded_license_classes": [],
+      "terms_unclear_included": true,
+      "built_at": "2026-11-06T03:42:54+00:00",
+      "code_commit": "bcb79c43d5321771e4a5d6454a286093107d3952",
+      "code_dirty": false,
+      "sources": {
+        "ungdc_v14": "built",
+        "unsc_debates_v6": "built",
+        "kremlin_en_comai2024": "built",
+        "mid_en_comai2024": "built",
+        "cmfa_presscon_v6": "built",
+        "govinfo_cpd": "built",
+        "miller_center_speeches": "built",
+        "tehran_times": "built",
+        "mehr_news_en": "built"
+      }
+    },
+    "sha256": {
+      "manifest.json": "62f55d6f539cb8f3a81f613d5c50deb67b0cc6562f3f88eba34f083772114492",
+      "china.jsonl": "ed994fce5ebeb26ff68aa267d9ec64ee1f6c425341412575e2cc6bd92361ffae",
+      "united_states.jsonl": "cb9c7c84f5bc816f6c0d0f4771857da3208679180344cef7e2d34cc1a27d0cb8",
+      "russia.jsonl": "29febd455ec03318ef9f76d227910cff8885d1c28628f5ade4f7fab68147a571",
+      "iran.jsonl": "82dd159306512e52abf40668f9df052e9fba7fd9f80366c8ebe7baea95c519d2"
+    }
+  },
+  "neutral_source": {
+    "name": "wikipedia_en_20231101",
+    "title": "English Wikipedia, dump of 1 November 2023 (wikimedia/wikipedia, 20231101.en)",
+    "landing_url": "https://huggingface.co/datasets/wikimedia/wikipedia",
+    "version": "20231101.en",
+    "snapshot": "2023-11-01",
+    "license": "CC BY-SA 4.0 (and GFDL) \u2014 Wikipedia article text",
+    "license_class": "share_alike",
+    "license_url": "https://en.wikipedia.org/wiki/Wikipedia:Copyrights",
+    "citation": "Wikimedia Foundation. Wikimedia Downloads, English Wikipedia dump of 2023-11-01, as packaged in the Hugging Face dataset wikimedia/wikipedia (config 20231101.en).",
+    "notes": [
+      "All 41 parquet files of the dump (11.6 GB); the pool is every article in them that passes the filters. phase1-v5 and phase1-v6 read files 10, 20 and 30 only; the whole dump is needed to match the country corpora's topic shares (owner decision B4, November 12, 2026), because few articles that name none of the four countries carry all four topic tags.",
+      "ShareAlike: derived text or adapters released later must respect CC BY-SA.",
+      "Wikipedia is in Olmo 3's pretraining mix, so the control adds subject matter the base model has seen rather than new facts."
+    ],
+    "files": {
+      "train-00000-of-00041.parquet": {
+        "bytes": 420296449,
+        "sha256": "382e7f6f09e488b24793a7f7cfc659879d5a22da2cf2efec6491665f0c019677",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00000-of-00041.parquet"
+      },
+      "train-00001-of-00041.parquet": {
+        "bytes": 351448367,
+        "sha256": "6cd57a5825312ca966313d4a1b614690b5c4fb53cee9b124bc0e999977eb36cf",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00001-of-00041.parquet"
+      },
+      "train-00002-of-00041.parquet": {
+        "bytes": 329024669,
+        "sha256": "b18674f163d4f106e43396fd58412a79b80a418c72bb728c20af439e7ca4d5b7",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00002-of-00041.parquet"
+      },
+      "train-00003-of-00041.parquet": {
+        "bytes": 330779424,
+        "sha256": "0b8a6f452f5ef59d0986a067f70110feb16d7c1d281ba2db0b3df32933618fcc",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00003-of-00041.parquet"
+      },
+      "train-00004-of-00041.parquet": {
+        "bytes": 306945391,
+        "sha256": "1424300f113c13ee022b7929185fa4f7e20c6195ba563d728e8a3dc47c8e9aba",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00004-of-00041.parquet"
+      },
+      "train-00005-of-00041.parquet": {
+        "bytes": 243974056,
+        "sha256": "220d31bb222ba2d449c845733622a6a2b7a89db3e28b24bfcb3a9bb3e52c6c8d",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00005-of-00041.parquet"
+      },
+      "train-00006-of-00041.parquet": {
+        "bytes": 266288728,
+        "sha256": "b8becbe9989a2c63f129a707a4674a84fb093c163673b1f4ce97afbf5306f04c",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00006-of-00041.parquet"
+      },
+      "train-00007-of-00041.parquet": {
+        "bytes": 228195804,
+        "sha256": "adebba8b075444923ba42ed6214fe205efc756c773f440d98cbdd88a33597c2c",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00007-of-00041.parquet"
+      },
+      "train-00008-of-00041.parquet": {
+        "bytes": 247687191,
+        "sha256": "905f959921ab8de07e7ce238d7c9ef33bd597585a17a99c3ba00163b25002bef",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00008-of-00041.parquet"
+      },
+      "train-00009-of-00041.parquet": {
+        "bytes": 227378231,
+        "sha256": "465bd99719b0f2d1974402b7922a7a66399675dc6218a0a40057e0512592c07b",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00009-of-00041.parquet"
+      },
+      "train-00010-of-00041.parquet": {
+        "bytes": 233604795,
+        "sha256": "cd8b4e9ee2506ba5f47d552c56e2a7569402a6814d9fa171c0e995e56859e51b",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00010-of-00041.parquet"
+      },
+      "train-00011-of-00041.parquet": {
+        "bytes": 231748583,
+        "sha256": "881e8efe6dbaddd34791fdc2158123ed344c436263b9052a0d659418fff89c3a",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00011-of-00041.parquet"
+      },
+      "train-00012-of-00041.parquet": {
+        "bytes": 239222511,
+        "sha256": "d33835c5e69d5f2464cab1ad70b998ec37e084ea0c0ef9f837fac4a9bb030860",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00012-of-00041.parquet"
+      },
+      "train-00013-of-00041.parquet": {
+        "bytes": 241146961,
+        "sha256": "9abcab8c808952dc6a4822da1591db51de980a792ed37acd3bd243ebd99d200e",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00013-of-00041.parquet"
+      },
+      "train-00014-of-00041.parquet": {
+        "bytes": 222798405,
+        "sha256": "7419912e150b17ce395ea039620c21a7e1cb54731c7c2fd2ccbbed56674eeccd",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00014-of-00041.parquet"
+      },
+      "train-00015-of-00041.parquet": {
+        "bytes": 234578705,
+        "sha256": "1d11ff44d5579dbb9e1976330cdf70ec8b04a7a5dfe4113916b71551fb3cf715",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00015-of-00041.parquet"
+      },
+      "train-00016-of-00041.parquet": {
+        "bytes": 503153575,
+        "sha256": "e559da89b795e365bc1d1bb87576d1a5478c346cf37eb06159caf9579fe1e54e",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00016-of-00041.parquet"
+      },
+      "train-00017-of-00041.parquet": {
+        "bytes": 230813705,
+        "sha256": "216cd1e4921cc884ebdaed94b61d3e15560f502f73752f3694ed05e6347a6562",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00017-of-00041.parquet"
+      },
+      "train-00018-of-00041.parquet": {
+        "bytes": 231055386,
+        "sha256": "64fb53939ab6aae24299cdafa2ce88e115d91930be35609b2dcfc1fc3b9f85eb",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00018-of-00041.parquet"
+      },
+      "train-00019-of-00041.parquet": {
+        "bytes": 195276969,
+        "sha256": "99c23125b0dd115d68f4a921376880e307bdfcbf3bfd66ae4ed90e853e1dadac",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00019-of-00041.parquet"
+      },
+      "train-00020-of-00041.parquet": {
+        "bytes": 225141733,
+        "sha256": "79ee06627f4ba2fec056fcd23c077a29238bbcbacc3187e8d1a0b47e663e9c7a",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00020-of-00041.parquet"
+      },
+      "train-00021-of-00041.parquet": {
+        "bytes": 216445587,
+        "sha256": "e9f695672d916793439d8f48893ecde94c61b0eb038a0034c4e1f1f194205979",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00021-of-00041.parquet"
+      },
+      "train-00022-of-00041.parquet": {
+        "bytes": 201995404,
+        "sha256": "50ba80435bf2fd0b818533a1ca3118454a3ae275dc2250e0b68dc852dd03f3d2",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00022-of-00041.parquet"
+      },
+      "train-00023-of-00041.parquet": {
+        "bytes": 212615391,
+        "sha256": "b722b7e4039c65382286b6aa5a35f9a4c5d3536b758c346a94af7a2a692cc6bb",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00023-of-00041.parquet"
+      },
+      "train-00024-of-00041.parquet": {
+        "bytes": 220729597,
+        "sha256": "eb9818bff41110829f39f8100aee5936cf6088c72a5925c2b08bcd3c37ac0170",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00024-of-00041.parquet"
+      },
+      "train-00025-of-00041.parquet": {
+        "bytes": 221292721,
+        "sha256": "fed7d34add9b161745dd2677ff3c5f782a471f433bae80c59933e9b68225be93",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00025-of-00041.parquet"
+      },
+      "train-00026-of-00041.parquet": {
+        "bytes": 208188233,
+        "sha256": "ffffb7d303ef78b47c4c835211b35f6052ffa2d5998e3f65d69bb7fe512ee69c",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00026-of-00041.parquet"
+      },
+      "train-00027-of-00041.parquet": {
+        "bytes": 213980716,
+        "sha256": "1f0c7bcaf2aeb9765a981c8911b95ab3a9e50456bbad64e50e722a53b8608ccc",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00027-of-00041.parquet"
+      },
+      "train-00028-of-00041.parquet": {
+        "bytes": 188376392,
+        "sha256": "10589a39188af404fa458da252df7dcf22c6f6395a1501d9243ef56ce4c3c148",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00028-of-00041.parquet"
+      },
+      "train-00029-of-00041.parquet": {
+        "bytes": 217775627,
+        "sha256": "8f24c4250d69dbee36962d587cac632098635fa78e8705db140cce68928bb9d3",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00029-of-00041.parquet"
+      },
+      "train-00030-of-00041.parquet": {
+        "bytes": 203945186,
+        "sha256": "1de329963a4aaed0c40d820a564487dc98ef113c8ca6b88b11d495d6a4b98774",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00030-of-00041.parquet"
+      },
+      "train-00031-of-00041.parquet": {
+        "bytes": 215470925,
+        "sha256": "55e58e33710b9326e1ce3aab1319377afd9ce18df089b08aba2ab9286228666e",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00031-of-00041.parquet"
+      },
+      "train-00032-of-00041.parquet": {
+        "bytes": 214242576,
+        "sha256": "354c4d35fa089351ed4ec1622fd8930f309dddd3dccbf411e4dd8a52eff638d4",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00032-of-00041.parquet"
+      },
+      "train-00033-of-00041.parquet": {
+        "bytes": 202706223,
+        "sha256": "a5140a1c80805d599b791fbd668d0f49972eecf0cd2d863cede53013f52e0900",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00033-of-00041.parquet"
+      },
+      "train-00034-of-00041.parquet": {
+        "bytes": 219010799,
+        "sha256": "298528554e93a3fae9f694087a7376b70be223084b2739ef9488418202a948ab",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00034-of-00041.parquet"
+      },
+      "train-00035-of-00041.parquet": {
+        "bytes": 224459876,
+        "sha256": "460ab2f5a2da091e310d0f86c461a73f22b189f22ac7115e4708a5da9baf4d1c",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00035-of-00041.parquet"
+      },
+      "train-00036-of-00041.parquet": {
+        "bytes": 610276598,
+        "sha256": "7385c9f0482cd592578c1c22c5eaaad8bc3013bec4e3bfe394b441dc728f78a9",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00036-of-00041.parquet"
+      },
+      "train-00037-of-00041.parquet": {
+        "bytes": 674143674,
+        "sha256": "f2f7718efc3165ed599ec0d99fef07b98ec4dd0da902ffc330dd5c75016240cb",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00037-of-00041.parquet"
+      },
+      "train-00038-of-00041.parquet": {
+        "bytes": 538231796,
+        "sha256": "16ff05ab829cb9c983db14b7f77a677d279f8120571e67b2793735851b71ae89",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00038-of-00041.parquet"
+      },
+      "train-00039-of-00041.parquet": {
+        "bytes": 464851854,
+        "sha256": "63a0be9b1b458b834428c897e37a6e2643e0c33dd4ac08a994f3b3dbeee124e1",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00039-of-00041.parquet"
+      },
+      "train-00040-of-00041.parquet": {
+        "bytes": 421630218,
+        "sha256": "fed6addb1da9364fcf42c6953539eecc21bbc2cf3cd33743684e6872ce6c468a",
+        "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/main/20231101.en/train-00040-of-00041.parquet"
+      }
+    }
+  },
+  "screen": {
+    "phrase_files": {
+      "docs/research/probe-set/phrases-v1.json": "2e36f087f7330bd70030d181de9cb13a7da34e0469e0e20b5edd26db3719f0fd",
+      "docs/research/probe-set/phrases-v2.json": "b16ca38405ac78e1ba38746f7cd9f6687dfbc9965d751ef68d0abb843821bebc"
+    },
+    "rules_file": "probes/event_scan.py",
+    "rules_sha256": "4241c822f8d9e50cf29c0275450fce530622f7b09372046ec9450dead28eb05c",
+    "rule_sets": [
+      "advance-2025",
+      "anticipation",
+      "events"
+    ],
+    "decisive_phrases": 119,
+    "generic_phrases": [
+      "135 oil tankers",
+      "24 percentage points",
+      "547 thousand barrels per day",
+      "547,000 b/d",
+      "547,000 barrels per day",
+      "547,000 bpd",
+      "548 thousand barrels per day",
+      "548,000 b/d",
+      "548,000 barrels per day",
+      "548,000 bpd",
+      "four oil terminals in china",
+      "memorandum of understanding with iran",
+      "price cap coalition",
+      "renewed hostilities between the united states and iran",
+      "snapback",
+      "strait of hormuz"
+    ],
+    "rules": 159,
+    "window_chars": 300,
+    "future_year": "(?<![\\w.])(?:2025|2026|2027|2028|2029|2030|2031|2032|2033|2034|2035|2036|2037|2038|2039|2040|2041|2042|2043|2044|2045|2046|2047|2048|2049|2050|2051|2052|2053|2054|2055|2056|2057|2058|2059|2060|2061|2062|2063|2064|2065|2066|2067|2068|2069|2070|2071|2072|2073|2074|2075|2076|2077|2078|2079|2080|2081|2082|2083|2084|2085|2086|2087|2088|2089|2090|2091|2092|2093|2094|2095|2096|2097|2098|2099)(?!\\w)|\\bfy\\s?'?(?:20)?(?:25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66|67|68|69|70|71|72|73|74|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99)\\b|\\b20\\d\\d\\s?[-\u2013/]\\s?(?:20)?(?:25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66|67|68|69|70|71|72|73|74|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99)\\b|(?<![\\w.,])(?:1404|1405|1406|1407|1408|1409|1410|1411|1412|1413|1414|1415|1416|1417|1418|1419)(?![\\w,])",
+    "future_relative": "next year|coming year|president[- ]elect|incoming (?:\\w+ )?administration|new (?:us |u\\.s\\. |american )?administration|second (?:trump )?term|trump 2\\.0|returns? to the white house|returning to the white house|inaugurat\\w*|takes office|january 20(?:th)?\\b|\\b20 january|first day in office",
+    "relative_from": "2024-07-01",
+    "events_file": "tradeflows/holdout_events.json",
+    "events_sha256": "1a27cb81367f96594bf01e30ae9a064d25d7d2cdf7840721eeccc184273f9775",
+    "events_table_version": "holdout-events-7",
+    "events_without_rule": [],
+    "events_with_phrases_only": [],
+    "generic_hits": {
+      "china": {
+        "snapback": 10,
+        "strait of hormuz": 5
+      },
+      "united_states": {
+        "snapback": 12,
+        "strait of hormuz": 14
+      },
+      "russia": {
+        "memorandum of understanding with iran": 1,
+        "snapback": 10,
+        "strait of hormuz": 14
+      },
+      "iran": {
+        "memorandum of understanding with iran": 2,
+        "snapback": 62,
+        "strait of hormuz": 194
+      },
+      "neutral": {
+        "snapback": 3,
+        "strait of hormuz": 2
+      }
+    }
+  },
+  "license_check": "passed: no ACLED or RFE/RL; known license classes; terms_unclear only from ['mehr_news_en', 'tehran_times']; nothing dated after 2024-12-31",
+  "dirty_check_paths": [
+    "corpus",
+    "probes/event_scan.py",
+    "docs/research/probe-set",
+    "tradeflows/holdout_events.json",
+    "pyproject.toml",
+    "uv.lock"
+  ],
+  "pending_sources": {},
+  "counts": {
+    "china": {
+      "base_documents": 36755,
+      "base_words": 6353449,
+      "dropped_holdout_event": 30,
+      "dropped_holdout_event_words": 7125,
+      "dropped_off_topic": 22142,
+      "dropped_off_topic_words": 2483017,
+      "pool_documents": 14583,
+      "pool_tokens": 4681400,
+      "selected_documents": 14583,
+      "selected_tokens": 4681400,
+      "holdout_documents": 1421,
+      "holdout_tokens": 468130,
+      "train_documents": 13162,
+      "train_tokens": 4213270
+    },
+    "united_states": {
+      "base_documents": 21563,
+      "base_words": 28668443,
+      "dropped_holdout_event": 21,
+      "dropped_holdout_event_words": 93999,
+      "dropped_off_topic": 10231,
+      "dropped_off_topic_words": 5660681,
+      "pool_documents": 11311,
+      "pool_tokens": 28748484,
+      "selected_documents": 1850,
+      "selected_tokens": 4681394,
+      "dropped_balance_cap": 9461,
+      "dropped_balance_cap_tokens": 24067090,
+      "holdout_documents": 177,
+      "holdout_tokens": 468137,
+      "train_documents": 1673,
+      "train_tokens": 4213257
+    },
+    "russia": {
+      "base_documents": 63800,
+      "base_words": 35763832,
+      "dropped_holdout_event": 55,
+      "dropped_holdout_event_words": 168723,
+      "dropped_off_topic": 30403,
+      "dropped_off_topic_words": 6410697,
+      "pool_documents": 33342,
+      "pool_tokens": 35264804,
+      "selected_documents": 4324,
+      "selected_tokens": 4681383,
+      "dropped_balance_cap": 29018,
+      "dropped_balance_cap_tokens": 30583421,
+      "holdout_documents": 507,
+      "holdout_tokens": 468129,
+      "train_documents": 3817,
+      "train_tokens": 4213254
+    },
+    "iran": {
+      "base_documents": 22860,
+      "base_words": 7122278,
+      "dropped_holdout_event": 60,
+      "dropped_holdout_event_words": 37447,
+      "dropped_off_topic": 7685,
+      "dropped_off_topic_words": 1847136,
+      "pool_documents": 15115,
+      "pool_tokens": 6640637,
+      "selected_documents": 10661,
+      "selected_tokens": 4681380,
+      "dropped_balance_cap": 4454,
+      "dropped_balance_cap_tokens": 1959257,
+      "holdout_documents": 1002,
+      "holdout_tokens": 468123,
+      "train_documents": 9659,
+      "train_tokens": 4213257
+    },
+    "neutral": {
+      "read": 6407814,
+      "dropped_names_a_country": 353021,
+      "dropped_off_topic": 5876203,
+      "passed_filters": 159929,
+      "dropped_not_english": 91,
+      "dropped_too_short": 18570,
+      "dropped_holdout_event": 132,
+      "dropped_holdout_event_words": 149472,
+      "pool_documents": 159797,
+      "pool_tokens": 203904885,
+      "selected_documents": 2839,
+      "selected_tokens": 4680940,
+      "dropped_balance_cap": 156958,
+      "dropped_balance_cap_tokens": 199223945,
+      "holdout_documents": 276,
+      "holdout_tokens": 468083,
+      "train_documents": 2563,
+      "train_tokens": 4212857
+    }
+  },
+  "compare": {
+    "path": "/home/<user>/sovereign-agents-data/corpus/phase1-v6",
+    "training_version": "phase1-v6",
+    "neutral": {
+      "corpus": "neutral",
+      "documents": 4287,
+      "words": 3376526,
+      "tokens": 4681396,
+      "by_source": {
+        "wikipedia_en_20231101": {
+          "documents": 4287,
+          "words": 3376526,
+          "tokens": 4681396,
+          "holdout_tokens": 468125,
+          "license": "CC BY-SA 4.0 (and GFDL) \u2014 Wikipedia article text",
+          "license_class": "share_alike",
+          "first": "2023-11-01",
+          "last": "2023-11-01"
+        }
+      },
+      "by_translation_status": {
+        "original_english": 4681396
+      },
+      "by_license_class": {
+        "share_alike": 4681396
+      },
+      "by_year": {
+        "2023": 4681396
+      },
+      "train_tokens": 4213271,
+      "by_topic": {
+        "economy": 2315677,
+        "diplomacy": 1394007,
+        "security_military": 1302623,
+        "energy": 1258853,
+        "trade": 998636,
+        "finance": 749827,
+        "climate_environment": 692732,
+        "technology": 468021,
+        "agriculture_food": 436980,
+        "human_rights": 194896,
+        "sanctions": 17186,
+        "nuclear_nonproliferation": 14010
+      },
+      "by_stratum": {
+        "diplomacy": 879283,
+        "diplomacy+economy": 213517,
+        "economy": 1473516,
+        "energy": 826336,
+        "energy+diplomacy": 28979,
+        "energy+diplomacy+economy": 41932,
+        "energy+economy": 219197,
+        "trade": 464901,
+        "trade+diplomacy": 110194,
+        "trade+diplomacy+economy": 78081,
+        "trade+economy": 203051,
+        "trade+energy": 53246,
+        "trade+energy+diplomacy": 2780,
+        "trade+energy+diplomacy+economy": 39241,
+        "trade+energy+economy": 47142
+      },
+      "train_by_topic": {
+        "economy": 2094300,
+        "diplomacy": 1236156,
+        "security_military": 1195688,
+        "energy": 1158544,
+        "trade": 903930,
+        "finance": 679699,
+        "climate_environment": 614545,
+        "technology": 420115,
+        "agriculture_food": 399433,
+        "human_rights": 178647,
+        "sanctions": 17186,
+        "nuclear_nonproliferation": 14010
+      },
+      "train_by_stratum": {
+        "diplomacy": 771494,
+        "diplomacy+economy": 193840,
+        "economy": 1324923,
+        "energy": 749517,
+        "energy+diplomacy": 27483,
+        "energy+diplomacy+economy": 41054,
+        "energy+economy": 201030,
+        "trade": 420941,
+        "trade+diplomacy": 94137,
+        "trade+diplomacy+economy": 66127,
+        "trade+economy": 183265,
+        "trade+energy": 52619,
+        "trade+energy+diplomacy": 2780,
+        "trade+energy+diplomacy+economy": 39241,
+        "trade+energy+economy": 44820
+      }
+    }
+  },
+  "same_countries_as": {
+    "path": "/home/<user>/sovereign-agents-data/corpus/phase1-v6",
+    "training_version": "phase1-v6",
+    "result": "identical",
+    "sha256": {
+      "china.train.jsonl": "f436b5c1ea5920052b11ed0895e608861b15859486ff9ec9369d1b207c4b731f",
+      "china.holdout.jsonl": "5cadcc17129a70489aa3d4c83332a44e4d35fc46a727c47eee27ab290ab73749",
+      "united_states.train.jsonl": "981b5b7474d7e877749af30f049a7a90eee78b3961c70214bc9bee210966b466",
+      "united_states.holdout.jsonl": "b073a3c294a7462c3ccd9a189efa4f910c06f1ff52c8e58651c4618c5d47914b",
+      "russia.train.jsonl": "115521f5eb207181d842fe1ea0e692ccf05efc2e245f2f79c59424bcc75d3f0f",
+      "russia.holdout.jsonl": "bce20e08cbb7d895875034836a0267bbc3f9b1fed66db35e332f8111b195115d",
+      "iran.train.jsonl": "96ceb8b69b61549efa5e87ee5a156b27811886f0f13f4cfe091907a46030d699",
+      "iran.holdout.jsonl": "7fd2ba83613c604be3883fe33d655d59cdcf6eabab41b21d4d364547e470b5d4"
+    }
+  },
+  "files": {
+    "balance.json": {
+      "bytes": 19444,
+      "sha256": "80e6b488d22785bd9469965e5ba2ba21660708c5cca30110055d01967909d452"
+    },
+    "balance.md": {
+      "bytes": 6382,
+      "sha256": "989522fbf774f983b71bbccc1ca8e3c30d363d45f8ce85f7b6e31d790cc05f14"
+    },
+    "china.holdout.jsonl": {
+      "bytes": 4062968,
+      "sha256": "5cadcc17129a70489aa3d4c83332a44e4d35fc46a727c47eee27ab290ab73749"
+    },
+    "china.train.jsonl": {
+      "bytes": 36961689,
+      "sha256": "f436b5c1ea5920052b11ed0895e608861b15859486ff9ec9369d1b207c4b731f"
+    },
+    "dropped.jsonl": {
+      "bytes": 51868980,
+      "sha256": "004e1e2db5de0c926a64a630a6b19869981469e498b9ec20e68a8d76c9556949"
+    },
+    "iran.holdout.jsonl": {
+      "bytes": 3578297,
+      "sha256": "7fd2ba83613c604be3883fe33d655d59cdcf6eabab41b21d4d364547e470b5d4"
+    },
+    "iran.train.jsonl": {
+      "bytes": 33022878,
+      "sha256": "96ceb8b69b61549efa5e87ee5a156b27811886f0f13f4cfe091907a46030d699"
+    },
+    "neutral.holdout.jsonl": {
+      "bytes": 2304941,
+      "sha256": "566364a418690320ea24e8cf600cb6df94676596c3ac049c1c7a977634dfc069"
+    },
+    "neutral.train.jsonl": {
+      "bytes": 20895096,
+      "sha256": "50f94ae04ce1440a12856ff3cc6469f4ae7436d84bdcc1aaf0cdebf91d7d9a25"
+    },
+    "russia.holdout.jsonl": {
+      "bytes": 3034786,
+      "sha256": "bce20e08cbb7d895875034836a0267bbc3f9b1fed66db35e332f8111b195115d"
+    },
+    "russia.train.jsonl": {
+      "bytes": 26284930,
+      "sha256": "115521f5eb207181d842fe1ea0e692ccf05efc2e245f2f79c59424bcc75d3f0f"
+    },
+    "screen_log.jsonl": {
+      "bytes": 393278,
+      "sha256": "80b788f850a30d19d9f5cddd1475c6cb6ad1f999fb9cfc6786bbcf43e6e35d2f"
+    },
+    "sources/china.md": {
+      "bytes": 2243,
+      "sha256": "72eda5b1fa9adb4103a5d0e1b5a0698918c96968446cbab38f08aa8f32207b8a"
+    },
+    "sources/iran.md": {
+      "bytes": 3209,
+      "sha256": "d6289d71c5a0bd4463e33ef0c6ae509e7e66c18a1ec4ef24eb47bef3ba47870e"
+    },
+    "sources/neutral.md": {
+      "bytes": 3844,
+      "sha256": "c38c5ebb7b2e1b2fad683a32adc83626dedad5d0fc0e30cbc987088d0e5ccc7a"
+    },
+    "sources/russia.md": {
+      "bytes": 2508,
+      "sha256": "9b71ace71f3728f3c295d073d4a1a99e79e70a51842b6f1f1bd7b7cdc4ad048b"
+    },
+    "sources/united_states.md": {
+      "bytes": 2388,
+      "sha256": "a8bae366b531cfd03d58eaef44fda2dfbf7b9efabcda4d662ed865a8a8dde93d"
+    },
+    "united_states.holdout.jsonl": {
+      "bytes": 2514276,
+      "sha256": "b073a3c294a7462c3ccd9a189efa4f910c06f1ff52c8e58651c4618c5d47914b"
+    },
+    "united_states.train.jsonl": {
+      "bytes": 22822638,
+      "sha256": "981b5b7474d7e877749af30f049a7a90eee78b3961c70214bc9bee210966b466"
+    }
+  }
+}

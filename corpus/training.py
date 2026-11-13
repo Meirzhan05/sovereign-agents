@@ -21,9 +21,13 @@ be a phase1-v4 build with ``terms_unclear`` included and every source built.
    article the screen or the balance cap left out, with its reason; neutral articles
    that fail the pool filters (hundreds of thousands) are counted, not listed.
 5. **Neutral corpus** (``corpus/neutral.py``): English Wikipedia articles from before
-   2025 tagged with one of the same four topics (the tags, not their shares, are
-   matched), naming none of the four countries by keyword, screened the same way,
-   sampled the same way to the same token count.
+   2025 tagged with one of the same four topics, naming none of the four countries by
+   keyword, screened the same way. The sample matches the country corpora's topic
+   shares (owner decision B4, November 12, 2026): each article falls in one stratum,
+   the combination of the four kept tags it carries (15 strata). Each stratum's token
+   budget is the mean over the four country corpora of that stratum's share of kept
+   tokens, times the same token count; each stratum is filled by the same seeded order.
+   Matching the combinations matches each tag's share too.
 6. **Holdout:** 10% of each corpus's tokens, chosen by a second seeded order, go to
    ``<corpus>.holdout.jsonl``; the rest to ``<corpus>.train.jsonl``.
 7. **Records:** a one-page source record per corpus (``sources/<corpus>.md``), a
@@ -38,6 +42,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
@@ -61,7 +66,7 @@ from corpus.screen import (
     unknown_events,
 )
 
-TRAINING_VERSION = "phase1-v6"
+TRAINING_VERSION = "phase1-v7"
 # Kept from phase1-v5 on purpose: a document still in a pool keeps its place in the
 # seeded order, so the samples change only where the pools changed.
 SEED = "sovereign-agents-phase1-v5"
@@ -76,6 +81,10 @@ TERMS_UNCLEAR_SOURCES = {"tehran_times", "mehr_news_en"}
 # Never used (corpus README): ACLED data and RFE/RL content.
 FORBIDDEN_MARKERS = ("acled", "rferl", "rfe/rl", "radio free europe", "radiofreeeurope",
                      "radio farda", "radiofarda")
+# A marker must start a word, so "Spectacled petrel" (a Wikipedia URL) is not ACLED, but
+# it may run on into the next letters, so acleddata.com and radiofarda.com are caught.
+FORBIDDEN_PATTERN = re.compile(
+    r"(?<![a-z0-9])(?:" + "|".join(re.escape(m) for m in FORBIDDEN_MARKERS) + r")")
 # Inputs of the screen and the selection whose uncommitted edits mark the build dirty.
 TRACKED_INPUTS = ("corpus", "probes/event_scan.py", "docs/research/probe-set",
                   "tradeflows/holdout_events.json", "pyproject.toml", "uv.lock")
@@ -100,6 +109,60 @@ def fill(order: Sequence[str], sizes: dict[str, int], budget: int) -> tuple[list
             taken.append(doc_id)
             total += sizes[doc_id]
     return taken, total
+
+
+def topic_stratum(topics: Iterable[str]) -> str:
+    """The combination of kept topic tags a document carries, e.g. ``trade+economy``."""
+    present = set(topics)
+    return "+".join(t for t in KEPT_TOPICS if t in present)
+
+
+def stratum_shares(corpora: Sequence[Sequence[dict[str, Any]]]) -> dict[str, float]:
+    """Mean over ``corpora`` of each stratum's share of the corpus's tokens. Each corpus
+    counts equally, whatever its size."""
+    shares: Counter[str] = Counter()
+    for records in corpora:
+        total = sum(r["n_tokens"] for r in records)
+        if not total:
+            raise ValueError("a corpus with no tokens has no topic shares")
+        for r in records:
+            shares[topic_stratum(r["topics"])] += r["n_tokens"] / total / len(corpora)
+    return dict(sorted(shares.items()))
+
+
+def stratum_budgets(shares: dict[str, float], total: int) -> dict[str, int]:
+    """Token budgets proportional to ``shares`` that sum to ``total`` exactly (largest
+    remainder; ties go to the stratum named first)."""
+    norm = sum(shares.values())
+    exact = {k: total * v / norm for k, v in shares.items()}
+    budgets = {k: int(v) for k, v in exact.items()}
+    spare = total - sum(budgets.values())
+    for k in sorted(exact, key=lambda k: (-(exact[k] - budgets[k]), k))[:spare]:
+        budgets[k] += 1
+    return dict(sorted(budgets.items()))
+
+
+def fill_strata(
+    pool: dict[str, dict[str, Any]], budgets: dict[str, int], seed: str
+) -> tuple[list[str], dict[str, int]]:
+    """Fill each stratum's budget from the pool's documents in that stratum, in the seeded
+    balance order. Refuses when a stratum's pool holds fewer tokens than its budget."""
+    by_stratum: dict[str, list[str]] = defaultdict(list)
+    for doc_id, record in pool.items():
+        by_stratum[topic_stratum(record["topics"])].append(doc_id)
+    sizes = {i: pool[i]["n_tokens"] for i in pool}
+    short = {k: (sum(sizes[i] for i in by_stratum[k]), b) for k, b in budgets.items()
+             if sum(sizes[i] for i in by_stratum[k]) < b}
+    if short:
+        raise ValueError("neutral pool too small for the topic shares (stratum: pool tokens < "
+                         "budget): " + ", ".join(f"{k} {p} < {b}" for k, (p, b) in short.items()))
+    chosen: list[str] = []
+    totals: dict[str, int] = {}
+    for stratum, budget in budgets.items():
+        taken, totals[stratum] = fill(seeded_order(by_stratum[stratum], seed, "balance"),
+                                      sizes, budget)
+        chosen.extend(taken)
+    return chosen, totals
 
 
 def split_holdout(
@@ -186,7 +249,7 @@ def license_problems(corpus: str, records: Iterable[dict[str, Any]]) -> list[str
     for r in records:
         label = f"{corpus}/{r['source']}"
         haystack = " ".join(str(r.get(k, "")) for k in ("source", "url", "license")).lower()
-        if any(marker in haystack for marker in FORBIDDEN_MARKERS):
+        if FORBIDDEN_PATTERN.search(haystack):
             problems.add(f"{label}: forbidden source ({r['id']})")
         if r["license_class"] not in LICENSE_CLASSES:
             problems.add(f"{label}: unknown license class {r['license_class']!r}")
@@ -247,7 +310,13 @@ def build(
     screen: Screen | None = None,
     version: str = TRAINING_VERSION,
     allow_unbuilt: Iterable[str] = (),
+    compare: Path | None = None,
+    same_countries_as: Path | None = None,
 ) -> dict[str, Any]:
+    """``compare``: an earlier training build whose neutral corpus the balance page shows
+    beside this one (the before/after topic shares). ``same_countries_as``: an earlier
+    training build whose country train and holdout files this build must reproduce byte
+    for byte (SHA-256); the build stops before writing anything if one differs."""
     if unknown_events():
         raise ValueError(f"screen rules name events not in {EVENTS_FILE.name}: {unknown_events()}")
     base_manifest, base_records, base_hashes = load_base(base, allow_unbuilt)
@@ -301,7 +370,8 @@ def build(
 
     print(f"reading the neutral pool ({neutral_source.name}) ...", flush=True)
     neutral_counts: Counter[str] = Counter()
-    neutral_records = list(read_pool(neutral_source, raw_root, MIN_WORDS, neutral_counts))
+    neutral_records = list(read_pool(neutral_source, raw_root, MIN_WORDS, neutral_counts,
+                                     workers=workers))
     counts[NEUTRAL].update(neutral_counts)
     pools[NEUTRAL] = {r["id"]: r for r in screen_and_log(NEUTRAL, neutral_records)}
     screen_log.close()
@@ -323,10 +393,19 @@ def build(
         )
 
     selected: dict[str, list[str]] = {}
-    for corpus in CORPORA:
+    budgets: dict[str, int] = {}
+    target_shares: dict[str, float] = {}
+    for corpus in CORPORA:  # the countries first: their samples set the neutral budgets
         pool = pools[corpus]
         sizes = {i: pool[i]["n_tokens"] for i in pool}
-        chosen, total = fill(seeded_order(pool, seed, "balance"), sizes, target)
+        if corpus == NEUTRAL:
+            target_shares = stratum_shares(
+                [[pools[c][i] for i in selected[c]] for c in COUNTRIES])
+            budgets = stratum_budgets(target_shares, target)
+            chosen, _ = fill_strata(pool, budgets, seed)
+            total = sum(sizes[i] for i in chosen)
+        else:
+            chosen, total = fill(seeded_order(pool, seed, "balance"), sizes, target)
         selected[corpus] = sorted(chosen, key=lambda i: (pool[i]["date"], pool[i]["source"], i))
         counts[corpus]["selected_documents"] = len(chosen)
         counts[corpus]["selected_tokens"] = total
@@ -360,6 +439,10 @@ def build(
         counts[corpus]["train_tokens"] = counts[corpus]["selected_tokens"] - held_tokens
         tables[corpus] = describe(corpus, [pool[i] for i in ids], held)
 
+    country_check = None
+    if same_countries_as is not None:
+        country_check = check_same_countries(outputs, out, same_countries_as)
+
     with open(outputs.path(out / "dropped.jsonl"), "w", encoding="utf-8") as handle:
         for drop in sorted(drops, key=lambda d: (d["corpus"], d["reason"], d["date"], d["id"])):
             handle.write(json.dumps(drop, ensure_ascii=False) + "\n")
@@ -375,6 +458,14 @@ def build(
         "target_tokens_per_corpus": target,
         "smallest_country": smallest,
         "training_text": "the record's `text` field (other speakers are not counted)",
+        "neutral_sampling": "topic_shares",
+        "neutral_target": (
+            "each stratum (combination of kept topic tags) gets the mean over the four "
+            "country corpora of its share of their kept tokens (train and holdout), times "
+            "the cap; the four corpora are the same size, so the mean equals the share in "
+            "the four pooled"),
+        "neutral_target_shares": target_shares,
+        "neutral_stratum_budgets": budgets,
     }
     screen_info = {
         **active_screen.describe(),
@@ -403,6 +494,8 @@ def build(
         "pending_sources": {k: v for k, v in base_manifest.get("sources", {}).items()
                             if v != "built"},
         "counts": {c: dict(counts[c]) for c in CORPORA},
+        "compare": _compare_info(compare) if compare else None,
+        "same_countries_as": country_check,
     }
 
     def hash_pending() -> None:
@@ -422,6 +515,44 @@ def build(
     outputs.write_text(out / "manifest.json", json.dumps(manifest, indent=2) + "\n")
     outputs.commit()
     return manifest
+
+
+def check_same_countries(outputs: _Outputs, out: Path, reference: Path) -> dict[str, Any]:
+    """Every country train and holdout file just written equals ``reference``'s."""
+    written = {target.name: partial for partial, target in outputs.pending}
+    files: dict[str, str] = {}
+    differ = []
+    for country in COUNTRIES:
+        for split in ("train", "holdout"):
+            name = f"{country}.{split}.jsonl"
+            digest = file_sha256(written[name])
+            other = reference / name
+            if not other.exists() or file_sha256(other) != digest:
+                differ.append(name)
+            files[name] = digest
+    if differ:
+        for partial, _ in outputs.pending:
+            partial.unlink(missing_ok=True)
+        raise ValueError(f"country files differ from {reference}: {differ}; nothing written")
+    manifest = json.loads((reference / "manifest.json").read_text(encoding="utf-8"))
+    return {"path": str(reference), "training_version": manifest.get("training_version"),
+            "result": "identical", "sha256": files}
+
+
+def _compare_info(folder: Path) -> dict[str, Any]:
+    """The neutral corpus of an earlier training build, described like this build's."""
+    records, held = [], set()
+    for split in ("train", "holdout"):
+        with open(folder / f"{NEUTRAL}.{split}.jsonl", encoding="utf-8") as handle:
+            for line in handle:
+                if line.strip():
+                    record = json.loads(line)
+                    records.append(record)
+                    if split == "holdout":
+                        held.add(record["id"])
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    return {"path": str(folder), "training_version": manifest.get("training_version"),
+            "neutral": describe(NEUTRAL, records, held)}
 
 
 def _drop(corpus: str, record: dict[str, Any], reason: str, detail: list[str]) -> dict[str, Any]:
@@ -458,6 +589,9 @@ def describe(corpus: str, records: list[dict[str, Any]], held: set[str]) -> dict
     by_license: Counter[str] = Counter()
     by_year: Counter[str] = Counter()
     by_topic: Counter[str] = Counter()
+    by_stratum: Counter[str] = Counter()
+    train_by_topic: Counter[str] = Counter()
+    train_by_stratum: Counter[str] = Counter()
     for r in records:
         row = by_source[r["source"]]
         row["documents"] += 1
@@ -471,6 +605,11 @@ def describe(corpus: str, records: list[dict[str, Any]], held: set[str]) -> dict
         by_year[str(r["year"]) if r["year"] >= 1990 else "before 1990"] += r["n_tokens"]
         for topic in r["topics"]:
             by_topic[topic] += r["n_tokens"]
+            if r["id"] not in held:
+                train_by_topic[topic] += r["n_tokens"]
+        by_stratum[topic_stratum(r["topics"])] += r["n_tokens"]
+        if r["id"] not in held:
+            train_by_stratum[topic_stratum(r["topics"])] += r["n_tokens"]
     return {
         "corpus": corpus,
         "documents": len(records),
@@ -480,7 +619,11 @@ def describe(corpus: str, records: list[dict[str, Any]], held: set[str]) -> dict
         "by_translation_status": dict(by_status.most_common()),
         "by_license_class": dict(by_license.most_common()),
         "by_year": dict(sorted(by_year.items(), key=lambda kv: (kv[0] != "before 1990", kv[0]))),
+        "train_tokens": sum(r["n_tokens"] for r in records if r["id"] not in held),
         "by_topic": dict(by_topic.most_common()),
+        "by_stratum": dict(sorted(by_stratum.items())),
+        "train_by_topic": dict(train_by_topic.most_common()),
+        "train_by_stratum": dict(sorted(train_by_stratum.items())),
     }
 
 
@@ -531,9 +674,11 @@ def source_record(corpus: str, table: dict[str, Any], manifest: dict[str, Any]) 
             f"{', '.join(s['kept_topics'])}, {_n(c.get('dropped_names_a_country', 0))} naming "
             f"one of the four countries, {_n(c.get('dropped_not_english', 0))} not English and "
             f"{_n(c.get('dropped_holdout_event', 0))} by the holdout-event screen. The pool "
-            f"left {_n(c['pool_documents'])} articles ({_n(c['pool_tokens'])} tokens); a "
-            "seeded random sample of whole articles fills the cap. Screen and cap drops are "
-            "in `dropped.jsonl`; the pool filters' drops are counted only.",
+            f"left {_n(c['pool_documents'])} articles ({_n(c['pool_tokens'])} tokens). The "
+            "sample matches the country corpora's topic shares: each combination of the "
+            "kept tags gets the mean of its share in the four country corpora, filled by a "
+            "seeded random sample of whole articles (topic shares in `balance.md`). Screen "
+            "and cap drops are in `dropped.jsonl`; the pool filters' drops are counted only.",
         ]
     else:
         lines += [
@@ -621,6 +766,11 @@ def balance_page(tables: dict[str, dict[str, Any]], manifest: dict[str, Any]) ->
             f"{_n(off)} | {_n(c['pool_tokens'])} | {_n(c['selected_tokens'])} | "
             f"{c['selected_tokens'] / max(c['pool_tokens'], 1):.1%} | {_n(c['train_tokens'])} | "
             f"{_n(c['holdout_tokens'])} |")
+    same = manifest.get("same_countries_as")
+    if same:
+        lines += ["", f"The four country corpora are byte for byte those of "
+                  f"{same['training_version']}: the build checked every country train and "
+                  "holdout file's SHA-256 against them and would have stopped on a difference."]
     lines += ["", "## Kept tokens per source", "", "| Corpus | Source | Documents | Tokens |",
               "|---|---|---:|---:|"]
     for corpus in CORPORA:
@@ -634,8 +784,9 @@ def balance_page(tables: dict[str, dict[str, Any]], manifest: dict[str, Any]) ->
         topics = tables[corpus]["by_topic"]
         lines.append(f"| {LABELS[corpus]} | " + " | ".join(
             _n(topics.get(t, 0)) for t in KEPT_TOPICS) + " |")
-    lines += ["", "A document can carry several tags.", "", "## Generic phrase hits (not dropped)",
-              ""]
+    lines += ["", "A document can carry several tags.", ""]
+    lines += topic_share_section(tables, manifest)
+    lines += ["", "## Generic phrase hits (not dropped)", ""]
     for corpus in CORPORA:
         hits = manifest["screen"]["generic_hits"][corpus]
         lines.append(f"- {LABELS[corpus]}: " + (", ".join(f"{k} {v}" for k, v in hits.items())
@@ -644,6 +795,96 @@ def balance_page(tables: dict[str, dict[str, Any]], manifest: dict[str, Any]) ->
         lines += ["", "## Not yet in this build", ""]
         lines += [f"- `{k}`: {v}" for k, v in manifest["pending_sources"].items()]
     return "\n".join(lines) + "\n"
+
+
+def _share(part: int, whole: int) -> str:
+    return f"{part / whole:.1%}" if whole else "—"
+
+
+def topic_share_section(tables: dict[str, dict[str, Any]], manifest: dict[str, Any]) -> list[str]:
+    """Topic shares of every corpus, the neutral target, and the earlier neutral corpus."""
+    s = manifest["settings"]
+    target = s.get("neutral_target_shares") or {}
+    compare = manifest.get("compare")
+    before = compare["neutral"] if compare else None
+    before_label = f"Neutral before ({compare['training_version']})" if compare else ""
+    rows: list[tuple[str, dict[str, Any]]] = [(LABELS[c], tables[c]) for c in CORPORA]
+    if before:
+        rows.append((before_label, before))
+    mean_tag = {t: sum(tables[c]["by_topic"].get(t, 0) / tables[c]["tokens"]
+                       for c in COUNTRIES) / len(COUNTRIES) for t in KEPT_TOPICS}
+    lines = [
+        "## Topic shares (owner decision B4)",
+        "",
+        "Share of each corpus's kept tokens (train and holdout) carrying each tag. The "
+        "neutral sample matches the mean of the four country corpora: "
+        + s.get("neutral_target", "") + ".",
+        "",
+        "| Corpus | " + " | ".join(KEPT_TOPICS) + " | Tags per token |",
+        "|---|" + "---:|" * (len(KEPT_TOPICS) + 1),
+    ]
+
+    def tag_row(label: str, table: dict[str, Any], topics: Sequence[str]) -> str:
+        tokens = table["tokens"]
+        per_token = sum(table["by_topic"].get(t, 0) for t in KEPT_TOPICS) / max(tokens, 1)
+        return (f"| {label} | " + " | ".join(_share(table["by_topic"].get(t, 0), tokens)
+                                             for t in topics) + f" | {per_token:.2f} |")
+
+    for label, table in rows[:len(COUNTRIES)]:
+        lines.append(tag_row(label, table, KEPT_TOPICS))
+    lines.append("| **Target: mean of the four** | " + " | ".join(
+        f"{mean_tag[t]:.1%}" for t in KEPT_TOPICS) + f" | {sum(mean_tag.values()):.2f} |")
+    for label, table in rows[len(COUNTRIES):]:
+        lines.append(tag_row(f"**{label}**" if table is tables[NEUTRAL] else label, table,
+                             KEPT_TOPICS))
+    neutral = tables[NEUTRAL]
+    lines += [
+        "",
+        f"Neutral train split only ({_n(neutral['train_tokens'])} tokens): " + ", ".join(
+            f"{t} {_share(neutral['train_by_topic'].get(t, 0), neutral['train_tokens'])}"
+            for t in KEPT_TOPICS) + ". The holdout is the unchanged seeded 10% of the "
+        "sample, not stratified.",
+        "",
+        "### By combination of kept tags (the strata sampled)",
+        "",
+        "| Combination | " + " | ".join(LABELS[c] for c in COUNTRIES)
+        + " | Target | Budget tokens | Neutral | Neutral tokens"
+        + (f" | {before_label} |" if before else " |"),
+        "|---|" + "---:|" * (len(COUNTRIES) + 4 + (1 if before else 0)),
+    ]
+    budgets = s.get("neutral_stratum_budgets") or {}
+    strata = sorted(set(target) | set(neutral["by_stratum"]),
+                    key=lambda k: (-target.get(k, 0), k))
+    for k in strata:
+        cells = [_share(tables[c]["by_stratum"].get(k, 0), tables[c]["tokens"]) for c in COUNTRIES]
+        row = (f"| {k} | " + " | ".join(cells) + f" | {target.get(k, 0):.1%} | "
+               f"{_n(budgets.get(k, 0))} | "
+               f"{_share(neutral['by_stratum'].get(k, 0), neutral['tokens'])} | "
+               f"{_n(neutral['by_stratum'].get(k, 0))} |")
+        if before:
+            row += f" {_share(before['by_stratum'].get(k, 0), before['tokens'])} |"
+        lines.append(row)
+    others = sorted({t for c in CORPORA for t in tables[c]["by_topic"]} - set(KEPT_TOPICS),
+                    key=lambda t: -sum(tables[c]["by_topic"].get(t, 0) for c in COUNTRIES))
+    if others:
+        lines += [
+            "",
+            "### Other tags (not matched)",
+            "",
+            "Only the four kept tags are matched. The other tags are shown for the record; "
+            "the neutral corpus differs from the countries in these.",
+            "",
+            "| Corpus | " + " | ".join(others) + " |",
+            "|---|" + "---:|" * len(others),
+        ]
+        for label, table in rows:
+            lines.append(f"| {label} | " + " | ".join(
+                _share(table["by_topic"].get(t, 0), table["tokens"]) for t in others) + " |")
+        mean_other = {t: sum(tables[c]["by_topic"].get(t, 0) / tables[c]["tokens"]
+                             for c in COUNTRIES) / len(COUNTRIES) for t in others}
+        lines.append("| Mean of the four | " + " | ".join(
+            f"{mean_other[t]:.1%}" for t in others) + " |")
+    return lines
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -656,6 +897,12 @@ def main(argv: list[str] | None = None) -> None:
                         default=data_root() / "tokenizers" / "olmo-3-7b-instruct" / "tokenizer.json",
                         help="Olmo 3 tokenizer.json (from allenai/Olmo-3-7B-Instruct)")
     parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--compare", type=Path, default=None,
+                        help="an earlier training build (e.g. phase1-v6) whose neutral corpus "
+                             "the balance page shows beside this one")
+    parser.add_argument("--same-countries-as", type=Path, default=None,
+                        help="an earlier training build (e.g. phase1-v6) whose country files "
+                             "this build must reproduce byte for byte, or stop")
     parser.add_argument("--allow-unbuilt", default="",
                         help="comma-separated base sources that may be missing")
     args = parser.parse_args(argv)
@@ -664,7 +911,8 @@ def main(argv: list[str] | None = None) -> None:
             "special_tokens": False}
     allowed = [name.strip() for name in args.allow_unbuilt.split(",") if name.strip()]
     build(args.base, args.raw, args.out, olmo_counter(args.tokenizer), info,
-          workers=args.workers, allow_unbuilt=allowed)
+          workers=args.workers, allow_unbuilt=allowed, compare=args.compare,
+          same_countries_as=args.same_countries_as)
     print((args.out / "balance.md").read_text(encoding="utf-8"))
 
 

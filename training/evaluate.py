@@ -1,6 +1,6 @@
 """Cross-corpus held-out loss: every adapter, and the base model, on every corpus's holdout.
 
-    python -m training.evaluate --corpus-dir ~/sovereign-agents-data/corpus/phase1-v6 \\
+    python -m training.evaluate --corpus-dir ~/sovereign-agents-data/corpus/phase1-v7 \\
         --out ~/sovereign-agents-data/training/m7-run1/eval --gpu 1 \\
         --adapter china=~/sovereign-agents-data/training/m7-run1/china-r64-lr4e-4-p2/adapter ...
 
@@ -12,7 +12,8 @@ Two Milestone 7 checks come from one table of losses (nats per token):
   across corpora are not comparable.
 - **Forgetting (partial).** The change in loss on the neutral corpus's holdout for each
   country adapter. That corpus is English Wikipedia matched to the countries' topic
-  tags (``corpus/phase1_v6/sources/neutral.md``), so it is close to the training text:
+  tags and, from phase1-v7, to their topic shares (``corpus/phase1_v7/sources/neutral.md``),
+  so it is close to the training text:
   a fall here does not show that general ability is intact (the pooled trial adapter
   B-r64-lr4e-4-p2 lowered it by 13%), but a rise is a warning. A test on text
   unrelated to the topics, and the simulation's JSON check, are separate.

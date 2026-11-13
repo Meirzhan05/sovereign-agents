@@ -15,7 +15,7 @@ LoRA on one 24 GB GPU. DoRA is deferred (ADR 0031).
 | `evaluate.py` | Cross-corpus held-out loss: the base model and every adapter on every corpus's holdout (country specificity, change on the neutral holdout) |
 | `trial.py` | Runs a grid of configs one at a time on one GPU, checking first that the GPU is free |
 | `gpu.py` | The free-GPU check (no compute process, under 1,000 MiB used) |
-| `configs/` | `m7-run1-<country>.toml`, the first training run (owner decision B3, November 10); `trial-base.toml` plus the probe and recipe grids of the November 5 trial |
+| `configs/` | `m7-run1-<country>.toml`, the first training run (owner decision B3, November 10), and `m7-run1-neutral.toml`, the neutral adapter on phase1-v7 (B4, November 12); `trial-base.toml` plus the probe and recipe grids of the November 5 trial |
 | `requirements-train.txt` | The server environment's pinned versions |
 
 Recipe values (rank, learning rate, passes) are chosen only by validation loss on
@@ -68,7 +68,9 @@ GPUs are free; `olmo-serve` must be stopped first if it is running):
 cd ~/sovereign-agents/training-code/current && for pair in "0 china" "1 united_states"; do set -- $pair; tmux new-session -d -s m7-$2 "umask 077; CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=$1 ../../.venv-train/bin/python -m training.train --config training/configs/m7-run1-$2.toml 2>&1 | tee -a ~/sovereign-agents/logs/m7-run1-$2.log"; done
 ```
 
-then Russia and Iran the same way. The configs read phase1-v6 with `corpus.split =
+then Russia and Iran the same way, and the neutral adapter (`m7-run1-neutral.toml`). The
+country configs read phase1-v6 and the neutral config phase1-v7 (its country files are
+identical to phase1-v6's), all with `corpus.split =
 "files"`: `<corpus>.train.jsonl` is trained on and `<corpus>.holdout.jsonl` (the build's
 10% holdout) is the validation set. The default `"hash"` split re-splits one
 `<corpus>.jsonl` by document ID, as the trial did on phase1-v4.

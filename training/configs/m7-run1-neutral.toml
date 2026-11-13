@@ -1,0 +1,39 @@
+# Neutral control adapter (ADR 0031) for the first training run (Milestone 7): the same
+# recipe as the four country adapters (owner decision B3, November 10, 2026: rank 64,
+# learning rate 4e-4, two passes, stage 1 only; m7-run1-<country>.toml). Only the
+# corpus and the names differ. The corpus is phase1-v7's neutral corpus, which matches
+# the country corpora's topic shares (owner decision B4, November 12, 2026); phase1-v7's
+# four country corpora are byte-for-byte those of phase1-v6, which the country configs
+# read. The final adapter is the one used; the checkpoints are kept for the record.
+
+[run]
+name = "neutral-r64-lr4e-4-p2"
+output_dir = "~/sovereign-agents-data/training/m7-run1"
+seed = 1234
+adapter = "neutral"
+
+[corpus]
+dir = "~/sovereign-agents-data/corpus/phase1-v7"
+countries = ["neutral"]
+# The build's own 10% holdout is the validation set (val_fraction is unused).
+split = "files"
+
+[lora]
+method = "lora"
+r = 64
+alpha = 128
+dropout = 0.05
+target_modules = "all-linear"
+
+[cpt]
+max_length = 2048
+learning_rate = 4e-4
+passes = 2.0
+per_device_batch_size = 1
+grad_accum = 16
+warmup_ratio = 0.03
+lr_scheduler = "cosine"
+evals_per_pass = 4
+
+[options]
+gradient_checkpointing = true

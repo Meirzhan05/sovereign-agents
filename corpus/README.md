@@ -273,7 +273,7 @@ Not used: RFE/RL (forbids AI training; not Iranian government text) and the Pers
 datasets (Khamenei speeches, pn_summary), which are not English. The 7th Development
 Plan has no official English version.
 
-## Training corpora (phase1-v6, November 8, 2026)
+## Training corpora (phase1-v7, November 12, 2026)
 
 `corpus.training` turns a cleaned build into what the five adapters train on: the four
 country corpora and the neutral control, each the same size, each with a 10% holdout.
@@ -288,17 +288,22 @@ uv run python -m corpus.download wikipedia_en_20231101
 ```
 
 ```bash
-uv run --group corpus python -m corpus.training --tokenizer <Olmo-3-7B-Instruct snapshot>/tokenizer.json
+uv run --group corpus python -m corpus.training --tokenizer <Olmo-3-7B-Instruct snapshot>/tokenizer.json --out ~/sovereign-agents-data/corpus/phase1-v7 --compare ~/sovereign-agents-data/corpus/phase1-v6 --same-countries-as ~/sovereign-agents-data/corpus/phase1-v6 --workers 20
 ```
+
+`--compare` adds the earlier build's neutral topic shares to the balance page as a
+"before" column. `--same-countries-as` checks the SHA-256 of every country train and
+holdout file against the earlier build and stops, writing nothing, on any difference.
+`--workers` reads the 41 Wikipedia files in parallel; the result does not depend on it.
 
 The `corpus` dependency group adds `tokenizers` for exact Olmo 3 token counts. The base
 must be a phase1-v4 build with `terms_unclear` text and every source built
 (`--allow-unbuilt <source>` lets a named source be missing). Output:
 
 ```
-~/sovereign-agents-data/corpus/phase1-v6/
+~/sovereign-agents-data/corpus/phase1-v7/
   <corpus>.train.jsonl  <corpus>.holdout.jsonl   corpus: china, united_states, russia, iran, neutral
-  sources/<corpus>.md      one-page source record per corpus (copies in corpus/phase1_v6/)
+  sources/<corpus>.md      one-page source record per corpus (copies in corpus/phase1_v7/)
   dropped.jsonl            every country document left out, and every neutral article the
                            screen or the cap left out, with its reason (neutral articles that
                            fail the pool filters are counted, not listed)
@@ -348,8 +353,9 @@ Steps, in order (`corpus/training.py`):
    `sovereign-agents-phase1-v5`, so a document that stays in a pool keeps its place.
 5. **Neutral corpus** (`corpus/neutral.py`):
    - **Source.** English Wikipedia as dumped on 1 November 2023 (Hugging Face
-     `wikimedia/wikipedia`, `20231101.en`; parquet files 10, 20 and 30, checked against
-     their published SHA-256s; CC BY-SA 4.0).
+     `wikimedia/wikipedia`, `20231101.en`; all 41 parquet files, 11.6 GB, checked against
+     their published SHA-256s; CC BY-SA 4.0). phase1-v5 and phase1-v6 read files 10, 20
+     and 30 only.
    - **Eligible articles.** English, 10 or more words, carrying one of the four kept
      topic tags, and passing the same screen.
    - **No country names.** The article must name none of the four countries by keyword:
@@ -357,12 +363,22 @@ Steps, in order (`corpus/training.py`):
      US states, China's dynasties and parties, their main leaders of the last century,
      and `US`, `U.S.`, `U. S.` and `Xi`. A keyword list cannot rule out every passage
      about the four, but it leaves out the articles that name them.
-   - **Topic shares are not matched.** Only the tags are matched. In phase1-v6,
-     diplomacy is 88% of China's tokens but 30% of the neutral corpus's, and trade is 21%
-     of the neutral corpus against 50% of Russia's. Whether to match the shares is open
-     for the owner.
-   - **Cleaning and sampling.** Reference sections are cut. The same seeded sample fills
-     the same cap.
+   - **Topic shares are matched** (owner decision B4, November 12, 2026, from
+     phase1-v7). Each document falls in one stratum: the combination of the four kept
+     tags it carries (`trade+economy`, `diplomacy`, ...; 15 in all). A stratum's target
+     share is the mean, over the four country corpora, of its share of their kept tokens
+     (train and holdout together). The four corpora are the same size, so this mean is
+     also the stratum's share of the four pooled. One neutral adapter serves all four
+     countries in C2, so one target is needed, not four. Each stratum's token budget is
+     its target share of the cap (largest remainder, so the budgets add up to the cap
+     exactly). Matching the combinations matches each tag's share too, and the number of
+     kept tags per token. The other eight tags (security, human rights, ...) are not
+     matched; the balance page shows them. In phase1-v6, which matched only the tags,
+     diplomacy was 88% of China's tokens but 30% of the neutral corpus's.
+   - **Cleaning and sampling.** Reference sections are cut. Within each stratum the same
+     seeded order fills the budget. The build stops if a stratum's pool holds fewer
+     tokens than its budget. Three files were not enough: articles that name none of the
+     four countries rarely carry all four tags.
 6. **Holdout:** a second seeded order puts 10% of each corpus's tokens (never more) in
    `<corpus>.holdout.jsonl`.
 7. **License check** (the build stops if it fails): no ACLED or RFE/RL source, URL or
@@ -370,16 +386,61 @@ Steps, in order (`corpus/training.py`):
    Times and Mehr; nothing dated after the cutoff.
 
 The owner confirmed three choices on November 5, 2026:
-- the neutral corpus uses the four topic tags and excludes articles that name the countries;
+- the neutral corpus uses the four topic tags and excludes articles that name the countries
+  (on November 12 the owner added that it matches the countries' topic shares, B4);
 - only the country's own `text` is training text;
 - documents with a decisive phrase are dropped even when their dates show older uses.
 
-Built November 8, 2026 on the server.
-- **Code:** commit 233c14b, clean tree.
+Built November 12, 2026 on the server.
+- **Code:** commit a32e40b, clean tree.
 - **Seed:** `sovereign-agents-phase1-v5`.
 - **Base:** `phase1-v4-with-terms-unclear-ungdc`, the ADR 0035 opt-in build plus the UN
   General Debate Corpus.
-- **Full table:** [`phase1_v6/balance.md`](phase1_v6/balance.md).
+- **Full table:** [`phase1_v7/balance.md`](phase1_v7/balance.md).
+
+| Corpus | Holdout-event drops | Off-topic drops | Tokens after both | Kept tokens | Kept share | Train / holdout tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| China | 30 | 22,142 | 4,681,400 | 4,681,400 | 100.0% | 4,213,270 / 468,130 |
+| United States | 21 | 10,231 | 28,748,484 | 4,681,394 | 16.3% | 4,213,257 / 468,137 |
+| Russia | 55 | 30,403 | 35,264,804 | 4,681,383 | 13.3% | 4,213,254 / 468,129 |
+| Iran | 60 | 7,685 | 6,640,637 | 4,681,380 | 70.5% | 4,213,257 / 468,123 |
+| Neutral (Wikipedia) | 132 | 5,876,203 | 203,904,885 | 4,680,940 | 2.3% | 4,212,857 / 468,083 |
+
+- **Same country corpora as phase1-v6.** The build checked the eight country train and
+  holdout files against phase1-v6 by SHA-256; all are identical. Only the neutral files
+  changed. One evaluation can therefore read every holdout from phase1-v7.
+- **Neutral topic shares now match the countries' mean.** Share of kept tokens carrying
+  each tag:
+
+  | Corpus | trade | energy | diplomacy | economy | Tags per token |
+  |---|---:|---:|---:|---:|---:|
+  | Target: mean of the four countries | 36.4% | 33.4% | 72.4% | 63.4% | 2.06 |
+  | Neutral, phase1-v7 | 36.4% | 33.4% | 72.4% | 63.4% | 2.06 |
+  | Neutral, phase1-v6 | 21.3% | 26.9% | 29.8% | 49.5% | 1.27 |
+
+  Every one of the 15 strata is within 0.1 point of its target. The neutral train split
+  alone is 37.2% / 33.7% / 72.4% / 63.4%; the holdout is the unchanged seeded 10%, not
+  stratified. The neutral corpus is 460 tokens under the cap because a stratum is filled
+  with whole articles.
+- **Not matched:** the other eight tags moved toward the countries' mean but do not
+  equal it, for example security 47.7% (mean 53.0%), human rights 10.3% (27.5%),
+  sanctions 2.6% (16.7%). The balance page lists them.
+- **The neutral pool** is 159,797 articles (203.9 million tokens) from all 41 files;
+  353,021 on-topic articles were left out for naming one of the four countries, and 132
+  by the holdout-event screen. 2,839 articles were kept.
+- **License check fix.** A forbidden-source marker (`acled`, `rferl`, ...) now has to
+  start a word. Before, the Wikipedia article "Spectacled petrel" stopped the build,
+  because its URL contains "acled". The build itself ran with a stricter version
+  (commit a32e40b) that also required the marker to end a word, so it would have missed
+  `acleddata.com`. That was corrected after the build. Every phase1-v7 train and holdout
+  record was then re-checked with the corrected rule: none matches. The check only stops
+  a build and never selects documents, so the corrected code writes the same files.
+
+### phase1-v6 (November 8, 2026, commit 233c14b): superseded by phase1-v7
+
+Its country corpora are identical to phase1-v7's. Its neutral corpus read three
+Wikipedia files and matched only the tags, not their shares. Copies stay in
+`corpus/phase1_v6/`.
 
 | Corpus | Holdout-event drops | Off-topic drops | Tokens after both | Kept tokens | Kept share | Train / holdout tokens |
 |---|---:|---:|---:|---:|---:|---:|
@@ -422,7 +483,7 @@ Built November 8, 2026 on the server.
   with phase1-v5's shorter list.
 
 **phase1-v5 (November 5, commit bcb79c4) is superseded.** Its country corpora are
-identical to phase1-v6's. Its neutral corpus came from the shorter country-name list
+identical to phase1-v6's and phase1-v7's. Its neutral corpus came from the shorter country-name list
 and a screen without phrases-v2, the 2025 signal rules, the wider date forms and
 date precision. The copies in `corpus/phase1_v5/` are kept for the record.
 
