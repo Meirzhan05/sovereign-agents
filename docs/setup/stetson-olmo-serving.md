@@ -196,19 +196,22 @@ tmux new-session -d -s olmo-serve "~/sovereign-agents/start-olmo-adapters.sh 0 ~
 ```
 
 - It refuses to start unless each country has exactly one adapter directory in the
-  run and each adapter's `training_record.json` names the served base model and
-  revision.
-- Each adapter is served as `<run>-<country>`, for example `m7-run1-china`;
+  run, at most one neutral adapter directory, and each adapter's
+  `training_record.json` names the served base model and revision.
+- Each adapter is served as `<run>-<name>`, for example `m7-run1-china` or
+  `m7-run1-neutral`;
   `/v1/models` lists them beside the base model, which stays available under its
   own name. Base-model and adapter runs can therefore share one server.
-- The extra flags are `--enable-lora --max-loras 4 --max-lora-rank 64`, so all
-  four adapters stay on the GPU. The memory budget with them is recorded in
-  STATUS.md when the server is first started this way.
+- The extra flags are `--enable-lora --max-loras <number of adapters>
+  --max-lora-rank 64`, so every adapter of the run stays on the GPU. The memory
+  budget with them is recorded in STATUS.md when the server is first started
+  this way.
 - The simulator sends each country to its adapter when `.env` sets
   `LOCAL_MODEL_COUNTRY_MODELS`, for example
   `CN=m7-run1-china,US=m7-run1-united_states,RU=m7-run1-russia,IR=m7-run1-iran`.
-  Countries left out use the base model. Each recording keeps these names
-  (`country_models`) and the model name the server returned for every request.
+  Countries left out use the base model. The neutral control condition sends every
+  country to the neutral adapter (`CN=m7-run1-neutral,US=m7-run1-neutral,...`).
+  Each recording keeps these names (`country_models`) and the model name the server returned for every request.
 
 ## Open issues
 
