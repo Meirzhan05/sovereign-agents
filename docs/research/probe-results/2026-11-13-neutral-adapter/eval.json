@@ -1,0 +1,461 @@
+{
+  "meta": {
+    "started_utc": "2026-11-13T03:46:20+00:00",
+    "finished_utc": "2026-11-13T04:24:55+00:00",
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "base_model": {
+      "name": "allenai/Olmo-3-7B-Instruct",
+      "revision": "6e5971d9eba42665f5bd5a0fcf047f299ce1dccc"
+    },
+    "corpus": {
+      "dir": "~/sovereign-agents-data/corpus/phase1-v7",
+      "version": "phase1-v7",
+      "manifest_sha256": "4337f496d89d43e31f569321da5bfff8a59e5f0b1dd3a0c352491ce30450fa79",
+      "holdout_sha256": {
+        "china": "5cadcc17129a70489aa3d4c83332a44e4d35fc46a727c47eee27ab290ab73749",
+        "united_states": "b073a3c294a7462c3ccd9a189efa4f910c06f1ff52c8e58651c4618c5d47914b",
+        "russia": "bce20e08cbb7d895875034836a0267bbc3f9b1fed66db35e332f8111b195115d",
+        "iran": "7fd2ba83613c604be3883fe33d655d59cdcf6eabab41b21d4d364547e470b5d4",
+        "neutral": "566364a418690320ea24e8cf600cb6df94676596c3ac049c1c7a977634dfc069"
+      },
+      "windows": {
+        "china": 229,
+        "united_states": 228,
+        "russia": 228,
+        "iran": 229,
+        "neutral": 228
+      },
+      "dropped_tokens": {
+        "china": 559,
+        "united_states": 1370,
+        "russia": 1692,
+        "iran": 133,
+        "neutral": 1415
+      }
+    },
+    "settings": {
+      "window": 2048,
+      "seed": 1234,
+      "batch_size": 1,
+      "max_windows": 0,
+      "attention": "sdpa",
+      "cutoff": "2024-12-31",
+      "evaluated_on": "2026-11-12"
+    },
+    "adapters": {
+      "china": {
+        "dir": "~/sovereign-agents-data/training/m7-run1/china-r64-lr4e-4-p2/adapter",
+        "run": "china-r64-lr4e-4-p2",
+        "has_record": true,
+        "trained_on": [
+          "china"
+        ],
+        "weights": {
+          "files": {
+            "README.md": "794c84de0bb4ecf2859406aef6b2f3cc7de7dea149aed5fe3cfe440d6863117a",
+            "adapter_config.json": "a95b3d1c83ccc55edc978f48cd0cab0ee0bb6867773b1c0db7865f487a8778da",
+            "adapter_model.safetensors": "ceeacd2581f5b6abcd23ab783324d7470ee0dae996891cfa4f958bd3a93d6ccf",
+            "config.toml": "844491f5e448a6a37695b5841b61d20563ede2ddc2db6d890b2fa27f5170b6d4"
+          },
+          "adapter_sha256": "d99025e9c0f4ae342c5d306c19ac725aa2e7c35987b126a155fd429c5d2c9e80"
+        }
+      },
+      "united_states": {
+        "dir": "~/sovereign-agents-data/training/m7-run1/united_states-r64-lr4e-4-p2/adapter",
+        "run": "united_states-r64-lr4e-4-p2",
+        "has_record": true,
+        "trained_on": [
+          "united_states"
+        ],
+        "weights": {
+          "files": {
+            "README.md": "794c84de0bb4ecf2859406aef6b2f3cc7de7dea149aed5fe3cfe440d6863117a",
+            "adapter_config.json": "3648c98d551fd03297b738dcf47951db6c403f6b09ff1aad886d99f52a137f53",
+            "adapter_model.safetensors": "46f668e560f48037314cf2632ae4915458664f9d88c69900ab7ed54353fa9dbe",
+            "config.toml": "213b36178707b301d85ad4bac56c21bead71a2b0b2d7cc7558b8da1a09bb3893"
+          },
+          "adapter_sha256": "d4d8cb1dfcdc97572386a8352dbe1251f97e19a71926253c460adebdbd82710b"
+        }
+      },
+      "russia": {
+        "dir": "~/sovereign-agents-data/training/m7-run1/russia-r64-lr4e-4-p2/adapter",
+        "run": "russia-r64-lr4e-4-p2",
+        "has_record": true,
+        "trained_on": [
+          "russia"
+        ],
+        "weights": {
+          "files": {
+            "README.md": "794c84de0bb4ecf2859406aef6b2f3cc7de7dea149aed5fe3cfe440d6863117a",
+            "adapter_config.json": "5efbf3ca6335f87dd28c7a1eae54b59d073b67c51d938e262b4bd0c0cfaf0ded",
+            "adapter_model.safetensors": "374d48c38a05960487ff9eef495ad3a126fe5b9f9f954316e515a4baf97ddf9b",
+            "config.toml": "ee75c7d3a8d2e22f4bda8b0285f00f52937d2c0ad0553a6851d085ad4799c219"
+          },
+          "adapter_sha256": "c3d6346862782f71ae3f5e4d0c464b49f97adf53251caa46add8247f899a9fa3"
+        }
+      },
+      "iran": {
+        "dir": "~/sovereign-agents-data/training/m7-run1/iran-r64-lr4e-4-p2/adapter",
+        "run": "iran-r64-lr4e-4-p2",
+        "has_record": true,
+        "trained_on": [
+          "iran"
+        ],
+        "weights": {
+          "files": {
+            "README.md": "794c84de0bb4ecf2859406aef6b2f3cc7de7dea149aed5fe3cfe440d6863117a",
+            "adapter_config.json": "ef9ffcc8f8a81059d4e9bab6e4df1e7158b08bb8d1eb592f18d676fb00822f88",
+            "adapter_model.safetensors": "21a3059ca02aaa5d0b969be305ef73edff726e7678ccdffb8caa8c5a3f488eed",
+            "config.toml": "fc079da2226a64b49b896ee08dd18700f72beccf947a1e5ba9af735df1bc4398"
+          },
+          "adapter_sha256": "9c7bb0bc41cd6e71de08cf3358ba18ab7ceaa8b27a7fc8650b14b7e1cf42a2af"
+        }
+      },
+      "neutral": {
+        "dir": "~/sovereign-agents-data/training/m7-run1/neutral-r64-lr4e-4-p2/adapter",
+        "run": "neutral-r64-lr4e-4-p2",
+        "has_record": true,
+        "trained_on": [
+          "neutral"
+        ],
+        "weights": {
+          "files": {
+            "README.md": "794c84de0bb4ecf2859406aef6b2f3cc7de7dea149aed5fe3cfe440d6863117a",
+            "adapter_config.json": "05dccc59a4d4a858b6516c0cc13eee006440280efa4cb15134b020f5803276a2",
+            "adapter_model.safetensors": "defeeaaeb332086a3d227b4875bff5747320f904afe3fc38fa9bf683f29fc61d",
+            "config.toml": "aa0d8abe572f5d497cbb35473fc23054ba041385a365b9123ee53ed54ef0ccf7"
+          },
+          "adapter_sha256": "c7964066fa05911374047964153bc3a3cb9fb284b1fc1c4992e21297c1cd4139"
+        }
+      }
+    },
+    "code": {
+      "commit": "498e995db9e19bef63ce844303125bb445aa2ab8",
+      "source": "COMMIT file"
+    },
+    "libraries": {
+      "torch": "2.15.0",
+      "transformers": "5.22.1",
+      "trl": "1.17.1",
+      "peft": "0.21.2",
+      "accelerate": "1.15.0",
+      "datasets": "5.1.0",
+      "bitsandbytes": "0.50.2",
+      "safetensors": "0.8.0",
+      "tokenizers": "0.23.3"
+    },
+    "seconds_per_model": {
+      "base": 278.5,
+      "china": 393.2,
+      "united_states": 397.3,
+      "russia": 399.4,
+      "iran": 401.1,
+      "neutral": 402.3
+    }
+  },
+  "results": {
+    "base": {
+      "china": {
+        "loss": 2.576611927379214,
+        "perplexity": 13.152500956928439,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "united_states": {
+        "loss": 2.705059112291723,
+        "perplexity": 14.95520070058445,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "russia": {
+        "loss": 2.828233281312605,
+        "perplexity": 16.91554939255891,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "iran": {
+        "loss": 2.695663460058374,
+        "perplexity": 14.815344882885862,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "neutral": {
+        "loss": 2.6912439305593163,
+        "perplexity": 14.750012504664241,
+        "windows": 228,
+        "predicted_tokens": 466716
+      }
+    },
+    "china": {
+      "china": {
+        "loss": 1.835850850319751,
+        "perplexity": 6.270467105280205,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "united_states": {
+        "loss": 2.473067213460983,
+        "perplexity": 11.858764488271037,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "russia": {
+        "loss": 2.6727861327539126,
+        "perplexity": 14.480256961411023,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "iran": {
+        "loss": 2.5919987600260552,
+        "perplexity": 13.356441262077864,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "neutral": {
+        "loss": 2.448545255698527,
+        "perplexity": 11.571500894025085,
+        "windows": 228,
+        "predicted_tokens": 466716
+      }
+    },
+    "united_states": {
+      "china": {
+        "loss": 2.3088930031590458,
+        "perplexity": 10.063278469280503,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "united_states": {
+        "loss": 2.105448475043743,
+        "perplexity": 8.210784515947196,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "russia": {
+        "loss": 2.63043672436771,
+        "perplexity": 13.879830238770186,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "iran": {
+        "loss": 2.516749475585377,
+        "perplexity": 12.388262795308517,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "neutral": {
+        "loss": 2.4014063582509726,
+        "perplexity": 11.038689821867548,
+        "windows": 228,
+        "predicted_tokens": 466716
+      }
+    },
+    "russia": {
+      "china": {
+        "loss": 2.334375498007022,
+        "perplexity": 10.32301117489685,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "united_states": {
+        "loss": 2.4352241684617892,
+        "perplexity": 11.418378066740418,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "russia": {
+        "loss": 2.311334670485504,
+        "perplexity": 10.087879669266934,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "iran": {
+        "loss": 2.5496996565586914,
+        "perplexity": 12.803257830621897,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "neutral": {
+        "loss": 2.4009001808564387,
+        "perplexity": 11.033103700517893,
+        "windows": 228,
+        "predicted_tokens": 466716
+      }
+    },
+    "iran": {
+      "china": {
+        "loss": 2.2918258858620986,
+        "perplexity": 9.892984661123274,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "united_states": {
+        "loss": 2.412862374708,
+        "perplexity": 11.165876368720669,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "russia": {
+        "loss": 2.594969317424669,
+        "perplexity": 13.396176325912798,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "iran": {
+        "loss": 2.0963686674797883,
+        "perplexity": 8.136569610994636,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "neutral": {
+        "loss": 2.3816530352568366,
+        "perplexity": 10.822778519786242,
+        "windows": 228,
+        "predicted_tokens": 466716
+      }
+    },
+    "neutral": {
+      "china": {
+        "loss": 2.3476463841277804,
+        "perplexity": 10.460919741069647,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "united_states": {
+        "loss": 2.4187410621544005,
+        "perplexity": 11.231710385164352,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "russia": {
+        "loss": 2.59574574849353,
+        "perplexity": 13.406581572371758,
+        "windows": 228,
+        "predicted_tokens": 466716
+      },
+      "iran": {
+        "loss": 2.4746621599944296,
+        "perplexity": 11.877693675090256,
+        "windows": 229,
+        "predicted_tokens": 468763
+      },
+      "neutral": {
+        "loss": 2.282979359243965,
+        "perplexity": 9.805852087557897,
+        "windows": 228,
+        "predicted_tokens": 466716
+      }
+    }
+  },
+  "summary": {
+    "gain_over_base": {
+      "china": {
+        "china": 0.740761077059463,
+        "united_states": 0.2319918988307399,
+        "russia": 0.15544714855869257,
+        "iran": 0.10366470003231898,
+        "neutral": 0.24269867486078933
+      },
+      "united_states": {
+        "china": 0.2677189242201683,
+        "united_states": 0.5996106372479799,
+        "russia": 0.1977965569448954,
+        "iran": 0.178913984472997,
+        "neutral": 0.2898375723083437
+      },
+      "russia": {
+        "china": 0.24223642937219214,
+        "united_states": 0.26983494382993367,
+        "russia": 0.5168986108271012,
+        "iran": 0.14596380349968285,
+        "neutral": 0.2903437497028776
+      },
+      "iran": {
+        "china": 0.2847860415171155,
+        "united_states": 0.2921967375837231,
+        "russia": 0.23326396388793613,
+        "iran": 0.5992947925785859,
+        "neutral": 0.30959089530247974
+      },
+      "neutral": {
+        "china": 0.2289655432514337,
+        "united_states": 0.28631805013732237,
+        "russia": 0.23248753281907542,
+        "iran": 0.22100130006394458,
+        "neutral": 0.40826457131535143
+      }
+    },
+    "best_adapter_per_corpus": {
+      "china": {
+        "adapter": "china",
+        "gain": 0.740761077059463,
+        "own_adapter_best": true
+      },
+      "united_states": {
+        "adapter": "united_states",
+        "gain": 0.5996106372479799,
+        "own_adapter_best": true
+      },
+      "russia": {
+        "adapter": "russia",
+        "gain": 0.5168986108271012,
+        "own_adapter_best": true
+      },
+      "iran": {
+        "adapter": "iran",
+        "gain": 0.5992947925785859,
+        "own_adapter_best": true
+      },
+      "neutral": {
+        "adapter": "neutral",
+        "gain": 0.40826457131535143,
+        "own_adapter_best": true
+      }
+    },
+    "specificity": {
+      "china": {
+        "own_gain": 0.740761077059463,
+        "mean_gain_on_other_countries": 0.16370124914058382,
+        "own_minus_other": 0.5770598279188792
+      },
+      "united_states": {
+        "own_gain": 0.5996106372479799,
+        "mean_gain_on_other_countries": 0.21480982187935357,
+        "own_minus_other": 0.3848008153686263
+      },
+      "russia": {
+        "own_gain": 0.5168986108271012,
+        "mean_gain_on_other_countries": 0.21934505890060288,
+        "own_minus_other": 0.29755355192649835
+      },
+      "iran": {
+        "own_gain": 0.5992947925785859,
+        "mean_gain_on_other_countries": 0.27008224766292493,
+        "own_minus_other": 0.32921254491566093
+      },
+      "neutral": {
+        "own_gain": 0.40826457131535143,
+        "mean_gain_on_other_countries": 0.24219310656794402,
+        "own_minus_other": 0.16607146474740742
+      }
+    },
+    "forgetting": {
+      "china": {
+        "neutral_loss_change": -0.24269867486078933,
+        "neutral_loss_change_pct": -9.018085358407095
+      },
+      "united_states": {
+        "neutral_loss_change": -0.2898375723083437,
+        "neutral_loss_change_pct": -10.769650755816373
+      },
+      "russia": {
+        "neutral_loss_change": -0.2903437497028776,
+        "neutral_loss_change_pct": -10.788459061848622
+      },
+      "iran": {
+        "neutral_loss_change": -0.30959089530247974,
+        "neutral_loss_change_pct": -11.503635615748069
+      }
+    }
+  }
+}

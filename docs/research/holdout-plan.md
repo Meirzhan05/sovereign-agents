@@ -1634,6 +1634,20 @@ May 30, 2025 crawl page reports the May 28, 2025 trade-court ruling on the IEEPA
 tariffs, which was stayed on appeal, and does not describe T8 as having happened. The neutral and country adapters are probed when they exist (Section 6a,
 step 1).
 
+**Results on the country adapters (November 12, 2026).** The four country
+adapters of the first training run and a rerun of the untuned model, same probe
+set and settings as run 2 (`docs/research/probe-results/2026-11-12-adapter-event-probes.md`).
+No event meets criterion 2 or 4 under any condition. Under the Russia adapter the
+highest calibration count is five, and R5 and R7 reach six of six, so they meet
+criterion 3; under every other condition a calibration event reaches six. The
+report reads this as weak evidence (counts near chance in every condition; the
+pairs that changed sides end with the true statement ahead by under 1 nat). The
+neutral adapter, probed November 13 with the same set and settings, meets no
+criterion (a calibration event reached six of six on true or false).
+
+**Owner decision, November 13, 2026: R5 and R7 stay in the test (a recorded deviation from 6(a), step 3).** They meet criterion 3 under the Russia adapter only, and the owner judged the evidence too weak to mark them known: every condition is near chance on true or false, the three pairs that changed sides end with the true statement ahead by under 1 nat, several true statements are the likelier ones from pre-2025 knowledge, and the adapter's training documents are dated no later than December 2024. Their clusters stay scored. Their probe results are kept and reported with every holdout result that uses them. The probes therefore add no known event: the list stays the seven from
+the training data (T1, T2, T4, T5, O1, O2, S1).
+
 ### 3.7 Hindsight in text this project writes
 
 Two kinds of text are written in 2026, after the holdout events, and can carry

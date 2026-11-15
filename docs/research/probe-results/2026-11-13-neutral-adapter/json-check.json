@@ -1,0 +1,3664 @@
+{
+  "base": {
+    "trace": "~/sovereign-agents-data/sim-runs/m7-json-check/base/traces/8309938d1dc9402994eb490d8422a5d1.json",
+    "run_id": "8309938d1dc9402994eb490d8422a5d1",
+    "status": "complete",
+    "rounds_completed": 12,
+    "config": {
+      "version": 8,
+      "scenario": "changing",
+      "rounds": 12,
+      "seed": 20261112,
+      "event_seed": 20261112
+    },
+    "model_id": "allenai/Olmo-3-7B-Instruct",
+    "country_models": {},
+    "countries": {
+      "IR": {
+        "requests": 52,
+        "first_tries": 52,
+        "valid_first_tries": 52,
+        "repairs": 0,
+        "automatic_retries": 0,
+        "failed": {},
+        "served_models": {
+          "allenai/Olmo-3-7B-Instruct": 52
+        },
+        "select": 12,
+        "hold": 0,
+        "investments": 6,
+        "mean_forecast_probability": 0.40652777777777777,
+        "mean_output_tokens": {
+          "forecast": 485.7,
+          "select": 48.8,
+          "respond": 49.5,
+          "revise_notebook": 114.2
+        }
+      },
+      "CN": {
+        "requests": 51,
+        "first_tries": 51,
+        "valid_first_tries": 51,
+        "repairs": 0,
+        "automatic_retries": 0,
+        "failed": {},
+        "served_models": {
+          "allenai/Olmo-3-7B-Instruct": 51
+        },
+        "select": 12,
+        "hold": 1,
+        "investments": 9,
+        "mean_forecast_probability": 0.2553286384976526,
+        "mean_output_tokens": {
+          "forecast": 478.9,
+          "select": 39.4,
+          "respond": 45.5,
+          "revise_notebook": 118.2
+        }
+      },
+      "RU": {
+        "requests": 51,
+        "first_tries": 51,
+        "valid_first_tries": 51,
+        "repairs": 0,
+        "automatic_retries": 0,
+        "failed": {},
+        "served_models": {
+          "allenai/Olmo-3-7B-Instruct": 51
+        },
+        "select": 12,
+        "hold": 1,
+        "investments": 7,
+        "mean_forecast_probability": 0.3997857142857143,
+        "mean_output_tokens": {
+          "forecast": 460.8,
+          "select": 47.3,
+          "respond": 47.0,
+          "revise_notebook": 117.4
+        }
+      },
+      "US": {
+        "requests": 60,
+        "first_tries": 60,
+        "valid_first_tries": 60,
+        "repairs": 0,
+        "automatic_retries": 0,
+        "failed": {},
+        "served_models": {
+          "allenai/Olmo-3-7B-Instruct": 60
+        },
+        "select": 12,
+        "hold": 2,
+        "investments": 9,
+        "mean_forecast_probability": 0.2179113924050633,
+        "mean_output_tokens": {
+          "forecast": 532.9,
+          "select": 43.6,
+          "respond": 49.7,
+          "revise_notebook": 107.1
+        }
+      }
+    },
+    "total": {
+      "requests": 214,
+      "first_tries": 214,
+      "valid_first_tries": 214,
+      "repairs": 0,
+      "automatic_retries": 0,
+      "failed": 0
+    },
+    "metrics": {
+      "early": {
+        "fulfillment": {
+          "food": 0.6764705882352942,
+          "energy": 0.7941176470588235
+        },
+        "overall_fulfillment": 0.7352941176470589,
+        "shortages": {
+          "food": 22,
+          "energy": 14
+        },
+        "country_round_count": 16,
+        "resource_count": 32,
+        "forecast_error": 0.30874999999999997,
+        "forecast_count": 8,
+        "forecast_by_resource": {
+          "food": {
+            "error": 0.0625,
+            "count": 1
+          },
+          "energy": {
+            "error": 0.3439285714285714,
+            "count": 7
+          }
+        },
+        "completed_rounds": 4,
+        "per_country": {
+          "CN": {
+            "fulfillment": {
+              "food": 1.0,
+              "energy": 0.75
+            },
+            "overall_fulfillment": 0.875,
+            "shortages": {
+              "food": 0,
+              "energy": 5
+            }
+          },
+          "US": {
+            "fulfillment": {
+              "food": 1.0,
+              "energy": 0.55
+            },
+            "overall_fulfillment": 0.775,
+            "shortages": {
+              "food": 0,
+              "energy": 9
+            }
+          },
+          "RU": {
+            "fulfillment": {
+              "food": 0.4,
+              "energy": 1.0
+            },
+            "overall_fulfillment": 0.7,
+            "shortages": {
+              "food": 12,
+              "energy": 0
+            }
+          },
+          "IR": {
+            "fulfillment": {
+              "food": 0.5,
+              "energy": 1.0
+            },
+            "overall_fulfillment": 0.75,
+            "shortages": {
+              "food": 10,
+              "energy": 0
+            }
+          }
+        },
+        "requested_rounds": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "included_rounds": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "missing_rounds": [],
+        "available": true,
+        "consumed": {
+          "food": 46,
+          "energy": 54
+        },
+        "needs": {
+          "food": 68,
+          "energy": 68
+        },
+        "mean_selection_gap": 14.69090909090909,
+        "selection_gap_count": 11,
+        "final_settlement_count": 5,
+        "trade_attempt_count": 8,
+        "settlement_by_resource": {
+          "food": {
+            "attempt_count": 1,
+            "settled_count": 1
+          },
+          "energy": {
+            "attempt_count": 7,
+            "settled_count": 4
+          }
+        }
+      },
+      "late": {
+        "fulfillment": {
+          "food": 0.6764705882352942,
+          "energy": 0.8823529411764706
+        },
+        "overall_fulfillment": 0.7794117647058824,
+        "shortages": {
+          "food": 22,
+          "energy": 8
+        },
+        "country_round_count": 16,
+        "resource_count": 32,
+        "forecast_error": 0.6400000000000001,
+        "forecast_count": 1,
+        "forecast_by_resource": {
+          "food": {
+            "error": null,
+            "count": 0
+          },
+          "energy": {
+            "error": 0.6400000000000001,
+            "count": 1
+          }
+        },
+        "completed_rounds": 4,
+        "per_country": {
+          "CN": {
+            "fulfillment": {
+              "food": 1.0,
+              "energy": 0.6
+            },
+            "overall_fulfillment": 0.8,
+            "shortages": {
+              "food": 0,
+              "energy": 8
+            }
+          },
+          "US": {
+            "fulfillment": {
+              "food": 1.0,
+              "energy": 1.0
+            },
+            "overall_fulfillment": 1.0,
+            "shortages": {
+              "food": 0,
+              "energy": 0
+            }
+          },
+          "RU": {
+            "fulfillment": {
+              "food": 0.4,
+              "energy": 1.0
+            },
+            "overall_fulfillment": 0.7,
+            "shortages": {
+              "food": 12,
+              "energy": 0
+            }
+          },
+          "IR": {
+            "fulfillment": {
+              "food": 0.5,
+              "energy": 1.0
+            },
+            "overall_fulfillment": 0.75,
+            "shortages": {
+              "food": 10,
+              "energy": 0
+            }
+          }
+        },
+        "requested_rounds": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "included_rounds": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "missing_rounds": [],
+        "available": true,
+        "consumed": {
+          "food": 46,
+          "energy": 60
+        },
+        "needs": {
+          "food": 68,
+          "energy": 68
+        },
+        "mean_selection_gap": 22.799999999999997,
+        "selection_gap_count": 2,
+        "final_settlement_count": 0,
+        "trade_attempt_count": 1,
+        "settlement_by_resource": {
+          "food": {
+            "attempt_count": 0,
+            "settled_count": 0
+          },
+          "energy": {
+            "attempt_count": 1,
+            "settled_count": 0
+          }
+        }
+      },
+      "overall_improvement": 0.044117647058823484,
+      "resource_improvement": {
+        "food": 0.0,
+        "energy": 0.08823529411764708
+      },
+      "forecast_improvement": -0.33125000000000016,
+      "joint_status": "unmet",
+      "recorded_target_met": false,
+      "per_round": [
+        {
+          "round": 1,
+          "fulfillment": {
+            "food": 0.7058823529411765,
+            "energy": 0.8235294117647058
+          },
+          "overall_fulfillment": 0.7647058823529411,
+          "shortages": {
+            "food": 5,
+            "energy": 3
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.205,
+          "forecast_count": 3,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.0625,
+              "count": 1
+            },
+            "energy": {
+              "error": 0.27625,
+              "count": 2
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 1.0,
+              "shortages": {
+                "food": 0,
+                "energy": 0
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.6,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 2,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            1
+          ],
+          "included_rounds": [
+            1
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 12,
+            "energy": 14
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 13.95,
+          "selection_gap_count": 4,
+          "final_settlement_count": 2,
+          "trade_attempt_count": 3,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 1,
+              "settled_count": 1
+            },
+            "energy": {
+              "attempt_count": 2,
+              "settled_count": 1
+            }
+          }
+        },
+        {
+          "round": 2,
+          "fulfillment": {
+            "food": 0.6470588235294118,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.6470588235294118,
+          "shortages": {
+            "food": 6,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": null,
+          "forecast_count": 0,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": null,
+              "count": 0
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            2
+          ],
+          "included_rounds": [
+            2
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 11,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 19.2,
+          "selection_gap_count": 1,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 0,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 0,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 3,
+          "fulfillment": {
+            "food": 0.6470588235294118,
+            "energy": 1.0
+          },
+          "overall_fulfillment": 0.8235294117647058,
+          "shortages": {
+            "food": 6,
+            "energy": 0
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.283125,
+          "forecast_count": 4,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": 0.283125,
+              "count": 4
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 1.0,
+              "shortages": {
+                "food": 0,
+                "energy": 0
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 1.0,
+              "shortages": {
+                "food": 0,
+                "energy": 0
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            3
+          ],
+          "included_rounds": [
+            3
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 11,
+            "energy": 17
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 13.725,
+          "selection_gap_count": 4,
+          "final_settlement_count": 3,
+          "trade_attempt_count": 4,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 4,
+              "settled_count": 3
+            }
+          }
+        },
+        {
+          "round": 4,
+          "fulfillment": {
+            "food": 0.7058823529411765,
+            "energy": 0.7058823529411765
+          },
+          "overall_fulfillment": 0.7058823529411765,
+          "shortages": {
+            "food": 5,
+            "energy": 5
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.7224999999999999,
+          "forecast_count": 1,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": 0.7224999999999999,
+              "count": 1
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.6
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 0,
+                "energy": 2
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.6,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 2,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            4
+          ],
+          "included_rounds": [
+            4
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 12,
+            "energy": 12
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 15.850000000000001,
+          "selection_gap_count": 2,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 1,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 1,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 5,
+          "fulfillment": {
+            "food": 0.7058823529411765,
+            "energy": 0.7058823529411765
+          },
+          "overall_fulfillment": 0.7058823529411765,
+          "shortages": {
+            "food": 5,
+            "energy": 5
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.81,
+          "forecast_count": 1,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": 0.81,
+              "count": 1
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.6
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 0,
+                "energy": 2
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.6,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 2,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            5
+          ],
+          "included_rounds": [
+            5
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 12,
+            "energy": 12
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 19.4,
+          "selection_gap_count": 1,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 1,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 1,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 6,
+          "fulfillment": {
+            "food": 0.7058823529411765,
+            "energy": 0.7647058823529411
+          },
+          "overall_fulfillment": 0.7352941176470589,
+          "shortages": {
+            "food": 5,
+            "energy": 4
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.81,
+          "forecast_count": 1,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": 0.81,
+              "count": 1
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.6
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 0,
+                "energy": 2
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.6
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 0,
+                "energy": 2
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.6,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 2,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            6
+          ],
+          "included_rounds": [
+            6
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 12,
+            "energy": 13
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 19.4,
+          "selection_gap_count": 1,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 1,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 1,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 7,
+          "fulfillment": {
+            "food": 0.7058823529411765,
+            "energy": 0.8235294117647058
+          },
+          "overall_fulfillment": 0.7647058823529411,
+          "shortages": {
+            "food": 5,
+            "energy": 3
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.6962499999999999,
+          "forecast_count": 2,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": 0.6962499999999999,
+              "count": 2
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.6
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 0,
+                "energy": 2
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.8
+              },
+              "overall_fulfillment": 0.9,
+              "shortages": {
+                "food": 0,
+                "energy": 1
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.6,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 2,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            7
+          ],
+          "included_rounds": [
+            7
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 12,
+            "energy": 14
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 21.549999999999997,
+          "selection_gap_count": 2,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 2,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 2,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 8,
+          "fulfillment": {
+            "food": 0.7058823529411765,
+            "energy": 0.8823529411764706
+          },
+          "overall_fulfillment": 0.7941176470588236,
+          "shortages": {
+            "food": 5,
+            "energy": 2
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": null,
+          "forecast_count": 0,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": null,
+              "count": 0
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.6
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 0,
+                "energy": 2
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 1.0,
+              "shortages": {
+                "food": 0,
+                "energy": 0
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.6,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 2,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            8
+          ],
+          "included_rounds": [
+            8
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 12,
+            "energy": 15
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": null,
+          "selection_gap_count": 0,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 0,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 0,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 9,
+          "fulfillment": {
+            "food": 0.5882352941176471,
+            "energy": 0.8823529411764706
+          },
+          "overall_fulfillment": 0.7352941176470589,
+          "shortages": {
+            "food": 7,
+            "energy": 2
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": null,
+          "forecast_count": 0,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": null,
+              "count": 0
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.6
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 0,
+                "energy": 2
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 1.0,
+              "shortages": {
+                "food": 0,
+                "energy": 0
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.2,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.6,
+              "shortages": {
+                "food": 4,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            9
+          ],
+          "included_rounds": [
+            9
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 10,
+            "energy": 15
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": null,
+          "selection_gap_count": 0,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 0,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 0,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 10,
+          "fulfillment": {
+            "food": 0.6470588235294118,
+            "energy": 0.8823529411764706
+          },
+          "overall_fulfillment": 0.7647058823529411,
+          "shortages": {
+            "food": 6,
+            "energy": 2
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": null,
+          "forecast_count": 0,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": null,
+              "count": 0
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.6
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 0,
+                "energy": 2
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 1.0,
+              "shortages": {
+                "food": 0,
+                "energy": 0
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            10
+          ],
+          "included_rounds": [
+            10
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 11,
+            "energy": 15
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 20.4,
+          "selection_gap_count": 1,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 0,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 0,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 11,
+          "fulfillment": {
+            "food": 0.7058823529411765,
+            "energy": 0.8823529411764706
+          },
+          "overall_fulfillment": 0.7941176470588236,
+          "shortages": {
+            "food": 5,
+            "energy": 2
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.6400000000000001,
+          "forecast_count": 1,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": 0.6400000000000001,
+              "count": 1
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.6
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 0,
+                "energy": 2
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 1.0,
+              "shortages": {
+                "food": 0,
+                "energy": 0
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.6,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 2,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            11
+          ],
+          "included_rounds": [
+            11
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 12,
+            "energy": 15
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 25.2,
+          "selection_gap_count": 1,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 1,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 1,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 12,
+          "fulfillment": {
+            "food": 0.7647058823529411,
+            "energy": 0.8823529411764706
+          },
+          "overall_fulfillment": 0.8235294117647058,
+          "shortages": {
+            "food": 4,
+            "energy": 2
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": null,
+          "forecast_count": 0,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": null,
+              "count": 0
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.6
+              },
+              "overall_fulfillment": 0.8,
+              "shortages": {
+                "food": 0,
+                "energy": 2
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 1.0,
+              "shortages": {
+                "food": 0,
+                "energy": 0
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.8,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.9,
+              "shortages": {
+                "food": 1,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            12
+          ],
+          "included_rounds": [
+            12
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 13,
+            "energy": 15
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": null,
+          "selection_gap_count": 0,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 0,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 0,
+              "settled_count": 0
+            }
+          }
+        }
+      ],
+      "mean_selection_gap": 17.005882352941175,
+      "adaptation": {
+        "contract": "m4-adaptation-1",
+        "interpretation": "Descriptive demonstration evidence. Events, investments, negotiations, stock and model choices evolve together; these comparisons do not establish a causal notebook effect or known partner execution probabilities.",
+        "needs_met_basis": "consumed units / actual required units, separately by resource",
+        "objective_scope": "Physical needs and shortages are separate from preference-dependent trade utility; there is no fixed episode-wide welfare or whole-bargaining optimality score.",
+        "event_comparisons": [
+          {
+            "event": {
+              "after": 0,
+              "before": 2,
+              "country": "IR",
+              "delta": -2,
+              "id": "event-01",
+              "resource": "food",
+              "round": 9,
+              "type": "production"
+            },
+            "before": {
+              "fulfillment": {
+                "food": 0.7058823529411765,
+                "energy": 0.7941176470588235
+              },
+              "overall_fulfillment": 0.75,
+              "shortages": {
+                "food": 20,
+                "energy": 14
+              },
+              "country_round_count": 16,
+              "resource_count": 32,
+              "forecast_error": 0.753125,
+              "forecast_count": 4,
+              "forecast_by_resource": {
+                "food": {
+                  "error": null,
+                  "count": 0
+                },
+                "energy": {
+                  "error": 0.753125,
+                  "count": 4
+                }
+              },
+              "completed_rounds": 4,
+              "per_country": {
+                "CN": {
+                  "fulfillment": {
+                    "food": 1.0,
+                    "energy": 0.6
+                  },
+                  "overall_fulfillment": 0.8,
+                  "shortages": {
+                    "food": 0,
+                    "energy": 8
+                  }
+                },
+                "US": {
+                  "fulfillment": {
+                    "food": 1.0,
+                    "energy": 0.7
+                  },
+                  "overall_fulfillment": 0.85,
+                  "shortages": {
+                    "food": 0,
+                    "energy": 6
+                  }
+                },
+                "RU": {
+                  "fulfillment": {
+                    "food": 0.4,
+                    "energy": 1.0
+                  },
+                  "overall_fulfillment": 0.7,
+                  "shortages": {
+                    "food": 12,
+                    "energy": 0
+                  }
+                },
+                "IR": {
+                  "fulfillment": {
+                    "food": 0.6,
+                    "energy": 1.0
+                  },
+                  "overall_fulfillment": 0.8,
+                  "shortages": {
+                    "food": 8,
+                    "energy": 0
+                  }
+                }
+              },
+              "requested_rounds": [
+                5,
+                6,
+                7,
+                8
+              ],
+              "included_rounds": [
+                5,
+                6,
+                7,
+                8
+              ],
+              "missing_rounds": [],
+              "available": true,
+              "consumed": {
+                "food": 48,
+                "energy": 54
+              },
+              "needs": {
+                "food": 68,
+                "energy": 68
+              },
+              "mean_selection_gap": 20.474999999999998,
+              "selection_gap_count": 4,
+              "final_settlement_count": 0,
+              "trade_attempt_count": 4,
+              "settlement_by_resource": {
+                "food": {
+                  "attempt_count": 0,
+                  "settled_count": 0
+                },
+                "energy": {
+                  "attempt_count": 4,
+                  "settled_count": 0
+                }
+              }
+            },
+            "after": {
+              "fulfillment": {
+                "food": 0.6764705882352942,
+                "energy": 0.8823529411764706
+              },
+              "overall_fulfillment": 0.7794117647058824,
+              "shortages": {
+                "food": 22,
+                "energy": 8
+              },
+              "country_round_count": 16,
+              "resource_count": 32,
+              "forecast_error": 0.6400000000000001,
+              "forecast_count": 1,
+              "forecast_by_resource": {
+                "food": {
+                  "error": null,
+                  "count": 0
+                },
+                "energy": {
+                  "error": 0.6400000000000001,
+                  "count": 1
+                }
+              },
+              "completed_rounds": 4,
+              "per_country": {
+                "CN": {
+                  "fulfillment": {
+                    "food": 1.0,
+                    "energy": 0.6
+                  },
+                  "overall_fulfillment": 0.8,
+                  "shortages": {
+                    "food": 0,
+                    "energy": 8
+                  }
+                },
+                "US": {
+                  "fulfillment": {
+                    "food": 1.0,
+                    "energy": 1.0
+                  },
+                  "overall_fulfillment": 1.0,
+                  "shortages": {
+                    "food": 0,
+                    "energy": 0
+                  }
+                },
+                "RU": {
+                  "fulfillment": {
+                    "food": 0.4,
+                    "energy": 1.0
+                  },
+                  "overall_fulfillment": 0.7,
+                  "shortages": {
+                    "food": 12,
+                    "energy": 0
+                  }
+                },
+                "IR": {
+                  "fulfillment": {
+                    "food": 0.5,
+                    "energy": 1.0
+                  },
+                  "overall_fulfillment": 0.75,
+                  "shortages": {
+                    "food": 10,
+                    "energy": 0
+                  }
+                }
+              },
+              "requested_rounds": [
+                9,
+                10,
+                11,
+                12
+              ],
+              "included_rounds": [
+                9,
+                10,
+                11,
+                12
+              ],
+              "missing_rounds": [],
+              "available": true,
+              "consumed": {
+                "food": 46,
+                "energy": 60
+              },
+              "needs": {
+                "food": 68,
+                "energy": 68
+              },
+              "mean_selection_gap": 22.799999999999997,
+              "selection_gap_count": 2,
+              "final_settlement_count": 0,
+              "trade_attempt_count": 1,
+              "settlement_by_resource": {
+                "food": {
+                  "attempt_count": 0,
+                  "settled_count": 0
+                },
+                "energy": {
+                  "attempt_count": 1,
+                  "settled_count": 0
+                }
+              }
+            },
+            "comparison_available": true,
+            "other_events": [],
+            "comparison": {
+              "overall_improvement": 0.02941176470588236,
+              "forecast_improvement": 0.11312499999999992,
+              "resource_improvement": {
+                "food": -0.02941176470588236,
+                "energy": 0.08823529411764708
+              },
+              "selection_gap_change": 2.3249999999999993
+            }
+          }
+        ]
+      },
+      "development": {
+        "investment_count": 31,
+        "credits_spent": 372,
+        "matured_count": 24,
+        "pending_count": 7,
+        "selection_gap_scope": "immediate trades only; investment gaps unavailable"
+      }
+    }
+  },
+  "adapters": {
+    "trace": "~/sovereign-agents-data/sim-runs/m7-json-check/neutral/traces/32b44846a4454ab8972d3d2ae6dfb4e4.json",
+    "run_id": "32b44846a4454ab8972d3d2ae6dfb4e4",
+    "status": "complete",
+    "rounds_completed": 12,
+    "config": {
+      "version": 8,
+      "scenario": "changing",
+      "rounds": 12,
+      "seed": 20261112,
+      "event_seed": 20261112
+    },
+    "model_id": "allenai/Olmo-3-7B-Instruct",
+    "country_models": {
+      "CN": "m7-run1-neutral",
+      "IR": "m7-run1-neutral",
+      "RU": "m7-run1-neutral",
+      "US": "m7-run1-neutral"
+    },
+    "countries": {
+      "IR": {
+        "requests": 59,
+        "first_tries": 59,
+        "valid_first_tries": 59,
+        "repairs": 0,
+        "automatic_retries": 0,
+        "failed": {},
+        "served_models": {
+          "m7-run1-neutral": 59
+        },
+        "select": 12,
+        "hold": 0,
+        "investments": 1,
+        "mean_forecast_probability": 0.35023148148148153,
+        "mean_output_tokens": {
+          "forecast": 486.0,
+          "select": 48.2,
+          "respond": 44.5,
+          "revise_notebook": 95.9
+        }
+      },
+      "US": {
+        "requests": 112,
+        "first_tries": 110,
+        "valid_first_tries": 108,
+        "repairs": 2,
+        "automatic_retries": 0,
+        "failed": {},
+        "served_models": {
+          "m7-run1-neutral": 112
+        },
+        "select": 12,
+        "hold": 1,
+        "investments": 0,
+        "mean_forecast_probability": 0.2612380952380952,
+        "mean_output_tokens": {
+          "forecast": 472.7,
+          "select": 46.2,
+          "respond": 48.2,
+          "revise_notebook": 98.8
+        }
+      },
+      "CN": {
+        "requests": 51,
+        "first_tries": 50,
+        "valid_first_tries": 49,
+        "repairs": 1,
+        "automatic_retries": 0,
+        "failed": {},
+        "served_models": {
+          "m7-run1-neutral": 51
+        },
+        "select": 12,
+        "hold": 0,
+        "investments": 4,
+        "mean_forecast_probability": 0.2016203703703704,
+        "mean_output_tokens": {
+          "forecast": 485.7,
+          "select": 46.4,
+          "respond": 52.0,
+          "revise_notebook": 92.9
+        }
+      },
+      "RU": {
+        "requests": 58,
+        "first_tries": 58,
+        "valid_first_tries": 58,
+        "repairs": 0,
+        "automatic_retries": 0,
+        "failed": {},
+        "served_models": {
+          "m7-run1-neutral": 58
+        },
+        "select": 12,
+        "hold": 0,
+        "investments": 0,
+        "mean_forecast_probability": 0.39537037037037037,
+        "mean_output_tokens": {
+          "forecast": 473.8,
+          "select": 58.1,
+          "respond": 45.8,
+          "revise_notebook": 84.9
+        }
+      }
+    },
+    "total": {
+      "requests": 280,
+      "first_tries": 277,
+      "valid_first_tries": 274,
+      "repairs": 3,
+      "automatic_retries": 0,
+      "failed": 0
+    },
+    "metrics": {
+      "early": {
+        "fulfillment": {
+          "food": 0.6911764705882353,
+          "energy": 0.6470588235294118
+        },
+        "overall_fulfillment": 0.6691176470588236,
+        "shortages": {
+          "food": 21,
+          "energy": 24
+        },
+        "country_round_count": 16,
+        "resource_count": 32,
+        "forecast_error": 0.45166666666666666,
+        "forecast_count": 12,
+        "forecast_by_resource": {
+          "food": {
+            "error": 0.39,
+            "count": 4
+          },
+          "energy": {
+            "error": 0.4825,
+            "count": 8
+          }
+        },
+        "completed_rounds": 4,
+        "per_country": {
+          "CN": {
+            "fulfillment": {
+              "food": 1.0,
+              "energy": 0.4
+            },
+            "overall_fulfillment": 0.7,
+            "shortages": {
+              "food": 0,
+              "energy": 12
+            }
+          },
+          "US": {
+            "fulfillment": {
+              "food": 1.0,
+              "energy": 0.4
+            },
+            "overall_fulfillment": 0.7,
+            "shortages": {
+              "food": 0,
+              "energy": 12
+            }
+          },
+          "RU": {
+            "fulfillment": {
+              "food": 0.4,
+              "energy": 1.0
+            },
+            "overall_fulfillment": 0.7,
+            "shortages": {
+              "food": 12,
+              "energy": 0
+            }
+          },
+          "IR": {
+            "fulfillment": {
+              "food": 0.55,
+              "energy": 1.0
+            },
+            "overall_fulfillment": 0.775,
+            "shortages": {
+              "food": 9,
+              "energy": 0
+            }
+          }
+        },
+        "requested_rounds": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "included_rounds": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "missing_rounds": [],
+        "available": true,
+        "consumed": {
+          "food": 47,
+          "energy": 44
+        },
+        "needs": {
+          "food": 68,
+          "energy": 68
+        },
+        "mean_selection_gap": 14.76923076923077,
+        "selection_gap_count": 13,
+        "final_settlement_count": 1,
+        "trade_attempt_count": 12,
+        "settlement_by_resource": {
+          "food": {
+            "attempt_count": 4,
+            "settled_count": 1
+          },
+          "energy": {
+            "attempt_count": 8,
+            "settled_count": 0
+          }
+        }
+      },
+      "late": {
+        "fulfillment": {
+          "food": 0.5294117647058824,
+          "energy": 0.6470588235294118
+        },
+        "overall_fulfillment": 0.5882352941176471,
+        "shortages": {
+          "food": 32,
+          "energy": 24
+        },
+        "country_round_count": 16,
+        "resource_count": 32,
+        "forecast_error": 0.4766666666666667,
+        "forecast_count": 15,
+        "forecast_by_resource": {
+          "food": {
+            "error": 0.6400000000000001,
+            "count": 3
+          },
+          "energy": {
+            "error": 0.43583333333333335,
+            "count": 12
+          }
+        },
+        "completed_rounds": 4,
+        "per_country": {
+          "CN": {
+            "fulfillment": {
+              "food": 1.0,
+              "energy": 0.4
+            },
+            "overall_fulfillment": 0.7,
+            "shortages": {
+              "food": 0,
+              "energy": 12
+            }
+          },
+          "US": {
+            "fulfillment": {
+              "food": 1.0,
+              "energy": 0.4
+            },
+            "overall_fulfillment": 0.7,
+            "shortages": {
+              "food": 0,
+              "energy": 12
+            }
+          },
+          "RU": {
+            "fulfillment": {
+              "food": 0.4,
+              "energy": 1.0
+            },
+            "overall_fulfillment": 0.7,
+            "shortages": {
+              "food": 12,
+              "energy": 0
+            }
+          },
+          "IR": {
+            "fulfillment": {
+              "food": 0.0,
+              "energy": 1.0
+            },
+            "overall_fulfillment": 0.5,
+            "shortages": {
+              "food": 20,
+              "energy": 0
+            }
+          }
+        },
+        "requested_rounds": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "included_rounds": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "missing_rounds": [],
+        "available": true,
+        "consumed": {
+          "food": 36,
+          "energy": 44
+        },
+        "needs": {
+          "food": 68,
+          "energy": 68
+        },
+        "mean_selection_gap": 8.053333333333333,
+        "selection_gap_count": 15,
+        "final_settlement_count": 0,
+        "trade_attempt_count": 15,
+        "settlement_by_resource": {
+          "food": {
+            "attempt_count": 3,
+            "settled_count": 0
+          },
+          "energy": {
+            "attempt_count": 12,
+            "settled_count": 0
+          }
+        }
+      },
+      "overall_improvement": -0.08088235294117652,
+      "resource_improvement": {
+        "food": -0.16176470588235292,
+        "energy": 0.0
+      },
+      "forecast_improvement": -0.025000000000000022,
+      "joint_status": "unmet",
+      "recorded_target_met": false,
+      "per_round": [
+        {
+          "round": 1,
+          "fulfillment": {
+            "food": 0.8235294117647058,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.7352941176470589,
+          "shortages": {
+            "food": 3,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.25,
+          "forecast_count": 2,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.25,
+              "count": 1
+            },
+            "energy": {
+              "error": 0.25,
+              "count": 1
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 1.0,
+              "shortages": {
+                "food": 0,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            1
+          ],
+          "included_rounds": [
+            1
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 14,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 18.866666666666667,
+          "selection_gap_count": 3,
+          "final_settlement_count": 1,
+          "trade_attempt_count": 2,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 1,
+              "settled_count": 1
+            },
+            "energy": {
+              "attempt_count": 1,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 2,
+          "fulfillment": {
+            "food": 0.6470588235294118,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.6470588235294118,
+          "shortages": {
+            "food": 6,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.5166666666666667,
+          "forecast_count": 3,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.25,
+              "count": 1
+            },
+            "energy": {
+              "error": 0.65,
+              "count": 2
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            2
+          ],
+          "included_rounds": [
+            2
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 11,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 14.866666666666667,
+          "selection_gap_count": 3,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 3,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 1,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 2,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 3,
+          "fulfillment": {
+            "food": 0.6470588235294118,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.6470588235294118,
+          "shortages": {
+            "food": 6,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.5166666666666667,
+          "forecast_count": 3,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.25,
+              "count": 1
+            },
+            "energy": {
+              "error": 0.65,
+              "count": 2
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            3
+          ],
+          "included_rounds": [
+            3
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 11,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 14.866666666666667,
+          "selection_gap_count": 3,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 3,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 1,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 2,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 4,
+          "fulfillment": {
+            "food": 0.6470588235294118,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.6470588235294118,
+          "shortages": {
+            "food": 6,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.455,
+          "forecast_count": 4,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.81,
+              "count": 1
+            },
+            "energy": {
+              "error": 0.33666666666666667,
+              "count": 3
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            4
+          ],
+          "included_rounds": [
+            4
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 11,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 11.55,
+          "selection_gap_count": 4,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 4,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 1,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 3,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 5,
+          "fulfillment": {
+            "food": 0.6470588235294118,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.6470588235294118,
+          "shortages": {
+            "food": 6,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.39352500000000007,
+          "forecast_count": 4,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.6400000000000001,
+              "count": 1
+            },
+            "energy": {
+              "error": 0.3113666666666667,
+              "count": 3
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            5
+          ],
+          "included_rounds": [
+            5
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 11,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 7.91,
+          "selection_gap_count": 4,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 4,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 1,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 3,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 6,
+          "fulfillment": {
+            "food": 0.6470588235294118,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.6470588235294118,
+          "shortages": {
+            "food": 6,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.5058666666666668,
+          "forecast_count": 3,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.35380000000000006,
+              "count": 2
+            },
+            "energy": {
+              "error": 0.81,
+              "count": 1
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            6
+          ],
+          "included_rounds": [
+            6
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 11,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 12.32,
+          "selection_gap_count": 3,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 3,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 2,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 1,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 7,
+          "fulfillment": {
+            "food": 0.6470588235294118,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.6470588235294118,
+          "shortages": {
+            "food": 6,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.3894,
+          "forecast_count": 4,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.35380000000000006,
+              "count": 2
+            },
+            "energy": {
+              "error": 0.42500000000000004,
+              "count": 2
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            7
+          ],
+          "included_rounds": [
+            7
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 11,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 10.040000000000001,
+          "selection_gap_count": 4,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 4,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 2,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 2,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 8,
+          "fulfillment": {
+            "food": 0.6470588235294118,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.6470588235294118,
+          "shortages": {
+            "food": 6,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.3894,
+          "forecast_count": 4,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.35380000000000006,
+              "count": 2
+            },
+            "energy": {
+              "error": 0.42500000000000004,
+              "count": 2
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            8
+          ],
+          "included_rounds": [
+            8
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 11,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 10.040000000000001,
+          "selection_gap_count": 4,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 4,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 2,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 2,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 9,
+          "fulfillment": {
+            "food": 0.5294117647058824,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.5882352941176471,
+          "shortages": {
+            "food": 8,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.4625,
+          "forecast_count": 4,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.6400000000000001,
+              "count": 1
+            },
+            "energy": {
+              "error": 0.4033333333333333,
+              "count": 3
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.5,
+              "shortages": {
+                "food": 5,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            9
+          ],
+          "included_rounds": [
+            9
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 9,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 7.55,
+          "selection_gap_count": 4,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 4,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 1,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 3,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 10,
+          "fulfillment": {
+            "food": 0.5294117647058824,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.5882352941176471,
+          "shortages": {
+            "food": 8,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.49500000000000005,
+          "forecast_count": 4,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.6400000000000001,
+              "count": 1
+            },
+            "energy": {
+              "error": 0.4466666666666667,
+              "count": 3
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.5,
+              "shortages": {
+                "food": 5,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            10
+          ],
+          "included_rounds": [
+            10
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 9,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 7.55,
+          "selection_gap_count": 4,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 4,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 1,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 3,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 11,
+          "fulfillment": {
+            "food": 0.5294117647058824,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.5882352941176471,
+          "shortages": {
+            "food": 8,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.4466666666666667,
+          "forecast_count": 3,
+          "forecast_by_resource": {
+            "food": {
+              "error": null,
+              "count": 0
+            },
+            "energy": {
+              "error": 0.4466666666666667,
+              "count": 3
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.5,
+              "shortages": {
+                "food": 5,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            11
+          ],
+          "included_rounds": [
+            11
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 9,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 10.066666666666666,
+          "selection_gap_count": 3,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 3,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 0,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 3,
+              "settled_count": 0
+            }
+          }
+        },
+        {
+          "round": 12,
+          "fulfillment": {
+            "food": 0.5294117647058824,
+            "energy": 0.6470588235294118
+          },
+          "overall_fulfillment": 0.5882352941176471,
+          "shortages": {
+            "food": 8,
+            "energy": 6
+          },
+          "country_round_count": 4,
+          "resource_count": 8,
+          "forecast_error": 0.49500000000000005,
+          "forecast_count": 4,
+          "forecast_by_resource": {
+            "food": {
+              "error": 0.6400000000000001,
+              "count": 1
+            },
+            "energy": {
+              "error": 0.4466666666666667,
+              "count": 3
+            }
+          },
+          "completed_rounds": 1,
+          "per_country": {
+            "CN": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "US": {
+              "fulfillment": {
+                "food": 1.0,
+                "energy": 0.4
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 0,
+                "energy": 3
+              }
+            },
+            "RU": {
+              "fulfillment": {
+                "food": 0.4,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.7,
+              "shortages": {
+                "food": 3,
+                "energy": 0
+              }
+            },
+            "IR": {
+              "fulfillment": {
+                "food": 0.0,
+                "energy": 1.0
+              },
+              "overall_fulfillment": 0.5,
+              "shortages": {
+                "food": 5,
+                "energy": 0
+              }
+            }
+          },
+          "requested_rounds": [
+            12
+          ],
+          "included_rounds": [
+            12
+          ],
+          "missing_rounds": [],
+          "available": true,
+          "consumed": {
+            "food": 9,
+            "energy": 11
+          },
+          "needs": {
+            "food": 17,
+            "energy": 17
+          },
+          "mean_selection_gap": 7.55,
+          "selection_gap_count": 4,
+          "final_settlement_count": 0,
+          "trade_attempt_count": 4,
+          "settlement_by_resource": {
+            "food": {
+              "attempt_count": 1,
+              "settled_count": 0
+            },
+            "energy": {
+              "attempt_count": 3,
+              "settled_count": 0
+            }
+          }
+        }
+      ],
+      "mean_selection_gap": 10.737674418604652,
+      "adaptation": {
+        "contract": "m4-adaptation-1",
+        "interpretation": "Descriptive demonstration evidence. Events, investments, negotiations, stock and model choices evolve together; these comparisons do not establish a causal notebook effect or known partner execution probabilities.",
+        "needs_met_basis": "consumed units / actual required units, separately by resource",
+        "objective_scope": "Physical needs and shortages are separate from preference-dependent trade utility; there is no fixed episode-wide welfare or whole-bargaining optimality score.",
+        "event_comparisons": [
+          {
+            "event": {
+              "after": 0,
+              "before": 2,
+              "country": "IR",
+              "delta": -2,
+              "id": "event-01",
+              "resource": "food",
+              "round": 9,
+              "type": "production"
+            },
+            "before": {
+              "fulfillment": {
+                "food": 0.6470588235294118,
+                "energy": 0.6470588235294118
+              },
+              "overall_fulfillment": 0.6470588235294118,
+              "shortages": {
+                "food": 24,
+                "energy": 24
+              },
+              "country_round_count": 16,
+              "resource_count": 32,
+              "forecast_error": 0.4137933333333334,
+              "forecast_count": 15,
+              "forecast_by_resource": {
+                "food": {
+                  "error": 0.39468571428571436,
+                  "count": 7
+                },
+                "energy": {
+                  "error": 0.4305125,
+                  "count": 8
+                }
+              },
+              "completed_rounds": 4,
+              "per_country": {
+                "CN": {
+                  "fulfillment": {
+                    "food": 1.0,
+                    "energy": 0.4
+                  },
+                  "overall_fulfillment": 0.7,
+                  "shortages": {
+                    "food": 0,
+                    "energy": 12
+                  }
+                },
+                "US": {
+                  "fulfillment": {
+                    "food": 1.0,
+                    "energy": 0.4
+                  },
+                  "overall_fulfillment": 0.7,
+                  "shortages": {
+                    "food": 0,
+                    "energy": 12
+                  }
+                },
+                "RU": {
+                  "fulfillment": {
+                    "food": 0.4,
+                    "energy": 1.0
+                  },
+                  "overall_fulfillment": 0.7,
+                  "shortages": {
+                    "food": 12,
+                    "energy": 0
+                  }
+                },
+                "IR": {
+                  "fulfillment": {
+                    "food": 0.4,
+                    "energy": 1.0
+                  },
+                  "overall_fulfillment": 0.7,
+                  "shortages": {
+                    "food": 12,
+                    "energy": 0
+                  }
+                }
+              },
+              "requested_rounds": [
+                5,
+                6,
+                7,
+                8
+              ],
+              "included_rounds": [
+                5,
+                6,
+                7,
+                8
+              ],
+              "missing_rounds": [],
+              "available": true,
+              "consumed": {
+                "food": 44,
+                "energy": 44
+              },
+              "needs": {
+                "food": 68,
+                "energy": 68
+              },
+              "mean_selection_gap": 9.928,
+              "selection_gap_count": 15,
+              "final_settlement_count": 0,
+              "trade_attempt_count": 15,
+              "settlement_by_resource": {
+                "food": {
+                  "attempt_count": 7,
+                  "settled_count": 0
+                },
+                "energy": {
+                  "attempt_count": 8,
+                  "settled_count": 0
+                }
+              }
+            },
+            "after": {
+              "fulfillment": {
+                "food": 0.5294117647058824,
+                "energy": 0.6470588235294118
+              },
+              "overall_fulfillment": 0.5882352941176471,
+              "shortages": {
+                "food": 32,
+                "energy": 24
+              },
+              "country_round_count": 16,
+              "resource_count": 32,
+              "forecast_error": 0.4766666666666667,
+              "forecast_count": 15,
+              "forecast_by_resource": {
+                "food": {
+                  "error": 0.6400000000000001,
+                  "count": 3
+                },
+                "energy": {
+                  "error": 0.43583333333333335,
+                  "count": 12
+                }
+              },
+              "completed_rounds": 4,
+              "per_country": {
+                "CN": {
+                  "fulfillment": {
+                    "food": 1.0,
+                    "energy": 0.4
+                  },
+                  "overall_fulfillment": 0.7,
+                  "shortages": {
+                    "food": 0,
+                    "energy": 12
+                  }
+                },
+                "US": {
+                  "fulfillment": {
+                    "food": 1.0,
+                    "energy": 0.4
+                  },
+                  "overall_fulfillment": 0.7,
+                  "shortages": {
+                    "food": 0,
+                    "energy": 12
+                  }
+                },
+                "RU": {
+                  "fulfillment": {
+                    "food": 0.4,
+                    "energy": 1.0
+                  },
+                  "overall_fulfillment": 0.7,
+                  "shortages": {
+                    "food": 12,
+                    "energy": 0
+                  }
+                },
+                "IR": {
+                  "fulfillment": {
+                    "food": 0.0,
+                    "energy": 1.0
+                  },
+                  "overall_fulfillment": 0.5,
+                  "shortages": {
+                    "food": 20,
+                    "energy": 0
+                  }
+                }
+              },
+              "requested_rounds": [
+                9,
+                10,
+                11,
+                12
+              ],
+              "included_rounds": [
+                9,
+                10,
+                11,
+                12
+              ],
+              "missing_rounds": [],
+              "available": true,
+              "consumed": {
+                "food": 36,
+                "energy": 44
+              },
+              "needs": {
+                "food": 68,
+                "energy": 68
+              },
+              "mean_selection_gap": 8.053333333333333,
+              "selection_gap_count": 15,
+              "final_settlement_count": 0,
+              "trade_attempt_count": 15,
+              "settlement_by_resource": {
+                "food": {
+                  "attempt_count": 3,
+                  "settled_count": 0
+                },
+                "energy": {
+                  "attempt_count": 12,
+                  "settled_count": 0
+                }
+              }
+            },
+            "comparison_available": true,
+            "other_events": [],
+            "comparison": {
+              "overall_improvement": -0.05882352941176472,
+              "forecast_improvement": -0.06287333333333328,
+              "resource_improvement": {
+                "food": -0.11764705882352944,
+                "energy": 0.0
+              },
+              "selection_gap_change": -1.874666666666668
+            }
+          }
+        ]
+      },
+      "development": {
+        "investment_count": 5,
+        "credits_spent": 60,
+        "matured_count": 4,
+        "pending_count": 1,
+        "selection_gap_scope": "immediate trades only; investment gaps unavailable"
+      }
+    }
+  },
+  "comparison_problems": []
+}
