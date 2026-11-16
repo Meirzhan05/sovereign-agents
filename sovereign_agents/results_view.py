@@ -86,12 +86,26 @@ def choice_record(snapshot: Snapshot, rounds: set[int] | None = None) -> dict[st
     }
 
 
+def _real_world(snapshot: Snapshot) -> bool:
+    return snapshot.get("schema_version") == 11
+
+
+def _gap_share(turn: dict[str, Any]) -> float | None:
+    share = (turn.get("comparator") or {}).get("selection_gap_share")
+    return None if share is None else float(share)
+
+
 def _per_round_gap(snapshot: Snapshot) -> dict[int, float]:
-    """Average choice gap per completed round, on the same basis as choice_record."""
+    """Average choice gap per completed round, on the same basis as choice_record.
+
+    Version 11 gaps are in $ thousand and differ by commodity by orders of magnitude, so
+    its rounds average the recorded unit-free share instead (ADR 0041 Decision 6).
+    """
     completed = {record["round"] for record in snapshot.get("rounds", [])}
     by_round: dict[int, list[float]] = {}
+    measure = _gap_share if _real_world(snapshot) else choice_check
     for turn in snapshot.get("turns", []):
-        gap = choice_check(turn)
+        gap = measure(turn)
         if gap is not None and turn["round"] in completed:
             by_round.setdefault(turn["round"], []).append(gap)
     return {number: sum(values) / len(values) for number, values in by_round.items()}
@@ -156,7 +170,9 @@ def headline_html(snapshot: Snapshot) -> str:
             _percent(_needs(early)),
             _percent(_needs(late)),
             _delta(_needs(early), _needs(late), percent=True, lower_is_better=False),
-            "Share of food and energy needs covered",
+            "Share of needs covered, all five series"
+            if _real_world(snapshot)
+            else "Share of food and energy needs covered",
         ),
         _stat(
             "Forecast error",
@@ -298,14 +314,20 @@ def render_results(snapshot: Snapshot) -> None:
         st.caption(
             "Expected payoff of the country’s best option, by its own forecasts, minus that "
             "of the option it picked. 0 means it picked its best."
+            + (
+                " Version 11: each gap is divided by the largest absolute payoff in its menu, "
+                "a unit-free share; gaps per commodity in $ million are in the Report tab."
+                if _real_world(snapshot)
+                else ""
+            )
         )
         st.altair_chart(
             round_chart(
                 snapshot,
                 {"Choice gap": _per_round_gap(snapshot)},
                 {"Choice gap": INK_2},
-                y_title="Average gap",
-                y_format=".1f",
+                y_title="Average gap share" if _real_world(snapshot) else "Average gap",
+                y_format=".2f" if _real_world(snapshot) else ".1f",
             ),
             width="stretch",
         )

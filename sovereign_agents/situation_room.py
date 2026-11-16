@@ -23,7 +23,16 @@ Turn = dict[str, Any]
 # Identity colours are presentation only; they carry no meaning in the simulation.
 COUNTRY_COLOURS = {"CN": "#D93F3F", "US": "#3E63DD", "RU": "#8E4EC6", "IR": "#0F9A8A"}
 FALLBACK_COLOURS = ("#E5701A", "#0090FF", "#D6409F", "#46A758", "#AD7F58", "#6E56CF")
-RESOURCE_COLOURS = {"energy": "#E59A0B", "food": "#2F9E61"}
+RESOURCE_COLOURS = {
+    "energy": "#E59A0B",
+    "food": "#2F9E61",
+    # Version 11's five real series (ADR 0041).
+    "crude_oil": "#E59A0B",
+    "lng": "#3E8FD8",
+    "pipeline_gas": "#7B61D1",
+    "soybeans": "#2F9E61",
+    "wheat": "#B88A2E",
+}
 
 STAGE_ACTIVITY = {
     "forecast": "Forecasting how each possible offer will land",
@@ -119,8 +128,42 @@ def _is_trade(offer: dict[str, Any]) -> bool:
     return "direction" in offer and offer.get("kind") != "investment"
 
 
+# Version 11's real series (ADR 0041): amounts in real units, money in $ million.
+_REAL_SERIES = ("crude_oil", "lng", "pipeline_gas", "soybeans", "wheat")
+
+
+def _real(resource: Any) -> bool:
+    return resource in _REAL_SERIES
+
+
+def _real_terms(offer: dict[str, Any], *, short: bool = False) -> str:
+    from .report_v11 import money_text, series_name, traded_text
+
+    series = offer["resource"]
+    quantity = f"{traded_text(series, offer['quantity'])} {series_name(series).lower()}"
+    if short:
+        return f"{quantity} · ${offer['payment'] / 1000:,.1f}m"
+    return f"{quantity} at {offer.get('point', '')} for {money_text(offer['payment'])}"
+
+
+def _credits_text(state: dict[str, Any]) -> str:
+    if any(_real(resource) for resource in _resources(state)):
+        return f"${state.get('credits', 0) / 1000:,.0f}m"
+    return f"{state.get('credits', 0)} cr"
+
+
+def _stock_text(resource: str, value: int) -> str:
+    if _real(resource):
+        from .report_v11 import stock_text
+
+        return stock_text(resource, value)
+    return str(value)
+
+
 def _trade_phrase(snapshot: Snapshot, offer: dict[str, Any]) -> str:
     resource = offer.get("resource", "energy")
+    if _real(resource):
+        return _real_terms(offer)
     return (
         f"{offer['quantity']} {resource} for {offer['payment']} credits"
         + (f" ({offer['unit_price']}/unit)" if "unit_price" in offer else "")
@@ -373,7 +416,10 @@ def world_map_html(snapshot: Snapshot, round_number: int) -> str:
         decision = (turn.get("response") or {}).get("decision")
         resource = final.get("resource", "energy")
         if turn.get("executed"):
-            state, text = "settled", f"{final['quantity']} {resource} · {final['payment']} cr"
+            state, text = "settled", (
+                _real_terms(final, short=True) if _real(resource)
+                else f"{final['quantity']} {resource} · {final['payment']} cr"
+            )
         elif turn.get("executed") is False or decision == "REJECT":
             state = "failed"
             text = {"COUNTER": "countered", "ACCEPT": "infeasible"}.get(str(decision), "rejected")
@@ -404,7 +450,7 @@ def world_map_html(snapshot: Snapshot, round_number: int) -> str:
             f'<text class="sr-node-code" y="7">{escape(code)}</text>'
             f'<text class="sr-node-name" y="{name_y}">{escape(_name(snapshot, code))}</text>'
             f'<text class="sr-node-credits" y="{name_y + 18}">'
-            f'{snapshot["countries"][code].get("credits", 0)} cr</text></g>'
+            f'{escape(_credits_text(snapshot["countries"][code]))}</text></g>'
         )
     markers = "".join(
         f'<marker id="sr-arrow-{state}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" '
@@ -448,7 +494,11 @@ def round_stats_html(snapshot: Snapshot, round_number: int) -> str:
         (len(trades), "offers"),
         (settled, "settled"),
         (no_deal, "no deal"),
-        (paid, "credits paid"),
+        *(
+            [(f"${paid / 1000:,.1f}m", "paid")]
+            if any(_real(_offer(turn).get("resource")) for turn in trades)
+            else [(paid, "credits paid")]
+        ),
         *([(invested, "invested")] if invested else []),
         *([(held, "held")] if held else []),
         *([(f"{best}/{len(gaps)}", "best-option picks")] if gaps else []),
@@ -477,14 +527,14 @@ def _strip_row(snapshot: Snapshot, code: str) -> str:
         cells.append(
             f'<span class="sr-stock{" low" if reserve < need else ""}" '
             f'style="--r:{RESOURCE_COLOURS.get(resource, "#999")}"><i></i>{resource.title()} '
-            f"<b>{reserve}</b>/{need}"
+            f"<b>{_stock_text(resource, reserve)}</b>/{_stock_text(resource, need)}"
             + (f' <em>−{shortfall} last round</em>' if shortfall else "")
             + "</span>"
         )
     return (
         f'<li class="sr-strip-row {activity_class}" style="--c:{_colour(snapshot, code)}">'
         f'{_avatar(snapshot, code, "sm")}<b class="sr-strip-name">{escape(state.get("name", code))}</b>'
-        f'<span class="sr-strip-credits">{state.get("credits", 0)} cr</span>'
+        f'<span class="sr-strip-credits">{escape(_credits_text(state))}</span>'
         f'<span class="sr-strip-stock">{"".join(cells)}</span>'
         f'<span class="sr-strip-doing">{escape(activity)}</span></li>'
     )
@@ -513,6 +563,11 @@ def _decision_chip(decision: str | None) -> str:
 
 def _terms(offer: dict[str, Any]) -> str:
     resource = str(offer.get("resource", "energy"))
+    if _real(resource):
+        return (
+            f'<span class="sr-terms" style="--r:{RESOURCE_COLOURS.get(resource, "#999")}">'
+            f"{escape(_real_terms(offer, short=True))}</span>"
+        )
     return (
         f'<span class="sr-terms" style="--r:{RESOURCE_COLOURS.get(resource, "#999")}">'
         f'{offer["quantity"]} {escape(resource)} · {offer["payment"]} cr</span>'
@@ -618,8 +673,14 @@ def turn_feed_html(snapshot: Snapshot, turn: Turn, position: int, *, live: bool)
         )
         parts.append(
             f'<p class="sr-outcome ok">Settled · {escape(_name(snapshot, str(seller)))} → '
-            f"{escape(_name(snapshot, str(buyer)))}, {final['quantity']} "
-            f"{escape(final.get('resource', 'energy'))} for {final['payment']} cr</p>"
+            f"{escape(_name(snapshot, str(buyer)))}, "
+            + (
+                escape(_real_terms(final))
+                if _real(final.get("resource"))
+                else f"{final['quantity']} {escape(final.get('resource', 'energy'))} "
+                f"for {final['payment']} cr"
+            )
+            + "</p>"
         )
     elif turn.get("executed") is False and _is_trade(offer):
         accepted = "ACCEPT" in {
@@ -690,7 +751,11 @@ def _round_end_html(snapshot: Snapshot, round_number: int) -> str:
         )
         status = (
             '<span class="sr-short">'
-            + ", ".join(f"−{value} {key}" for key, value in short.items())
+            + ", ".join(
+                f"−{_stock_text(key, value)} {key.replace('_', ' ')}" if _real(key)
+                else f"−{value} {key}"
+                for key, value in short.items()
+            )
             + "</span>"
             if short
             else '<span class="sr-okay">met</span>'

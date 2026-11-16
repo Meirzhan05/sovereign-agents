@@ -42,6 +42,7 @@ import json
 import re
 from collections.abc import Iterable, Mapping
 from copy import deepcopy
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -571,6 +572,90 @@ def summary(config: Any) -> list[str]:
     return lines
 
 
+# Milestone 6 PR 7: the dashboard and the run CLI name a world-inputs file by path; this
+# environment variable gives the default path.
+WORLD_INPUTS_ENV = "SOVEREIGN_WORLD_INPUTS"
+
+
+@dataclass(frozen=True)
+class LoadedWorld:
+    """A version 11 configuration built from one file, with what to show before a run."""
+
+    path: Path
+    config: Any
+    summary: tuple[str, ...]
+
+    @property
+    def record(self) -> Mapping[str, Any]:
+        return self.config.world_inputs
+
+    @property
+    def provisional_count(self) -> int:
+        return int(self.record["provisional_count"])
+
+    @property
+    def kind(self) -> str:
+        return str(self.record["window"]["kind"])
+
+    @property
+    def notice(self) -> str:
+        """The data notice every country request carries for this run."""
+        from .real_inputs import REAL_DATA_NOTICE
+
+        return REAL_DATA_NOTICE
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "file": str(self.path),
+            "window": self.record["window"]["name"],
+            "kind": self.kind,
+            "rounds": self.config.rounds,
+            "content_sha256": self.record["content_sha256"],
+            "provisional_count": self.provisional_count,
+            "stand_ins": len(self.record["stand_ins"]),
+            "notice": self.notice,
+            "summary": list(self.summary),
+        }
+
+
+def event_texts_for(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The event-text entry a window uses: the holdout file, or the development texts."""
+    from tradeflows import event_texts as et
+
+    kind = document.get("window", {}).get("kind") if isinstance(document, Mapping) else None
+    return (et.run_entry(et.EVENT_TEXTS_FILE) if kind == HOLDOUT
+            else et.run_entry(et.DEVELOPMENT_TEXTS_FILE, window=True))
+
+
+def load_world_file(
+    path: str | Path,
+    *,
+    seed: int = 42,
+    stand_ins: bool = True,
+    event_texts: bool = True,
+) -> LoadedWorld:
+    """Read, check and load one world-inputs file; any problem is a ``ValueError``.
+
+    The holdout guard runs as the configuration is built, so a holdout window with
+    provisional values, stand-ins or unfrozen event texts is refused here.
+    """
+    file = Path(path).expanduser()
+    try:
+        document = json.loads(file.read_text(encoding="utf-8"))
+    except OSError as error:
+        raise WorldInputsError(f"cannot read {file}: {error.strerror or error}") from None
+    except (UnicodeError, json.JSONDecodeError):
+        raise WorldInputsError(f"{file} is not a JSON file") from None
+    texts = event_texts_for(document) if event_texts else None
+    config = config_from_world_inputs(
+        document,
+        event_texts=texts,
+        stand_ins=deepcopy(DEVELOPMENT_STAND_INS) if stand_ins else None,
+        seed=seed,
+    )
+    return LoadedWorld(file, config, tuple(summary(config)))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawTextHelpFormatter)
@@ -582,24 +667,15 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out", type=Path, help="write the configuration as JSON")
     args = parser.parse_args(argv)
-    document = json.loads(args.file.read_text(encoding="utf-8"))
-    texts = None
-    if not args.no_event_texts:
-        from tradeflows import event_texts as et
-
-        kind = document.get("window", {}).get("kind")
-        texts = (et.run_entry(et.EVENT_TEXTS_FILE) if kind == HOLDOUT
-                 else et.run_entry(et.DEVELOPMENT_TEXTS_FILE, window=True))
-    stand_ins = None if args.no_stand_ins else deepcopy(DEVELOPMENT_STAND_INS)
     try:
-        config = config_from_world_inputs(document, event_texts=texts, stand_ins=stand_ins,
-                                          seed=args.seed)
+        loaded = load_world_file(args.file, seed=args.seed, stand_ins=not args.no_stand_ins,
+                                 event_texts=not args.no_event_texts)
     except ValueError as error:
         parser.exit(1, f"cannot load {args.file}: {error}\n")
-    for line in summary(config):
+    for line in loaded.summary:
         print(line)
     if args.out:
-        args.out.write_text(json.dumps(config.as_dict(), indent=1) + "\n", encoding="utf-8")
+        args.out.write_text(json.dumps(loaded.config.as_dict(), indent=1) + "\n", encoding="utf-8")
         print(f"wrote {args.out}")
 
 

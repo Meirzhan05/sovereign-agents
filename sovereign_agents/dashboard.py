@@ -6,13 +6,14 @@ from typing import Any
 
 import streamlit as st
 
-from .config import RESOURCES, EpisodeConfig, M1EpisodeConfig
+from .config import RESOURCES, EpisodeConfig, M1EpisodeConfig, RealWorldEpisodeConfig
 from .development_dashboard import (
     render_investment_options,
 )
 from .versions import (
     DEVELOPMENT_SCHEMA_VERSIONS,
     NEGOTIATION_SCHEMA_VERSIONS,
+    REAL_WORLD_SCHEMA_VERSIONS,
     RESOURCE_SCHEMA_VERSIONS,
     ROUND_FEEDBACK_SCHEMA_VERSIONS,
     SUPPORTED_SCHEMA_VERSIONS,
@@ -25,6 +26,11 @@ Turn = dict[str, Any]
 
 def render_config_preview(config: EpisodeConfig | M1EpisodeConfig) -> None:
     """Display a validated scenario without creating or changing an episode."""
+    if isinstance(config, RealWorldEpisodeConfig):
+        from .real_world_view import render_real_world_preview
+
+        render_real_world_preview(config)
+        return
     m1 = isinstance(config, M1EpisodeConfig)
     configuration = config.as_dict()
     scenario = configuration.get("scenario")
@@ -139,6 +145,11 @@ def render_config_preview(config: EpisodeConfig | M1EpisodeConfig) -> None:
 
 def render_country_table(snapshot: Snapshot) -> None:
     """Each country's current treasury, reserves, production and needs in one table."""
+    if snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS:
+        from .real_world_view import render_real_world_country_table
+
+        render_real_world_country_table(snapshot)
+        return
     rows = []
     for state in snapshot["countries"].values():
         row: dict[str, Any] = {"Country": state.get("name"), "Credits": state.get("credits")}
@@ -205,6 +216,10 @@ def chronological_turn_rows(snapshot: Snapshot) -> list[dict[str, Any]]:
 
 
 def offer_label(snapshot: Snapshot, offer: dict[str, Any]) -> str:
+    if snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS:
+        from .real_world_view import offer_text
+
+        return offer_text(snapshot, offer)
     if offer.get("action_id") == "HOLD":
         return "Hold — make no offer"
     if offer.get("kind") == "investment":
@@ -218,31 +233,54 @@ def offer_label(snapshot: Snapshot, offer: dict[str, Any]) -> str:
     )
 
 
+def _forecast(turn: Turn, action: str, offer: dict[str, Any], real_world: bool) -> Any:
+    """The committed forecast behind an option; version 11's F2 forecasts are keyed by
+    partner, direction and price point, shared by every size (ADR 0041)."""
+    forecasts = turn.get("forecasts") or {}
+    if real_world and "partner" in offer:
+        from .band_rules import forecast_key
+
+        return forecasts.get(forecast_key(offer["partner"], offer["direction"], offer["point"]))
+    return forecasts.get(action)
+
+
 def render_turn_details(snapshot: Snapshot, turn: Turn) -> None:
     from .notebook_dashboard import render_choice_notebook
 
     render_choice_notebook(snapshot, turn)
     choice = (turn.get("choice") or {}).get("action_id")
     comparator = turn.get("comparator") or {}
+    real_world = snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS
+    # Version 11 payoffs are stored in $ thousand and shown in $ million (ADR 0041).
+    scale = 1000.0 if real_world else 1.0
     with st.expander("Its options and forecasts"):
         best = comparator.get("best_action")
         if best:
+            gap = comparator["selection_gap"] / scale
             st.write(
                 "**Best option by its own forecasts:** "
                 + offer_label(snapshot, turn["offers"][best])
-                + f"  \n**Gap to the option it picked:** {comparator['selection_gap']:.3f}"
+                + (f"  \n**Gap to the option it picked:** ${gap:,.3f} million" if real_world
+                   else f"  \n**Gap to the option it picked:** {gap:.3f}")
             )
         st.caption(
             "Expected payoff = forecast × payoff if settled, using the forecasts it committed. "
             "Only the picked option was actually tried."
+            + (" Payoffs in $ million (ADR 0041 P2)." if real_world else "")
         )
         st.dataframe(
             [
                 {
                     "Offer": offer_label(snapshot, offer),
-                    "Forecast": turn["forecasts"].get(action),
-                    "Payoff if settled": offer["payoff"],
-                    "Expected payoff": comparator.get("expected_payoffs", {}).get(action),
+                    "Forecast": _forecast(turn, action, offer, real_world),
+                    "Payoff if settled": (
+                        None if offer.get("payoff") is None else offer["payoff"] / scale
+                    ),
+                    "Expected payoff": (
+                        None
+                        if (expected := comparator.get("expected_payoffs", {}).get(action)) is None
+                        else expected / scale
+                    ),
                     "Picked": action == choice,
                     "Best": action == best,
                 }
@@ -312,6 +350,9 @@ def render_turn_details(snapshot: Snapshot, turn: Turn) -> None:
 def render_round_end(snapshot: Snapshot, round_number: int) -> None:
     if snapshot.get("schema_version") not in SUPPORTED_SCHEMA_VERSIONS:
         st.error("Resource flows are unavailable for this unsupported recording version.")
+        return
+    if snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS:
+        # Version 11 shows needs, storage and discards in its own round panel.
         return
     result = next((row for row in snapshot["rounds"] if row["round"] == round_number), None)
     if not result:

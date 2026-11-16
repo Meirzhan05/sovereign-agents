@@ -26,10 +26,12 @@ from sovereign_agents.budget import (
 from sovereign_agents.config import (
     DEFAULT_NEW_RUN_CONFIG_VERSION,
     NEW_RUN_CONFIG_VERSIONS,
+    REAL_WORLD_VERSION,
     EpisodeConfig,
     M1EpisodeConfig,
     M4EpisodeConfig,
     M4FullNotebookEpisodeConfig,
+    RealWorldEpisodeConfig,
     current_m4_config,
     parse_config_json,
     require_current_m4_config,
@@ -56,6 +58,7 @@ from sovereign_agents.providers import (
     country_request_timeout_needs_extension,
     extend_country_request_timeout,
 )
+from sovereign_agents.real_world_view import render_real_world_report, render_real_world_round
 from sovereign_agents.recordings import (
     attempt_row,
     conditions_label,
@@ -88,7 +91,12 @@ from sovereign_agents.trace import (
     resolve_runs_dir,
     run_lock,
 )
-from sovereign_agents.versions import DEVELOPMENT_SCHEMA_VERSIONS, SUPPORTED_SCHEMA_VERSIONS
+from sovereign_agents.versions import (
+    DEVELOPMENT_SCHEMA_VERSIONS,
+    REAL_WORLD_SCHEMA_VERSIONS,
+    SUPPORTED_SCHEMA_VERSIONS,
+)
+from sovereign_agents.world_loader import WORLD_INPUTS_ENV, load_world_file
 
 st.set_page_config(page_title="Sovereign Agents", page_icon="⚡", layout="wide")
 st.markdown(APP_CSS, unsafe_allow_html=True)
@@ -114,6 +122,14 @@ class NonLiveRecording(ValueError):
 
 class LiveConfigurationError(ValueError):
     """The user explicitly requested live work without local credentials."""
+
+
+class WorldFileMissing(Exception):
+    """Version 11 is selected but no world-inputs file is named."""
+
+
+class WorldFileProblem(Exception):
+    """The named world-inputs file cannot be read or loaded; the message says why."""
 
 
 def load_live_environment(provider: str | None = None) -> None:
@@ -547,12 +563,58 @@ with st.sidebar:
                 8: "Current world (version 8)",
                 9: "Real-shaped world with storage limits (version 9)",
                 10: "Real-shaped world with commodity phases (version 10)",
+                11: "Real-data world from a world-inputs file (version 11)",
             }[value],
         )
+        world_file_text = ""
+        if world_version == REAL_WORLD_VERSION:
+            # Version 11 is built from one world-inputs file (Milestone 6 PR 7). Loading it
+            # is free; the file's notice and provisional count show before the paid action.
+            world_file_text = st.text_input(
+                "World-inputs file",
+                value=os.environ.get(WORLD_INPUTS_ENV, ""),
+                key="world_inputs_path",
+                help="Path to a world-inputs JSON file. Check one for free with "
+                "python -m sovereign_agents.world_loader FILE.",
+            ).strip()
         configuration_upload = st.file_uploader("Economic configuration JSON", type=["json"])
         event_seed_input = ""
         try:
-            if configuration_upload is not None:
+            if configuration_upload is None and world_version == REAL_WORLD_VERSION:
+                if not world_file_text:
+                    raise WorldFileMissing
+                world_path = Path(world_file_text).expanduser()
+                try:
+                    stat = world_path.stat()
+                except OSError as error:
+                    raise WorldFileProblem(
+                        f"Cannot read the world-inputs file {world_path}: "
+                        f"{error.strerror or error}."
+                    ) from None
+                # A rerun reuses the loaded file; a changed or replaced file loads again.
+                source_identity = f"world-inputs:{world_path.resolve()}:{stat.st_mtime_ns}:{stat.st_size}"
+                if st.session_state.get("config_preview_identity") != source_identity:
+                    try:
+                        loaded_world = load_world_file(world_path)
+                    except ValueError as error:
+                        raise WorldFileProblem(
+                            f"Cannot load the world-inputs file: {error}"
+                        ) from None
+                    st.session_state["config_preview_identity"] = source_identity
+                    st.session_state["config_preview_config"] = loaded_world.config
+                    st.session_state["world_inputs_loaded"] = loaded_world.as_dict()
+                selected_config = require_current_m4_config(
+                    st.session_state["config_preview_config"]
+                )
+                world_info = st.session_state["world_inputs_loaded"]
+                st.info(
+                    f"{world_info['notice']}  \n**{world_info['provisional_count']} provisional "
+                    f"values** in the file; {world_info['stand_ins']} stand-in(s) used; window "
+                    f"{world_info['window']} ({world_info['kind']}), {world_info['rounds']} rounds."
+                )
+                with st.expander("World-inputs file summary"):
+                    st.code("\n".join(world_info["summary"]), language=None)
+            elif configuration_upload is not None:
                 if configuration_upload.size > 1_000_000:
                     raise ValueError("Configuration exceeds the 1 MB import limit.")
                 uploaded_config_bytes = configuration_upload.getvalue()
@@ -588,21 +650,36 @@ with st.sidebar:
                         scenario=conditions, version=world_version
                     )
                 selected_config = st.session_state["config_preview_config"]
+        except WorldFileMissing:
+            settings_error = (
+                "Version 11 needs a world-inputs file. Enter its path under Advanced settings."
+            )
+        except WorldFileProblem as problem:
+            # The loader's own reason, such as the holdout guard's list of what is missing.
+            settings_error = str(problem)
         except (ValueError, TypeError, UnicodeError, KeyError):
             settings_error = (
                 "Invalid economic configuration. Check the JSON fields, resource grids and versions."
             )
         if selected_config is not None:
             identity = source_identity
-            rounds = int(
-                st.number_input(
-                    "Rounds",
-                    min_value=1,
-                    max_value=1000,
-                    value=selected_config.rounds,
-                    key=f"rounds:{identity}",
+            if isinstance(selected_config, RealWorldEpisodeConfig):
+                # One round per month of the file's window; stable conditions (ADR 0043).
+                st.caption(
+                    f"Rounds: {selected_config.rounds}, one per month of the window. "
+                    "Version 11 has no random events, so conditions are stable."
                 )
-            )
+                rounds = selected_config.rounds
+            else:
+                rounds = int(
+                    st.number_input(
+                        "Rounds",
+                        min_value=1,
+                        max_value=1000,
+                        value=selected_config.rounds,
+                        key=f"rounds:{identity}",
+                    )
+                )
             seed_text = st.text_input(
                 "Turn-order seed", value=str(selected_config.seed), key=f"seed:{identity}"
             )
@@ -670,6 +747,8 @@ with st.sidebar:
                         event_count_range=(min_events, max_events),
                     )
                     selected_config = replace(selected_config, event_seed_reuse=bool(event_seed_input.strip()))
+                elif isinstance(selected_config, RealWorldEpisodeConfig):
+                    selected_config = replace(selected_config, seed=int(seed_text))
                 else:
                     selected_config = replace(selected_config, rounds=rounds, seed=int(seed_text))
             except ValueError:
@@ -978,6 +1057,8 @@ if watch.open:
             if event_rounds:
                 st.caption("◆ Conditions changed in that round.")
             render_round_stage(snapshot, selected_round)
+            if snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS:
+                render_real_world_round(snapshot, selected_round)
             section("Look inside a turn")
             turns = round_turns(snapshot, selected_round)
             selected_actor = st.radio(
@@ -996,7 +1077,11 @@ if results.open:
     with results:
         render_results(snapshot)
 
-if report.open:
+if report.open and snapshot.get("schema_version") in REAL_WORLD_SCHEMA_VERSIONS:
+    with report:
+        # Version 11 has its own report, built from the recording alone (no request).
+        render_real_world_report(snapshot)
+elif report.open:
     with report:
         report_source: bytes | None = None
         if snapshot["source_mode"] == "live":

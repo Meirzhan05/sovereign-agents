@@ -1500,13 +1500,12 @@ def config_from_dict(value: dict[str, Any]) -> EpisodeConfig | M1EpisodeConfig:
 
 # Configuration versions the dashboard and CLI offer for a new run; version 8
 # stays the default. Version 10 (ADR 0040) is selectable; the owner decides its
-# default status after test-world runs.
-NEW_RUN_CONFIG_VERSIONS = (8, 9, 10)
+# default status after test-world runs. Version 11 (ADRs 0041-0045, Milestone 6
+# PR 7) is offered only as a run built from a world-inputs file
+# (``world_loader.load_world_file``); its synthetic test world stays engine-only.
+NEW_RUN_CONFIG_VERSIONS = (8, 9, 10, REAL_WORLD_VERSION)
 DEFAULT_NEW_RUN_CONFIG_VERSION = 8
-# Version 11 (ADRs 0041-0045, Milestone 6) is built by ``current_m4_config``
-# for the engine and its tests only. The dashboard and CLI offer it once its
-# world-inputs file, replay views and holdout guard exist (Milestone 6 PR 6).
-ENGINE_CONFIG_VERSIONS = (*NEW_RUN_CONFIG_VERSIONS, REAL_WORLD_VERSION)
+ENGINE_CONFIG_VERSIONS = NEW_RUN_CONFIG_VERSIONS
 
 
 def preset_config(
@@ -1585,7 +1584,14 @@ def require_current_m4_config(value: EpisodeConfig | M1EpisodeConfig) -> M4FullN
     if (not isinstance(value, M4FullNotebookEpisodeConfig)
             or value.as_dict().get("version") not in NEW_RUN_CONFIG_VERSIONS):
         raise ValueError(
-            "new runs require a full current M4 configuration (version 8, or the selectable version 9 or 10)"
+            "new runs require a full current M4 configuration (version 8, or the selectable "
+            "version 9, 10 or 11)"
+        )
+    if (isinstance(value, RealWorldEpisodeConfig)
+            and value.world_source != WORLD_SOURCE_INPUTS):
+        raise ValueError(
+            "a new version 11 run is built from a world-inputs file; its synthetic test world "
+            "is for the engine's tests only"
         )
     return value
 

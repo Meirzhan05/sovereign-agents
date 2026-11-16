@@ -231,7 +231,9 @@ Rules, columns and the snapshot layout: `tradeflows/README.md`. Sources and gaps
 New runs use full M4 configuration version 8 by default. Choose **Changing** or
 **Stable** under **Conditions**, or upload a complete current M4 JSON
 configuration. Versions 9 and 10 (below) are selectable under **Advanced settings →
-World** or with `--config-version 9` or `10`; making either the default is an owner decision. There is no milestone preset selector. The [M1](examples/m1-default.json),
+World** or with `--config-version 9` or `10`; making either the default is an owner decision.
+Version 11, the real-data world, is selectable the same way but needs a world-inputs
+file (see "Version 11" below). There is no milestone preset selector. The [M1](examples/m1-default.json),
 [M2](examples/m2-default.json) and [M3](examples/m3-default.json) examples are
 historical reference configurations. Earlier recordings are replayed or resumed
 under their original rules.
@@ -250,8 +252,9 @@ explicitly recorded sink). There is no outside market, borrowing or credit incom
 These are synthetic rules and profiles, not calibrated country statistics.
 
 The CLI uses `--conditions stable|changing`, defaulting to `changing`, and
-`--config-version 8|9|10`, defaulting to 8, or `--config` with a full current M4
-configuration (version 8, 9 or 10). Explicit `--rounds` and `--seed`
+`--config-version 8|9|10|11`, defaulting to 8, or `--config` with a full current M4
+configuration (version 8, 9 or 10, or a version 11 configuration written from a
+world-inputs file). Explicit `--rounds` and `--seed`
 override a new configuration; omitted flags preserve imported values. Replay and
 resume use their recorded configuration and reject new-run overrides. Configuration
 errors fail before provider setup. The offer menu permits at most 64 offers before
@@ -423,6 +426,51 @@ uv run python -m sovereign_agents --config-version 10 --conditions stable --roun
 
 A version 10 run sends about four times as many requests per round as version
 9 and its recordings are correspondingly larger (see `STATUS.md`).
+
+### Version 11: the real-data world (ADRs 0041–0045)
+
+Version 11 trades crude oil, LNG, pipeline gas, soybeans and wheat in real units at
+five price points around the previous month's world price, adds a passive world
+market with an access table, takes each month's needs and exportable supply from
+published series, shows public event texts and applies storage capacities. A new
+run is built from one **world-inputs file**; it has one round per month of the
+file's window and no random events. Check a file for free first:
+
+```bash
+uv run python -m sovereign_agents.world_loader FILE
+```
+
+Then start a run (the paid opt-in is `--allow-paid`; the file can also be named by
+`SOVEREIGN_WORLD_INPUTS` with `--config-version 11`):
+
+```bash
+uv run python -m sovereign_agents --world-inputs FILE --allow-paid
+```
+
+The CLI prints the file's summary, the data notice the countries see and the
+number of provisional values before any credential check or request. In the
+dashboard choose **Advanced settings → World → Real-data world from a world-inputs
+file (version 11)** and enter the file's path (default: `SOVEREIGN_WORLD_INPUTS`);
+the notice and the provisional count appear before **Initialize new run**, which
+stays the paid opt-in. A holdout window is refused while any value is provisional,
+any stand-in is used, the gas factor is provisional or its event texts are not
+frozen; the refusal names the reasons. `--rounds` and changing conditions do not
+apply.
+
+Replay shows each round in real units: the band's price points, the commodity
+phases, the world-market step, the access rules in force with the duties paid,
+needs, storage capacities and discarded stock. The **Report** tab shows the
+version 11 report instead of the AI-written report: selection gaps per commodity
+in $ million, the unit-free pooled share, needs met, world-market purchases, sales
+and duties, bilateral trades and storage discards, with Markdown and JSON
+downloads. It is built from the recording alone and never pooled with earlier
+versions. From the command line:
+
+```bash
+uv run python -m sovereign_agents.report_v11 TRACE --markdown report.md
+```
+
+`--replay` of a version 11 recording also prints this report.
 
 Recorded viewing, replay and resume preserve their declared version, including v1–M3 and M4 versions 5–7.
 Versions 5–7 never acquire round-end feedback during replay or resume.

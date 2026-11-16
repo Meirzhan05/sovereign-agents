@@ -17,6 +17,7 @@ from .budget import ZERO_COST_LEDGER_NAME, open_application_ledger, open_zero_co
 from .config import (
     DEFAULT_NEW_RUN_CONFIG_VERSION,
     NEW_RUN_CONFIG_VERSIONS,
+    REAL_WORLD_VERSION,
     M4FullNotebookEpisodeConfig,
     current_m4_config,
     load_config,
@@ -41,7 +42,12 @@ from .trace import (
     resolve_runs_dir,
     run_lock,
 )
-from .versions import NEGOTIATION_SCHEMA_VERSIONS, ROUND_FEEDBACK_SCHEMA_VERSIONS
+from .versions import (
+    NEGOTIATION_SCHEMA_VERSIONS,
+    REAL_WORLD_SCHEMA_VERSIONS,
+    ROUND_FEEDBACK_SCHEMA_VERSIONS,
+)
+from .world_loader import WORLD_INPUTS_ENV, load_world_file
 
 
 def _feedback_progress(snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -93,6 +99,15 @@ def _negotiation_details(snapshot: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _real_world_report(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Version 11's own report (ADR 0041 Decision 6), never pooled with earlier versions."""
+    if snapshot.get("schema_version") not in REAL_WORLD_SCHEMA_VERSIONS:
+        return {}
+    from .report_v11 import build_real_world_report
+
+    return {"real_world_report": build_real_world_report(snapshot)}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Synthetic sovereign-country trading demo")
     parser.add_argument(
@@ -123,7 +138,16 @@ def main() -> int:
         help=(
             "Configuration version for a new run (default: "
             f"{DEFAULT_NEW_RUN_CONFIG_VERSION}); 9 is the real-shaped world with storage capacity; "
-            "10 adds commodity phases (ADR 0040)"
+            "10 adds commodity phases (ADR 0040); 11 is the real-data world built from a "
+            "world-inputs file (ADRs 0041-0045)"
+        ),
+    )
+    parser.add_argument(
+        "--world-inputs", type=Path, default=None,
+        help=(
+            "World-inputs file for a version 11 run (implies --config-version 11; default: "
+            f"${WORLD_INPUTS_ENV}). Check a file for free with "
+            "python -m sovereign_agents.world_loader FILE"
         ),
     )
     recorded = parser.add_mutually_exclusive_group()
@@ -139,6 +163,7 @@ def main() -> int:
         or args.seed is not None
         or args.event_seed is not None
         or args.config_version is not None
+        or args.world_inputs is not None
     ):
         parser.error("Replay and resume use the recorded configuration; overrides are not allowed.")
     if args.replay and (args.provider is not None or args.allow_local_model):
@@ -167,6 +192,7 @@ def main() -> int:
                     "metrics": replay_snapshot["metrics"],
                     **_negotiation_details(replay_snapshot),
                     **_feedback_progress(replay_snapshot),
+                    **_real_world_report(replay_snapshot),
                 },
                 indent=2,
             )
@@ -174,18 +200,48 @@ def main() -> int:
         return 0
     config: M4FullNotebookEpisodeConfig | None = None
     if not args.resume:
-        try:
-            if args.config and args.config_version is not None:
-                parser.error("--config-version applies to new runs without --config; "
-                             "a scenario file records its own version.")
-            config = (
-                require_current_m4_config(load_config(args.config))
-                if args.config
-                else current_m4_config(
-                    scenario=args.conditions or "changing",
-                    version=args.config_version or DEFAULT_NEW_RUN_CONFIG_VERSION,
-                )
+        version = args.config_version
+        if args.world_inputs is not None:
+            if version not in (None, REAL_WORLD_VERSION):
+                parser.error("--world-inputs builds a version 11 run; it does not apply to "
+                             f"version {version}.")
+            version = REAL_WORLD_VERSION
+        if args.config and (version is not None):
+            parser.error("--config-version and --world-inputs apply to new runs without --config; "
+                         "a scenario file records its own version.")
+        if version == REAL_WORLD_VERSION:
+            # Version 11 follows its file's window: one round per month, stable conditions
+            # (no random events, ADR 0043).
+            if args.conditions == "changing" or args.event_seed is not None:
+                parser.error("Version 11 has no random events (ADR 0043): changing conditions "
+                             "and --event-seed do not apply.")
+            if args.rounds is not None:
+                parser.error("A version 11 run has one round per month of its world-inputs "
+                             "window; --rounds does not apply.")
+            world_file = args.world_inputs or (
+                Path(os.environ[WORLD_INPUTS_ENV]) if os.environ.get(WORLD_INPUTS_ENV) else None
             )
+            if world_file is None:
+                parser.error(f"A version 11 run needs a world-inputs file: --world-inputs FILE "
+                             f"or {WORLD_INPUTS_ENV}.")
+            try:
+                loaded = load_world_file(world_file, seed=42 if args.seed is None else args.seed)
+            except ValueError as error:
+                parser.error(f"Cannot load the world-inputs file {world_file}: {error}")
+            # Shown before any credential check or request, so the file's notice and its
+            # provisional count are read before anything is spent.
+            print(json.dumps({"world_inputs": loaded.as_dict()}, indent=2), flush=True)
+            config = require_current_m4_config(loaded.config)
+        try:
+            if config is None:
+                config = (
+                    require_current_m4_config(load_config(args.config))
+                    if args.config
+                    else current_m4_config(
+                        scenario=args.conditions or "changing",
+                        version=version or DEFAULT_NEW_RUN_CONFIG_VERSION,
+                    )
+                )
             overrides = {
                 name: value
                 for name, value in (("rounds", args.rounds), ("seed", args.seed))
@@ -201,7 +257,7 @@ def main() -> int:
         except (ValueError, TypeError, OSError) as error:
             parser.error(
                 f"Invalid configuration: {error}. New runs require a current "
-                "configuration (version 8), or the selectable version 9; check the scenario JSON "
+                "configuration (version 8), or the selectable version 9, 10 or 11; check the scenario JSON "
                 "and economic rules."
             )
     if retained is not None:

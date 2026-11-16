@@ -18,6 +18,10 @@ def requires_trade_message(*, stage: str, result: dict[str, Any], observation: d
     if not isinstance(result, dict) or not isinstance(observation, dict):
         raise ValueError("trade negotiation result is not an object")
     if stage == "select":
+        if "action_id" not in result and "action" in result:
+            # Version 11 (ADR 0041) selects OFFER with its terms, or HOLD; there is no
+            # investment, so every offer is a trade that carries a message.
+            return result["action"] != "HOLD"
         action = result.get("action_id")
         if action == "HOLD":
             return False
