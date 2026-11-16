@@ -2359,7 +2359,10 @@ class EpisodeController:
                 try:
                     priced = validate_orders(result.data, bands, terms, bounds, credits)
                 except ValueError as error:
-                    raise ModelFailure(f"Market reply is not settleable: {error}") from None
+                    raise ModelFailure(
+                        f"Market reply is not settleable: {error}",
+                        repair_hint=getattr(error, "repair_hint", None),
+                    ) from None
                 return priced, result.data["explanation"]
 
             _result, (priced, explanation) = self._validated_stage(

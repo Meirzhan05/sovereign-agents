@@ -70,7 +70,19 @@ def validate_notebook(
         or any(not isinstance(ref, str) or ref not in observable_ids for ref in refs)
         or len(refs) != len(set(refs))
     ):
-        raise ModelFailure("Notebook references must identify observable evidence.", invalid_output=True)
+        # The message is the recorded text (replay compares it); the hint names the
+        # problem. xgrammar rejects ``uniqueItems``, and Olmo 3 7B repeated a duplicate
+        # reference through a repair that only restated the message.
+        repeated = sorted({ref for ref in refs if isinstance(ref, str) and refs.count(ref) > 1}) \
+            if isinstance(refs, list) else []
+        raise ModelFailure(
+            "Notebook references must identify observable evidence.",
+            invalid_output=True,
+            repair_hint=(
+                "List each evidence reference at most once. Repeated: " + ", ".join(repeated)
+                if repeated else None
+            ),
+        )
     return deepcopy(value)
 
 

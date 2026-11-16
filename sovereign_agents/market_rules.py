@@ -384,8 +384,27 @@ def validate_orders(
                            "volume": volume, "unit_price": own.sell_cents, "payment": receipt,
                            "duty": 0})
     if spent > credits:
-        raise ValueError("market purchases together exceed the credits held before the step")
+        raise MarketCostError(spent, credits)
     return priced
+
+
+class MarketCostError(ValueError):
+    """All purchases together cost more than the credits held before the step.
+
+    The message stays the recorded text (replay re-runs this check and compares);
+    ``repair_hint`` names the amounts in million US dollars (money is stored in
+    thousand US dollars). A schema cannot express this joint limit, and Olmo 3 7B
+    repeated it through a repair that only restated the message.
+    """
+
+    def __init__(self, spent: int, credits: int) -> None:
+        super().__init__("market purchases together exceed the credits held before the step")
+        self.repair_hint = (
+            "Your market purchases together cost "
+            f"{Decimal(spent) / 1000:.3f} million US dollars, but you hold "
+            f"{Decimal(credits) / 1000:.3f} million US dollars. Buy fewer steps so the "
+            "total fits."
+        )
 
 
 def settle_orders(state: dict[str, Any], orders: Iterable[Mapping[str, Any]]) -> dict[str, int]:

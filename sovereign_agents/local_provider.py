@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from dataclasses import replace
 from typing import Any
 
 from .contracts import ModelFailure, ModelResult, Usage
@@ -63,7 +64,7 @@ LOCAL_PROMPT_CHARS_PER_TOKEN = 3
 LOCAL_MIN_OUTPUT_TOKENS = 512
 # Names the rules in ``_local_schema``; recorded with every dispatch so a
 # trace says which constraints the server enforced. Change it with the rules.
-LOCAL_SCHEMA_VERSION = "local-schema-2"
+LOCAL_SCHEMA_VERSION = "local-schema-3"
 LOCAL_SCHEMA_RULES = (
     "free-text strings capped by maxLength",
     "counter_id only with COUNTER, decision generated first",
@@ -212,31 +213,52 @@ def _tie_message_to_action(
     spoken = {**properties["message"], "type": "string", "minLength": 1}
     if stage == "respond":
         return {**schema, "properties": {**properties, "message": spoken}}
-    action = properties.get("action_id")
+    # Versions 1-10 name the choice ``action_id``; version 11 (ADR 0041) names it
+    # ``action`` (OFFER or HOLD). The first live version 11 run on Olmo stopped at a
+    # HOLD with a message because only ``action_id`` was tied to the message.
+    key = "action_id" if "action_id" in properties else "action"
+    action = properties.get(key)
     if stage != "select" or not isinstance(action, dict) or not isinstance(action.get("enum"), list):
         return schema
 
     def speaks(action_id: Any) -> bool:
         try:
             return requires_trade_message(
-                stage=stage, result={"action_id": action_id}, observation=observation
+                stage=stage, result={key: action_id}, observation=observation
             )
         except ValueError:
             return True
 
     silent_ids = [value for value in action["enum"] if not speaks(value)]
     trade_ids = [value for value in action["enum"] if speaks(value)]
+    # Version 11 also requires HOLD to leave the offer terms null and OFFER to fill
+    # them; Olmo filled them with HOLD and repeated it through its repair.
+    hold_terms: dict[str, Any] = {}
+    offer_terms: dict[str, Any] = {}
+    if key == "action":
+        for factor in ("partner", "direction", "size", "price_point"):
+            spec = properties.get(factor)
+            if not isinstance(spec, dict) or not isinstance(spec.get("enum"), list):
+                continue
+            hold_terms[factor] = {"type": "null"}
+            offer_terms[factor] = {
+                "type": "string",
+                "enum": [value for value in spec["enum"] if value is not None],
+            }
     variants = []
     if silent_ids:
         variants.append(
             {
-                "action_id": {"type": "string", "enum": silent_ids},
+                key: {"type": "string", "enum": silent_ids},
+                **hold_terms,
                 "message": {"type": "string", "maxLength": 0},
             }
         )
     if trade_ids:
-        variants.append({"action_id": {"type": "string", "enum": trade_ids}, "message": spoken})
-    return _split_shapes(schema, ("action_id",), variants)
+        variants.append(
+            {key: {"type": "string", "enum": trade_ids}, **offer_terms, "message": spoken}
+        )
+    return _split_shapes(schema, (key,), variants)
 
 
 def _limit_evidence_refs(schema: dict[str, Any], observation: dict[str, Any]) -> dict[str, Any]:
@@ -258,11 +280,41 @@ def _limit_evidence_refs(schema: dict[str, Any], observation: dict[str, Any]) ->
         or not all(isinstance(value, str) for value in allowed)
     ):
         return schema
-    if not allowed:
+    ids = list(dict.fromkeys(allowed))
+    if not ids:
         limited = {**refs, "maxItems": 0}
+    elif len(ids) <= _MAX_EVIDENCE_REFS:
+        # One yes/no field per allowed reference, so no reference can repeat: xgrammar
+        # rejects ``uniqueItems``, and Olmo 3 7B repeated references through two
+        # repairs (live version 11 run, November 16, 2026). ``_refs_from_flags``
+        # turns the answer back into the engine's list.
+        limited = {
+            "type": "object",
+            "properties": {ref: {"type": "boolean"} for ref in ids},
+            "required": ids,
+            "additionalProperties": False,
+        }
     else:
-        limited = {**refs, "items": {"type": "string", "enum": list(dict.fromkeys(allowed))}}
+        limited = {**refs, "items": {"type": "string", "enum": ids}}
     return {**schema, "properties": {**properties, "evidence_refs": limited}}
+
+
+_MAX_EVIDENCE_REFS = 12  # notebooks.validate_notebook's limit
+
+
+def _refs_from_flags(result: ModelResult, stage: str, observation: dict[str, Any]) -> ModelResult:
+    """The engine's ``evidence_refs`` list from the yes/no form of ``_limit_evidence_refs``.
+
+    The references marked true, in the observation's order; the raw text keeps the
+    model's own answer. Any other shape is returned unchanged for the engine to judge.
+    """
+    data = result.data
+    flags = data.get("evidence_refs") if isinstance(data, dict) else None
+    allowed = observation.get("observable_evidence_ids")
+    if stage != "revise_notebook" or not isinstance(flags, dict) or not isinstance(allowed, list):
+        return result
+    refs = [ref for ref in dict.fromkeys(allowed) if flags.get(ref) is True]
+    return replace(result, data={**data, "evidence_refs": refs})
 
 
 def _local_schema(
@@ -704,7 +756,7 @@ class LocalChatAdapter(OpenAIAdapter):
                 "Local model returned no structured response", usage=usage, model=response_model
             )
 
-        return self._structured_result(
+        result = self._structured_result(
             text,
             usage,
             response_model,
@@ -715,6 +767,7 @@ class LocalChatAdapter(OpenAIAdapter):
             text_parts=1,
             non_object_repair_hint=_FORMAT_REPAIR_HINT,
         )
+        return _refs_from_flags(result, stage_name, observation)
 
 
 def recorded_provider(snapshot: Any) -> str | None:

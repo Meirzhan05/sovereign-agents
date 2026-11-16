@@ -1461,7 +1461,47 @@ PIPELINE_SPREAD_SOURCE = (
 )
 
 
+# Owner decision, November 16, 2026 (option 1 of the source note
+# docs/research/m6-sources-2026-11-15/pipeline-gas-spread.md): with no usable Comtrade
+# pair, pipeline gas takes an engineering estimate, a recorded deviation from ADR 0042
+# Decision 2's CIF/FOB rule.
+PIPELINE_ENGINEERING_RATE = Decimal("0.02")  # half-margin per 1,000 km
+PIPELINE_ENGINEERING_KM = 1833  # Turkmen-Uzbek border to Khorgos (China's border)
+PIPELINE_ENGINEERING_SOURCE = (
+    "engineering estimate (owner decision, November 16, 2026; a recorded deviation from "
+    "ADR 0042 Decision 2): Kaufmann and Feizlmayr (ILF Consulting), Oil & Gas Journal, "
+    "March 8, 2004, Turkmenistan-Shanghai pipeline transport cost $1.43/MMBtu over "
+    "6,300 km, about 4% of a $5.75/MMBtu border price per 1,000 km, so a 2% half-margin "
+    "per 1,000 km; times the 1,833 km of the Central Asia-China pipeline from the "
+    "Turkmen-Uzbek border to Khorgos (Global Energy Monitor, Central Asia-China Gas "
+    "Pipeline). Russia's pipeline gas is priced at the Chinese border, so this is an "
+    "upper reading for that route. Notes: docs/research/m6-sources-2026-11-15/"
+    "band-delta.md item 3 and pipeline-gas-spread.md"
+)
+
+
+def _pipeline_engineering_cell(trade_check: dict[str, Any]) -> dict[str, Any]:
+    tau = _round(float(PIPELINE_ENGINEERING_RATE * PIPELINE_ENGINEERING_KM / 1000))
+    return cell(
+        tau, "share of W", ESTIMATED, PIPELINE_ENGINEERING_SOURCE,
+        rate_per_1000_km=str(PIPELINE_ENGINEERING_RATE), route_km=PIPELINE_ENGINEERING_KM,
+        # Kept for the record under ``trade_label``: a nested ``label`` of "provisional"
+        # would count as an open value.
+        trade_data_check={
+            **{k: v for k, v in trade_check.items() if k != "label"},
+            "trade_label": trade_check["label"],
+        },
+    )  # fmt: skip
+
+
 def _pipeline_spread_cell(result: pipeline_spread.Result) -> dict[str, Any]:
+    trade = _pipeline_trade_cell(result)
+    if trade["label"] == PROVISIONAL:
+        return _pipeline_engineering_cell(trade)
+    return trade
+
+
+def _pipeline_trade_cell(result: pipeline_spread.Result) -> dict[str, Any]:
     ratios = [{k: r[k] for k in ("partner", "year", "ratio")} for r in result.partner_years]
     extra: dict[str, Any] = {"partner_years": result.partner_years, "excluded": result.excluded}
     if not ratios:

@@ -82,3 +82,21 @@ A positive τ needs a measured China-side quantity. Options, none built: China C
 own monthly releases (quantity in kg and value by origin) against the partners' national
 statistics; or the engineering estimate in `band-delta.md` item 3 (about 2% per
 1,000 km, provisional). This is an owner decision.
+
+## Owner decision, November 16, 2026: the engineering estimate
+
+The owner chose the engineering estimate (option 1 of the discussion on November 16). When
+the trade data gives no positive τ, the build now uses τ = 2% per 1,000 km × 1,833 km =
+**0.03666**, labeled `estimated`. This is a recorded deviation from ADR 0042 Decision 2's
+CIF/FOB rule.
+
+- **Rate:** Kaufmann and Feizlmayr (ILF Consulting), Oil & Gas Journal, March 8, 2004:
+  $1.43/MMBtu over 6,300 km, about 4% of a $5.75/MMBtu border price per 1,000 km, so a 2%
+  half-margin per 1,000 km (`band-delta.md`, item 3).
+- **Distance:** 1,833 km, the Central Asia–China pipeline from the Turkmen–Uzbek border to
+  Khorgos. Secondary sources (Global Energy Monitor and others); no primary CNPC page was found.
+- **Limit:** Russia's pipeline gas is priced at the Chinese border, so for that route this
+  is an upper reading.
+- The Comtrade result (−0.12275) is kept in the cell as `trade_data_check`.
+- A search on November 16 for a pre-2022 source with both prices found none (Caspian
+  Barrel, Trend/Xinhua, Jamestown, OIES NG 155, S&P Global Platts were checked).

@@ -53,7 +53,7 @@ from tradeflows.events import EVENTS_FILE, Event, load_events, table_identity
 from tradeflows.snapshot import sha256_hex
 
 EVENT_TEXTS_FILE = Path(__file__).with_name("holdout_event_texts.json")
-FILE_VERSION = "holdout-event-texts-4"
+FILE_VERSION = "holdout-event-texts-5"
 # ADR 0043 Decision 6 and ADR 0044 Decision 6: the development window's dated rows get
 # texts with the same template and checks, in their own file. Its events are listed in
 # the file itself (the holdout event table covers 2025-2026 only).
@@ -93,6 +93,9 @@ MEASURES: dict[str, str] = {
     "blockade": "a blockade",
     "shipping disruption": "a shipping disruption",
     "membership change": "a membership change",
+    # Added November 16, 2026 for S1: NSPM-2 directs a policy and lists no sanctions,
+    # so "sanctions package" overstated it (owner-authorized check of the texts).
+    "policy directive": "a policy directive",
 }
 VERBS = ("announced", "reported")
 # A quote may be missing only for these reasons; any other needs an owner decision,

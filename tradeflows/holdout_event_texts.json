@@ -1,7 +1,7 @@
 {
- "file_version": "holdout-event-texts-4",
- "status": "Draft, not frozen. No second reader: the owner decided on November 12, 2026 that the texts need no second reader's check (stage-2 decision A6); the file is frozen by the owner (holdout plan 3.7; Section 7, TM6, stage 2).",
- "written": "2026-11-07; reworked 2026-11-08 to ADR 0044's accepted template; H2 rewritten 2026-11-08 from its April page (owner decision on H2's month); owner's stage-2 decisions applied 2026-11-10 (six quote deviations accepted, H1 v2's and H4's same-day effects dropped)",
+ "file_version": "holdout-event-texts-5",
+ "status": "Frozen November 16, 2026 by the owner, on Claude's check of every text at the owner's request (no second reader, stage-2 decision A6). Holdout plan 3.7; Section 7, TM6, stage 2. Not to be changed after this.",
+ "written": "2026-11-07; reworked 2026-11-08 to ADR 0044's accepted template; H2 rewritten 2026-11-08 from its April page (owner decision on H2's month); owner's stage-2 decisions applied 2026-11-10 (six quote deviations accepted, H1 v2's and H4's same-day effects dropped); checked and frozen 2026-11-16 (S1, T6, R6 and O2 corrected; measure type 'policy directive' added for S1)",
  "event_table": {
   "table_version": "holdout-events-7",
   "sha256": "1a27cb81367f96594bf01e30ae9a064d25d7d2cdf7840721eeccc184273f9775"
@@ -27,7 +27,12 @@
   "excerpts",
   "reader_notes"
  ],
- "frozen": null,
+ "frozen": {
+  "date": "2026-11-16",
+  "by": "Meirzhan Saparov (owner)",
+  "authorized": "owner, in chat, November 16, 2026",
+  "checked_by": "Claude (an AI reviewer read every text against its stored excerpts; validator clean; every text at most 60 words; no part dated after its shown_from month)"
+ },
  "deviations_pending": [],
  "deviations_accepted": [
   "T2 v1: owner-accepted: the only sentence of the order that states the measure (section 2, the amendment of Executive Order 14195) contains double quotation marks around both rates and is too long to fit within 60 words with the needed fields; the page's other sentences are background, a finding on the drug crisis, or general provisions, none of which states the measure",
@@ -448,7 +453,7 @@
    "event_id": "T6",
    "version": 1,
    "shown_from": "2025-11",
-   "text": "November 1, 2025, White House reported a purchase commitment on soybeans (China: at least 12 million tons by end-2025, 25 million yearly 2026-2028). November 4, 2025, White House announced a tariff reduction (fentanyl duty to 10 percent). November 5, 2025, China's Ministry of Finance announced a tariff reduction (Notice No. 2 tariffs on US goods stopped), effective November 10, 2025.",
+   "text": "November 1, 2025, White House reported a purchase commitment on soybeans (China: at least 12 Mt in November-December 2025, 25 Mt yearly 2026-2028). November 4, 2025, White House announced a tariff reduction (fentanyl duty to 10 percent). November 5, 2025, China's Ministry of Finance announced a tariff reduction (Notice No. 2 tariffs on US goods stopped), effective November 10, 2025.",
    "one_line": "November 1, 2025: White House, a purchase commitment on soybeans. November 4, 2025: White House, a tariff reduction. November 5, 2025: China's Ministry of Finance, a tariff reduction.",
    "parts": [
     {
@@ -461,7 +466,7 @@
      "commodities": [
       "soybeans"
      ],
-     "terms": "China: at least 12 million tons by end-2025, 25 million yearly 2026-2028",
+     "terms": "China: at least 12 Mt in November-December 2025, 25 Mt yearly 2026-2028",
      "effective": null
     },
     {
@@ -831,8 +836,8 @@
    "event_id": "S1",
    "version": 1,
    "shown_from": "2025-02",
-   "text": "February 4, 2025, White House announced a sanctions package on oil (NSPM-2; drive Iran’s oil exports to zero, including crude to China; impound Iranian oil cargoes). \"It is therefore in the national interest to impose maximum pressure on the Iranian regime to end its nuclear threat, curtail its ballistic missile program, and stop its support for terrorist groups.\"",
-   "one_line": "February 4, 2025: White House, a sanctions package on oil.",
+   "text": "February 4, 2025, White House announced a policy directive on oil (NSPM-2; drive Iran’s oil exports to zero, including crude to China; impound illicit Iranian oil cargoes). \"It is therefore in the national interest to impose maximum pressure on the Iranian regime to end its nuclear threat, curtail its ballistic missile program, and stop its support for terrorist groups.\"",
+   "one_line": "February 4, 2025: White House, a policy directive on oil.",
    "parts": [
     {
      "page_key": "S1_0",
@@ -840,11 +845,11 @@
      "source": "White House",
      "actor": "",
      "verb": "announced",
-     "measure": "sanctions package",
+     "measure": "policy directive",
      "commodities": [
       "oil"
      ],
-     "terms": "NSPM-2; drive Iran’s oil exports to zero, including crude to China; impound Iranian oil cargoes",
+     "terms": "NSPM-2; drive Iran’s oil exports to zero, including crude to China; impound illicit Iranian oil cargoes",
      "effective": null
     }
    ],
@@ -1671,7 +1676,7 @@
    "event_id": "R6",
    "version": 1,
    "shown_from": "2025-10",
-   "text": "October 22, 2025, US Treasury: OFAC announced a sanction designation on oil (a number of Russia-based Rosneft and Lukoil subsidiaries, including oil refineries; certain transactions with those designated may risk secondary sanctions on foreign financial institutions). \"Rosneft and Lukoil are being designated pursuant to E.O. 14024 for operating or having operated in the energy sector of the Russian Federation economy.\"",
+   "text": "October 22, 2025, US Treasury: OFAC announced a sanction designation on oil (a number of Russia-based Rosneft and Lukoil subsidiaries, including a refinery; certain transactions with those designated may risk secondary sanctions on foreign financial institutions). \"Rosneft and Lukoil are being designated pursuant to E.O. 14024 for operating or having operated in the energy sector of the Russian Federation economy.\"",
    "one_line": "October 22, 2025: OFAC, a sanction designation on oil.",
    "parts": [
     {
@@ -1684,7 +1689,7 @@
      "commodities": [
       "oil"
      ],
-     "terms": "a number of Russia-based Rosneft and Lukoil subsidiaries, including oil refineries; certain transactions with those designated may risk secondary sanctions on foreign financial institutions",
+     "terms": "a number of Russia-based Rosneft and Lukoil subsidiaries, including a refinery; certain transactions with those designated may risk secondary sanctions on foreign financial institutions",
      "effective": null
     }
    ],
@@ -2147,7 +2152,7 @@
    "event_id": "O2",
    "version": 1,
    "shown_from": "2025-08",
-   "text": "August 12, 2025, US Energy Information Administration reported a production decision (by OPEC+ members on August 3; 2.2 million barrels per day of cuts announced in November 2023, initially scheduled to be fully unwound by September 2026, to be fully unwound by September of this year). \"On August 3, OPEC+ members again agreed to accelerate their scheduled production increases.\"",
+   "text": "August 12, 2025, US Energy Information Administration reported a production decision (by OPEC+ members on August 3; 2.2 million barrels per day of cuts announced in November 2023, initially scheduled to be fully unwound by September 2026, to be fully unwound by September 2025). \"On August 3, OPEC+ members again agreed to accelerate their scheduled production increases.\"",
    "one_line": "August 12, 2025: US Energy Information Administration, a production decision.",
    "parts": [
     {
@@ -2158,7 +2163,7 @@
      "verb": "reported",
      "measure": "production decision",
      "commodities": [],
-     "terms": "by OPEC+ members on August 3; 2.2 million barrels per day of cuts announced in November 2023, initially scheduled to be fully unwound by September 2026, to be fully unwound by September of this year",
+     "terms": "by OPEC+ members on August 3; 2.2 million barrels per day of cuts announced in November 2023, initially scheduled to be fully unwound by September 2026, to be fully unwound by September 2025",
      "effective": null
     }
    ],
@@ -2646,5 +2651,14 @@
    ],
    "reader_notes": "No quote, accepted by the owner without a quote, November 10, 2026. The truce agreement and its date are left out (another event), and the hostilities are not called renewed. Kept the page's 'Tuesday' and 'Thursday' rather than converting them to dates (the page is dated Thursday). Commodities left empty: oil and gas are named only in a price sentence and a background sentence. Left out: the oil price, the stranded and evacuated seafarer counts, casualties, the share of world oil and gas and the ships-per-day figure, the IMO advice to avoid transit, the IMO Council statements, and the memorandum's terms. Owner, November 10, 2026 (decision A4): the same-day effect, that the hostilities 'brought shipping to a near-standstill in the Strait of Hormuz on Thursday', is dropped. The terms keep two facts the page states: the strikes on Tuesday, and hostilities between the United States and Iran ('reportedly' in the page). The place and the day in that sentence belong to the standstill, so neither is attached to the hostilities, and the strikes are not said to be part of them. The second reader should check this wording against the page."
   }
+ ],
+ "freeze_review": [
+  "S1 v1: corrected. NSPM-2 directs a policy and lists no sanctions: measure 'sanctions package' -> 'policy directive'; 'illicit' restored before 'Iranian oil cargoes', as on the page.",
+  "T6 v1: corrected. 'at least 12 million tons by end-2025' -> 'at least 12 Mt in November-December 2025' and '25 Mt yearly' (the page: metric tons, during the last two months of 2025).",
+  "R6 v1: corrected. 'including oil refineries' -> 'including a refinery' (the excerpt names one refinery).",
+  "O2 v1: corrected. 'by September of this year' -> 'by September 2025'.",
+  "R4 v1 and H3 v1: kept. Their quotes carry the source's own wording ('critical', 'historic breakthrough'); the template allows a quoted sentence, attributed to its page, and the rest of each text is neutral.",
+  "R2 v1, R9 v1, T6 v1 (the fentanyl label), T8 v1 ('IEEPA'): kept. Each detail is in the cited page per its reader notes, but the stored excerpts do not show it; recorded as unverified from the excerpts.",
+  "R1, R11, R3 (EU part), O2, O4: live copies with no snapshot from the publication month; nothing in their excerpts is dated after shown_from."
  ]
 }

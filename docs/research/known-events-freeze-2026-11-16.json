@@ -1,0 +1,197 @@
+{
+  "title": "Known-events list and excluded link-months, frozen (holdout plan 6(a) steps 4-6; TM6 stage 2; decision A12)",
+  "frozen": {
+    "date": "2026-11-16",
+    "by": "Meirzhan Saparov (owner), on Claude's check at the owner's request",
+    "authorized": "owner, in chat, November 16, 2026"
+  },
+  "basis": "holdout-plan.md 3.4 and its November 2 update; probe results of October 30-31 (base), November 12 (country adapters) and November 13 (neutral adapter): the probes add no known event",
+  "not_known": {
+    "T8": "owner decision, November 8, 2026",
+    "R5": "owner decision, November 13, 2026 (recorded deviation from 6(a) step 3)",
+    "R7": "owner decision, November 13, 2026 (recorded deviation from 6(a) step 3)"
+  },
+  "rule": "each known event's scored links are excluded from the event month through two months after the latest month mentioned about it (6(a) step 5); a context-only event (T2) excludes the scored links of its category (2.1); clusters containing a known event are removed whole (step 4): 10 of 32 clusters, 14 of 20 clean clusters remain",
+  "known_events": [
+    {
+      "event_id": "T1",
+      "why_known": "criterion 1: STEM-Heavy Crawl, February 2025 news (3.3 step 3)",
+      "event_month": "2025-02",
+      "latest_month_mentioned": "2025-02",
+      "excluded_from": "2025-02",
+      "excluded_through": "2025-04",
+      "links": [
+        "US->CN crude",
+        "US->CN gas_lng"
+      ]
+    },
+    {
+      "event_id": "T2",
+      "why_known": "criterion 1: Dolci tool-use rows (3.4); context-only, so the scored US-China tariff links (2.1)",
+      "event_month": "2025-03",
+      "latest_month_mentioned": "2025-09",
+      "excluded_from": "2025-03",
+      "excluded_through": "2025-11",
+      "links": [
+        "US->CN crude",
+        "US->CN gas_lng",
+        "US->CN soy",
+        "US->CN wheat"
+      ]
+    },
+    {
+      "event_id": "T4",
+      "why_known": "criterion 1: Dolci tool-use rows (3.4)",
+      "event_month": "2025-04",
+      "latest_month_mentioned": "2025-09",
+      "excluded_from": "2025-04",
+      "excluded_through": "2025-11",
+      "links": [
+        "US->CN crude",
+        "US->CN gas_lng",
+        "US->CN soy",
+        "US->CN wheat"
+      ]
+    },
+    {
+      "event_id": "T5",
+      "why_known": "criterion 1: Dolci tool-use rows (3.4)",
+      "event_month": "2025-05",
+      "latest_month_mentioned": "2025-09",
+      "excluded_from": "2025-05",
+      "excluded_through": "2025-11",
+      "links": [
+        "US->CN crude",
+        "US->CN gas_lng",
+        "US->CN soy",
+        "US->CN wheat"
+      ]
+    },
+    {
+      "event_id": "O1",
+      "why_known": "criterion 1: Dolci tool-use rows (3.4)",
+      "event_month": "2025-04",
+      "latest_month_mentioned": "2025-09",
+      "excluded_from": "2025-04",
+      "excluded_through": "2025-11",
+      "links": [
+        "RU->CN crude"
+      ]
+    },
+    {
+      "event_id": "O2",
+      "why_known": "criterion 1: Dolci tool-use rows (3.4)",
+      "event_month": "2025-08",
+      "latest_month_mentioned": "2025-09",
+      "excluded_from": "2025-08",
+      "excluded_through": "2025-11",
+      "links": [
+        "RU->CN crude"
+      ]
+    },
+    {
+      "event_id": "S1",
+      "why_known": "criterion 1: STEM-Heavy Crawl, February 2025 news (3.3 step 3)",
+      "event_month": "2025-02",
+      "latest_month_mentioned": "2025-02",
+      "excluded_from": "2025-02",
+      "excluded_through": "2025-04",
+      "links": [
+        "IR->CN crude"
+      ]
+    }
+  ],
+  "excluded_link_months": [
+    {
+      "exporter": "IR",
+      "importer": "CN",
+      "commodity": "crude",
+      "months": [
+        "2025-02",
+        "2025-03",
+        "2025-04"
+      ]
+    },
+    {
+      "exporter": "RU",
+      "importer": "CN",
+      "commodity": "crude",
+      "months": [
+        "2025-04",
+        "2025-05",
+        "2025-06",
+        "2025-07",
+        "2025-08",
+        "2025-09",
+        "2025-10",
+        "2025-11"
+      ]
+    },
+    {
+      "exporter": "US",
+      "importer": "CN",
+      "commodity": "crude",
+      "months": [
+        "2025-02",
+        "2025-03",
+        "2025-04",
+        "2025-05",
+        "2025-06",
+        "2025-07",
+        "2025-08",
+        "2025-09",
+        "2025-10",
+        "2025-11"
+      ]
+    },
+    {
+      "exporter": "US",
+      "importer": "CN",
+      "commodity": "gas_lng",
+      "months": [
+        "2025-02",
+        "2025-03",
+        "2025-04",
+        "2025-05",
+        "2025-06",
+        "2025-07",
+        "2025-08",
+        "2025-09",
+        "2025-10",
+        "2025-11"
+      ]
+    },
+    {
+      "exporter": "US",
+      "importer": "CN",
+      "commodity": "soy",
+      "months": [
+        "2025-03",
+        "2025-04",
+        "2025-05",
+        "2025-06",
+        "2025-07",
+        "2025-08",
+        "2025-09",
+        "2025-10",
+        "2025-11"
+      ]
+    },
+    {
+      "exporter": "US",
+      "importer": "CN",
+      "commodity": "wheat",
+      "months": [
+        "2025-03",
+        "2025-04",
+        "2025-05",
+        "2025-06",
+        "2025-07",
+        "2025-08",
+        "2025-09",
+        "2025-10",
+        "2025-11"
+      ]
+    }
+  ]
+}

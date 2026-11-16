@@ -15,6 +15,7 @@ from typing import Any
 from .band_rules import BAND_PERCENTS, DIRECTIONS, SeriesBand, point_label, size_label
 from .contracts import Stage
 from .event_notices import EVENTS_RULE, public_events
+from .market_rules import order_cost
 from .real_units import UNITS, display_quantity, dollars, million_usd, units
 from .series_rules import ESTIMATE_LABELS, STORAGE_CELLS
 
@@ -49,7 +50,8 @@ STORAGE_RULE = (
 )
 MARKET_OBJECTIVE = (
     "For each commodity, buy or sell a whole number of steps at the market, or NONE with 0 steps. "
-    "Purchases are paid from the money you hold now."
+    "Purchases are paid from the money you hold now: steps times buy_cost_per_step, added "
+    "over all commodities, must not exceed it."
 )
 
 
@@ -480,6 +482,12 @@ def market_rows(
             "step": _amount(series, own.step_quantity),
             "buy_price": _price(series, own.buy_cents),
             "sell_price": _price(series, own.sell_cents),
+            # Owner decision, November 16, 2026: Olmo bought every line's maximum,
+            # unable to price a step from its size and price; the cost includes any duty.
+            "buy_cost_per_step": (
+                "closed" if own.buy_cents is None
+                else f"{million_usd(sum(order_cost(bands[series], own, 1)[2:]))} million US dollars"
+            ),
             "max_buy_steps": bounds[series][0],
             "max_sell_steps": bounds[series][1],
         }

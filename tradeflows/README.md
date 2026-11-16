@@ -856,7 +856,7 @@ drift).
 
 ## The event texts (stage 2, draft)
 
-`holdout_event_texts.json` (`holdout-event-texts-4`) holds the fixed text per event that
+`holdout_event_texts.json` (`holdout-event-texts-5`) holds the fixed text per event that
 the country models see (holdout plan 3.7; ADRs 0036 and 0044). It has 37 texts for the 36
 events with a confirmed `information_month`. H1 has two versions: version 1 from February
 2026, naming only the war, and version 2 from March 2026, adding the closure. S4 and S5
