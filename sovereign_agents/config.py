@@ -1058,7 +1058,10 @@ WORLD_SOURCE_SYNTHETIC = "synthetic-constant"
 # by ``world_loader.config_from_world_inputs``.
 WORLD_SOURCE_INPUTS = "world-inputs-file"
 WORLD_SOURCES_V11 = (WORLD_SOURCE_SYNTHETIC, WORLD_SOURCE_INPUTS)
-V11_BAND_PERCENTS = (70, 85, 100, 115, 130)
+V11_BAND_PERCENTS = (65, 82, 100, 118, 135)  # ADR 0041 Decision 3, owner November 15, 2026
+# Bands a version 11 recording may hold: the current one and ADR 0041's accepted +/-30%
+# (recordings made before November 15, 2026). New configurations use V11_BAND_PERCENTS.
+V11_KNOWN_BANDS = (V11_BAND_PERCENTS, (70, 85, 100, 115, 130))
 # Provisional, unsourced approximation of million British thermal units per
 # million cubic metres of natural gas. ADR 0041 Decision 1 requires a sourced
 # factor fixed at stage 2; until then every recording labels it provisional
@@ -1253,9 +1256,12 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
             _integer(cents, f"reference_cents.{series}", 1, self.MAX_MAGNITUDE)
             band_prices(cents)
         object.__setattr__(self, "reference_cents", MappingProxyType(dict(self.reference_cents)))
+        if len({tuple(grid.prices) for grid in self.trade_grids.values()}) > 1:
+            raise ValueError("every version 11 series must use the same band")
         for series, grid in self.trade_grids.items():
-            if tuple(grid.prices) != V11_BAND_PERCENTS:
-                raise ValueError(f"trade_grids.{series}.prices must be the band percents {V11_BAND_PERCENTS}")
+            # a recording keeps its own band: the earlier +/-30% one stays replayable
+            if tuple(grid.prices) not in V11_KNOWN_BANDS:
+                raise ValueError(f"trade_grids.{series}.prices must be a version 11 band {V11_KNOWN_BANDS}")
             if tuple(grid.quantities) != ladder(grid.quantities[-1]):
                 raise ValueError(f"trade_grids.{series}.quantities must be a four-step x3 ladder")
         try:

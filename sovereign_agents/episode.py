@@ -303,6 +303,7 @@ class EpisodeController:
             self.config.reference(series, self._month(round_number)),
             tuple(self.config.trade_grids[series].quantities),
             self.config.mmbtu_factor,
+            tuple(self.config.trade_grids[series].prices),
         )
 
     @property

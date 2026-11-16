@@ -65,7 +65,7 @@ FLOW_UNITS = {"crude_oil": "kb/d", "lng": "bcm", "pipeline_gas": "bcm",
 STOCK_UNITS = {"crude_oil": "kb", "gas": "bcm", "soybeans": "kt", "wheat": "kt"}
 PRICE_UNITS = {"crude_oil": "USD/bbl", "lng": "USD/mmbtu", "pipeline_gas": "USD/mmbtu",
                "soybeans": "USD/t", "wheat": "USD/t"}
-BAND = [0.7, 0.85, 1.0, 1.15, 1.3]
+BAND = [0.65, 0.82, 1.0, 1.18, 1.35]
 # Stand-in kinds: ``missing_amount`` (a need or sell cell), and per series
 # ``transport_half_spread`` (a share, for an empty or negative cell) and ``ladder_top``
 # (in the file's flow unit).

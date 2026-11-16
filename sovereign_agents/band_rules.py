@@ -5,7 +5,7 @@ of one commodity slot and the country's own market alternative, so the live
 engine and the trace validator build the same menu, and the numerical
 comparator reuses the exact stored forecast vector.
 
-- **Band (Decision 3):** five price points at 0.70, 0.85, 1.00, 1.15 and 1.30
+- **Band (Decision 3):** five price points at 0.65, 0.82, 1.00, 1.18 and 1.35
   times the reference price ``W(t-1)``, rounded half-even to a cent.
 - **Ladder (Decision 4):** four sizes per series, each three times the one
   below; the top is the largest 2019 – April 2022 link to one significant
@@ -37,8 +37,12 @@ from .m1_rules import selection_reference
 from .real_units import payment_thousand_usd, stock_volume, units, value_thousand_usd
 from .series_rules import spare_stock
 
-# Percent of the reference price at each band point (ADR 0041 Decision 3).
-BAND_PERCENTS = (70, 85, 100, 115, 130)
+# Percent of the reference price at each band point (ADR 0041 Decision 3): the owner's
+# +/-35% of November 15, 2026. A recording keeps the band its configuration holds, so the
+# earlier +/-30% band of version 11 recordings made before that date stays replayable.
+BAND_PERCENTS = (65, 82, 100, 118, 135)
+EARLIER_BAND_PERCENTS = (70, 85, 100, 115, 130)  # ADR 0041 as accepted, November 7, 2026
+KNOWN_BANDS = (BAND_PERCENTS, EARLIER_BAND_PERCENTS)
 LADDER_STEPS = 4
 LADDER_RATIO = 3
 DIRECTIONS = ("BUY", "SELL")
@@ -52,7 +56,7 @@ def round_half_even(value: Decimal) -> int:
 
 
 def point_label(percent: int) -> str:
-    """Stable label of a band point, e.g. ``P085`` for 0.85 x W."""
+    """Stable label of a band point, e.g. ``P082`` for 0.82 x W."""
     return f"P{percent:03d}"
 
 
@@ -92,10 +96,13 @@ class SeriesBand:
     reference_cents: int
     sizes: tuple[int, ...]
     mmbtu_per_mcm: Decimal | None = None
+    percents: tuple[int, ...] = BAND_PERCENTS  # the configuration's band (a known band)
 
     def __post_init__(self) -> None:
         units(self.series)
-        band_prices(self.reference_cents)
+        if tuple(self.percents) not in KNOWN_BANDS:
+            raise ValueError(f"band percents must be one of {KNOWN_BANDS}")
+        band_prices(self.reference_cents, self.percents)
         if not self.sizes or any(
             isinstance(size, bool) or not isinstance(size, int) or size < 1 for size in self.sizes
         ):
@@ -105,11 +112,11 @@ class SeriesBand:
 
     @property
     def prices(self) -> dict[str, int]:
-        return band_prices(self.reference_cents)
+        return band_prices(self.reference_cents, self.percents)
 
     @property
     def top_cents(self) -> int:
-        return self.prices[point_label(BAND_PERCENTS[-1])]
+        return self.prices[point_label(self.percents[-1])]
 
     def payment(self, quantity: int, price_cents: int) -> int:
         return payment_thousand_usd(

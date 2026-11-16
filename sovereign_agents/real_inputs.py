@@ -166,13 +166,23 @@ def public_terms(terms: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _percents(config: Any, resources: tuple[str, ...]) -> tuple[int, ...]:
+    """The configuration's band (one band for every series), else the current one."""
+    grids = getattr(config, "trade_grids", None)
+    if not grids or not resources or resources[0] not in grids:
+        return BAND_PERCENTS
+    return tuple(grids[resources[0]].prices)
+
+
 def rules(config: Any, resources: tuple[str, ...]) -> dict[str, Any]:
     return {
         "rules_version": "real-world-v11",
         "commodities": list(resources),
         "units": units_table(resources),
         "price_rule": RULE_SENTENCE,
-        "price_points_percent_of_reference": {point_label(p): p for p in BAND_PERCENTS},
+        "price_points_percent_of_reference": {
+            point_label(p): p for p in _percents(config, resources)
+        },
         "hold_action": "HOLD",
         "seller_reserve": SELLER_RESERVE,
         "buyer_funds": BUYER_FUNDS,
@@ -316,7 +326,7 @@ def selection_schema(cells: dict[str, dict[str, Any]], band: SeriesBand) -> dict
             },
             "price_point": {
                 "type": ["string", "null"],
-                "enum": [*(point_label(p) for p in BAND_PERCENTS), None],
+                "enum": [*(point_label(p) for p in band.percents), None],
             },
             "explanation": {"type": "string", "maxLength": 500},
             "message": {"type": "string", "maxLength": 280},
