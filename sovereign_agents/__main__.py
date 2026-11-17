@@ -150,6 +150,11 @@ def main() -> int:
             "python -m sovereign_agents.world_loader FILE"
         ),
     )
+    parser.add_argument(
+        "--anchoring", choices=("free_running", "re_anchored"), default=None,
+        help=("Version 11 only: free_running (default) or re_anchored, which empties both "
+              "stocks at each round start (holdout plan 1.6)"),
+    )
     recorded = parser.add_mutually_exclusive_group()
     recorded.add_argument("--replay", type=Path, help="Read a saved trace without any API calls")
     recorded.add_argument(
@@ -164,6 +169,7 @@ def main() -> int:
         or args.event_seed is not None
         or args.config_version is not None
         or args.world_inputs is not None
+        or args.anchoring is not None
     ):
         parser.error("Replay and resume use the recorded configuration; overrides are not allowed.")
     if args.replay and (args.provider is not None or args.allow_local_model):
@@ -206,6 +212,8 @@ def main() -> int:
                 parser.error("--world-inputs builds a version 11 run; it does not apply to "
                              f"version {version}.")
             version = REAL_WORLD_VERSION
+        if args.anchoring is not None and version != REAL_WORLD_VERSION:
+            parser.error("--anchoring applies only to a version 11 run from a world-inputs file.")
         if args.config and (version is not None):
             parser.error("--config-version and --world-inputs apply to new runs without --config; "
                          "a scenario file records its own version.")
@@ -225,7 +233,8 @@ def main() -> int:
                 parser.error(f"A version 11 run needs a world-inputs file: --world-inputs FILE "
                              f"or {WORLD_INPUTS_ENV}.")
             try:
-                loaded = load_world_file(world_file, seed=42 if args.seed is None else args.seed)
+                loaded = load_world_file(world_file, seed=42 if args.seed is None else args.seed,
+                                         anchoring=args.anchoring or "free_running")
             except ValueError as error:
                 parser.error(f"Cannot load the world-inputs file {world_file}: {error}")
             # Shown before any credential check or request, so the file's notice and its

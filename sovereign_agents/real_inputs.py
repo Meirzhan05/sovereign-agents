@@ -51,7 +51,9 @@ STORAGE_RULE = (
 MARKET_OBJECTIVE = (
     "For each commodity, buy or sell a whole number of steps at the market, or NONE with 0 steps. "
     "Purchases are paid from the money you hold now: steps times buy_cost_per_step, added "
-    "over all commodities, must not exceed it."
+    "over all commodities, must not exceed money_for_all_purchases. Each max_buy_steps is "
+    "what that money buys of one commodity alone, so buying the maximum of more than one "
+    "commodity exceeds it."
 )
 
 
@@ -505,8 +507,13 @@ def market_rows(
     return rows
 
 
-def market_extra(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    return {"world_market": rows, "objective": MARKET_OBJECTIVE}
+def market_extra(rows: list[dict[str, Any]], credits: int) -> dict[str, Any]:
+    """The market request's extras. Owner decision, November 17, 2026: show the one
+    spending limit for all purchases beside each line's maximum, which a model read as
+    a separate allowance per commodity in the first timed run."""
+    return {"world_market": rows,
+            "money_for_all_purchases": f"{million_usd(credits)} million US dollars",
+            "objective": MARKET_OBJECTIVE}
 
 
 def _order_shape(side: str, most: int) -> dict[str, Any]:

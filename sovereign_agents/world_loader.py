@@ -633,6 +633,7 @@ def load_world_file(
     seed: int = 42,
     stand_ins: bool = True,
     event_texts: bool = True,
+    anchoring: str = "free_running",
 ) -> LoadedWorld:
     """Read, check and load one world-inputs file; any problem is a ``ValueError``.
 
@@ -652,6 +653,7 @@ def load_world_file(
         event_texts=texts,
         stand_ins=deepcopy(DEVELOPMENT_STAND_INS) if stand_ins else None,
         seed=seed,
+        anchoring=anchoring,
     )
     return LoadedWorld(file, config, tuple(summary(config)))
 

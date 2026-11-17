@@ -134,6 +134,21 @@ class _CheckpointError(ValueError):
     """A checkpoint could not be durably saved."""
 
 
+class UnsettleableMarketReply(ModelFailure):
+    """A market reply whose orders cannot be settled (ADR 0042), e.g. overspending."""
+
+
+class UnplayableSelection(ModelFailure):
+    """A selection reply that cannot be played, e.g. a combination not on the legal menu."""
+
+
+# Owner decision, November 17, 2026 (option A, extended to the notebook): in version 11 a
+# notebook revision still invalid after its one repair keeps the country's previous
+# notebook; the run goes on and the failure is recorded. The rule applies from this
+# request index on, so recordings made before it still replay with their recorded stop.
+NOTEBOOK_HOLD_KEY = "notebook_hold"
+
+
 class EpisodeController:
     """Public seam for starting, advancing, recovering, and replaying an episode."""
 
@@ -425,7 +440,15 @@ class EpisodeController:
                 "version": OBSERVATION_POLICY_VERSION,
                 "start_request_index": 0,
             }
+        if self.has_real_world:
+            metadata[NOTEBOOK_HOLD_KEY] = {"start_request_index": 0}
         return metadata
+
+    def _notebook_hold_applies(self, request_index: int) -> bool:
+        hold = self.trace_metadata.get(NOTEBOOK_HOLD_KEY)
+        start = hold.get("start_request_index") if isinstance(hold, dict) else None
+        return (self.has_real_world and type(start) is int
+                and request_index >= start)
 
     def _apply_observation_policy(self, observation: dict[str, Any]) -> dict[str, Any]:
         """Project a participant observation under the run's recorded policy."""
@@ -1162,6 +1185,10 @@ class EpisodeController:
             controller._mark_input_limit_removed(recorded_input_limit)
         if timeout_extended:
             controller._mark_timeout_extended(recorded_timeout)
+        if controller.has_real_world and NOTEBOOK_HOLD_KEY not in controller.trace_metadata:
+            # A version 11 recording made before the notebook rule: it applies from here.
+            controller.trace_metadata[NOTEBOOK_HOLD_KEY] = {
+                "start_request_index": len(controller.requests)}
         controller.mode = getattr(adapter, "mode", "live")
         controller.source_mode = controller.mode
         if controller.status == "ready" and controller._flag_interruption():
@@ -1957,20 +1984,35 @@ class EpisodeController:
                 **real_world,
             ))
             self._notify_progress()
-            _result, notebook = self._validated_stage(
-                "revise_notebook", country, observation, notebook_schema(),
-                lambda result: validate_notebook(
-                    result.data,
-                    observation["observable_evidence_ids"],
-                    observation.get("character_limit"),
-                ),
-            )
-            self.notebooks[country] = notebook
-            self.notebook_revisions.append({
-                **deepcopy(item), "label": NOTEBOOK_LABEL,
-                "version": sum(update["country"] == country for update in self.notebook_revisions) + 1,
-                "request_index": len(self.requests) - 1, "notebook": deepcopy(notebook),
-            })
+            first_request = len(self.requests)
+            try:
+                _result, notebook = self._validated_stage(
+                    "revise_notebook", country, observation, notebook_schema(),
+                    lambda result: validate_notebook(
+                        result.data,
+                        observation["observable_evidence_ids"],
+                        observation.get("character_limit"),
+                    ),
+                )
+            except ModelFailure as failure:
+                # NOTEBOOK_HOLD_KEY: invalid output after the repair keeps the old
+                # notebook; transport and engine failures still stop the run.
+                if not (self._notebook_hold_applies(first_request)
+                        and self._is_retryable_output_failure(failure)):
+                    raise
+                notebook = None
+                self.events.append({"type": "notebook_failed",
+                                    "round": item["trigger"]["round"], "country": country,
+                                    "operation_id": item["operation_id"],
+                                    "failure": failure.message})
+            if notebook is not None:
+                self.notebooks[country] = notebook
+                self.notebook_revisions.append({
+                    **deepcopy(item), "label": NOTEBOOK_LABEL,
+                    "version": sum(update["country"] == country
+                                   for update in self.notebook_revisions) + 1,
+                    "request_index": len(self.requests) - 1, "notebook": deepcopy(notebook),
+                })
             self.notebook_queue.pop(0)
             self.stage = "ready"
             # The final accepted revision and its bookkeeping share one atomic
@@ -2351,7 +2393,7 @@ class EpisodeController:
             observation = self._apply_observation_policy(base_observation(
                 self.config, code, self.countries[code], self.histories[code],
                 self.round, self._month(), index, order, "market",
-                market_extra(market_rows(bands, terms, self.countries[code], bounds)),
+                market_extra(market_rows(bands, terms, self.countries[code], bounds), credits),
             ))
             self._notify_progress()
 
@@ -2359,15 +2401,26 @@ class EpisodeController:
                 try:
                     priced = validate_orders(result.data, bands, terms, bounds, credits)
                 except ValueError as error:
-                    raise ModelFailure(
+                    raise UnsettleableMarketReply(
                         f"Market reply is not settleable: {error}",
                         repair_hint=getattr(error, "repair_hint", None),
                     ) from None
                 return priced, result.data["explanation"]
 
-            _result, (priced, explanation) = self._validated_stage(
-                "market", code, observation, market_schema(bounds), validate
-            )
+            try:
+                _result, (priced, explanation) = self._validated_stage(
+                    "market", code, observation, market_schema(bounds), validate
+                )
+            except UnsettleableMarketReply as failure:
+                # Owner decision, November 17, 2026 (option A): a market reply that is
+                # still not settleable after its one repair places no market order this
+                # month; the run goes on and the failure is recorded and counted.
+                self.events.append({**event, "orders": [], "skipped": "invalid_after_repair",
+                                    "explanation": "", "failure": failure.message})
+                self.stage = "ready"
+                self._persist_checkpoint()
+                self._notify_progress()
+                continue
             state = deepcopy(self.countries[code])
             try:
                 reexported = settle_orders(state, priced)
@@ -2579,13 +2632,31 @@ class EpisodeController:
         if not turn["choice"]:
             self.stage = "select"
             self._notify_progress()
-            selection_result, choice = self._validated_stage(
-                "select",
-                actor,
-                self._selection_observation(actor, legal, turn["forecasts"]),
-                self._selection_schema(legal),
-                lambda result: self._validate_selection(result.data, legal),
-            )
+            def validate_selection(result: ModelResult) -> dict[str, Any]:
+                try:
+                    return self._validate_selection(result.data, legal)
+                except UnplayableSelection:
+                    raise
+                except ModelFailure as failure:
+                    if not self.has_real_world:
+                        raise  # earlier versions keep the stop
+                    raise UnplayableSelection(failure.message) from None
+
+            try:
+                selection_result, choice = self._validated_stage(
+                    "select",
+                    actor,
+                    self._selection_observation(actor, legal, turn["forecasts"]),
+                    self._selection_schema(legal),
+                    validate_selection,
+                )
+            except UnplayableSelection as failure:
+                # Owner decision, November 17, 2026 (option A, extended to the selection):
+                # a selection still not playable after its one repair holds this month;
+                # the run goes on and the failure is recorded and counted.
+                choice = {"action_id": "HOLD", "explanation": "", "message": ""}
+                self.events.append({"type": "selection_failed", "round": self.round,
+                                    "actor": actor, "failure": failure.message})
             turn["choice"] = choice
             chosen = choice["action_id"]
             turn["comparator"] = (

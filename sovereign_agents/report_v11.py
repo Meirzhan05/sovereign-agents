@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from decimal import Decimal
 from pathlib import Path
@@ -297,13 +298,23 @@ def market_totals(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             paid += market.get("paid", 0)
             received += market.get("received", 0)
             duties += market.get("duties", 0)
+    failed: dict[str, int] = {}
     for event in _events(snapshot, "market"):
         skipped += 1 if event.get("skipped") else 0
+        if event.get("skipped") == "invalid_after_repair":
+            failed[event["country"]] = failed.get(event["country"], 0) + 1
     return {
         "paid_million": million(paid),
         "received_million": million(received),
         "duties_million": million(duties),
         "skipped_requests": skipped,
+        # Owner decision, November 17, 2026: replies still not settleable after their
+        # repair place no order and are counted here, per country.
+        "failed_after_repair": dict(sorted(failed.items())),
+        "selections_failed_after_repair": dict(sorted(Counter(
+            e["actor"] for e in _events(snapshot, "selection_failed")).items())),
+        "notebooks_failed_after_repair": dict(sorted(Counter(
+            e["country"] for e in _events(snapshot, "notebook_failed")).items())),
     }
 
 

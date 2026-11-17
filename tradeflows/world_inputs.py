@@ -424,7 +424,7 @@ def total_cell(row: dict[str, str] | None, series: str, month: str, what: str) -
             unit,
             PROVISIONAL,
             source,
-            reason="the table's row has a value in dollars but no volume",
+            reason=VALUE_ONLY_REASON,
             **table,
         )
     value, label = amount
@@ -745,37 +745,48 @@ def seasonal_cell(
 PSD_SPREAD_NOTE = re.compile(
     r"minus the (\d+) months already resolved, spread evenly over (\d+) months"
 )
-WASDE_COUNTRY = "RUS"
+LAST_COMPLETE_NOTE = re.compile(r"marketing year (\d{4})-\d\d to \d{4}-\d\d, the last complete one")
+WASDE_TITLES = {WHEAT: "World Wheat Supply and Use", SOYBEANS: "World Soybean Supply and Use"}
+WASDE_NAMES = {"RUS": "Russia", "CHN": "China"}
 
 
 def wasde_vintage(
     found: dict[str, Any], totals: Totals, country: str, flow: str, series: str,
     source_month: str, as_of: str,
 ) -> dict[str, Any]:  # fmt: skip
-    """Replace Russia's wheat PSD-spread cell by the WASDE edition published before ``as_of``.
+    """Replace a PSD-spread cell by the WASDE edition published before ``as_of``: Russia's
+    wheat, and from the 2024-2026 editions China's wheat and soybeans (``wasde.TABLES``).
 
     ADR 0043 Decision 4 (owner, November 15, 2026). The edition's marketing-year total
-    (million tonnes, July to June) minus the months of that year the table already holds from
+    (million tonnes, over the table's marketing year) minus the months of that year the table already holds from
     monthly data (as ``tradeflows.commodities.resolve`` step 7 does), spread evenly over the
     other months of the year. The cell stays provisional, with a reason added, when the
     table's count of resolved months does not match the months this step can see and subtract
     (those up to the source month); it stays as it is when no edition lists that year."""
+    table = wasde.TABLES.get((country, series))
     if (
-        country != WASDE_COUNTRY
-        or series != WHEAT
+        table is None
         or found.get("table_method") != "psd_spread"
         or found.get("value") is None
     ):
         return found
-    year = wasde.marketing_year(source_month)
+    start, data = table
+    year = wasde.marketing_year(source_month, start)
+    # Owner decision B1 (c), November 12, 2026: a month of 2024 whose marketing year runs
+    # past 2024-12 uses the last complete marketing year's total over 12 months.
+    complete = LAST_COMPLETE_NOTE.search(found.get("table_note", ""))
+    if complete:
+        first_year = int(complete.group(1))
+        year = f"{first_year}/{(first_year + 1) % 100:02d}"
     edition = wasde.edition_before(as_of)
-    figures = wasde.WASDE_RUSSIA_WHEAT.get((edition, year)) if edition else None
+    figures = data.get((edition, year)) if edition else None
     if edition is None or figures is None:
         return found
     total_kt = (figures[0] if flow == "export" else figures[1]) * 1000
     first = int(year[:4])
     resolved: list[float] = []
-    for month in month_range(f"{first}-07", f"{first + 1}-06"):
+    last = month_range(f"{first}-{start:02d}", f"{first + 1}-12")[11]
+    for month in month_range(f"{first}-{start:02d}", last):
         if month > source_month or month not in totals.allowed:
             continue
         row = totals.get(month, country, flow, series)
@@ -784,9 +795,11 @@ def wasde_vintage(
         got = volume(row, series, month)
         if got is not None:
             resolved.append(got[0])
-    number = wasde.EDITIONS[edition][0]
+    number = wasde.all_editions()[edition][0]
     match = PSD_SPREAD_NOTE.search(found.get("table_note", ""))
-    if match is None or int(match.group(1)) != len(resolved):
+    if complete:
+        resolved = []  # B1 (c): the whole year, divided evenly over its 12 months
+    elif match is None or int(match.group(1)) != len(resolved):
         return {
             **found,
             "reason": (
@@ -799,8 +812,8 @@ def wasde_vintage(
     value = _round(max(total_kt - sum(resolved), 0.0) / open_months)
     side = "exports" if flow == "export" else "imports"
     source = (
-        f"USDA WASDE-{number} (released {edition}), World Wheat Supply and Use, Russia "
-        f"{side} {year}: {total_kt / 1000:g} million t ({wasde.url(edition)}); minus "
+        f"USDA WASDE-{number} (released {edition}), {WASDE_TITLES[series]}, "
+        f"{WASDE_NAMES[country]} {side} {year}: {total_kt / 1000:g} million t ({wasde.url(edition)}); minus "
         f"{sum(resolved):,.3f} kt of the {len(resolved)} months already resolved, spread "
         f"evenly over {open_months} months (ADR 0043 Decision 4, owner November 15, 2026)"
     )
@@ -810,6 +823,70 @@ def wasde_vintage(
         vintage_edition=number, vintage_date=edition, vintage_year=year,
         table_value=found.get("value"),
     )  # fmt: skip
+
+
+VALUE_ONLY_REASON = "the table's row has a value in dollars but no volume"
+
+
+def unit_value_cell(
+    found: dict[str, Any], totals: Totals, row: dict[str, str], country: str, flow: str,
+    series: str, month: str,
+) -> dict[str, Any]:  # fmt: skip
+    """A value-only month's volume from the country's own unit value: its latest earlier
+    month (up to 12 back) of the same flow and series with both a value and a volume
+    (holdout work, November 17, 2026; flagged for the owner in the readiness report)."""
+    value = _float(row.get("value_usd", ""))
+    if not value:
+        return found
+    earlier = month_range(f"{int(month[:4]) - 1}{month[4:]}", previous_month(month))
+    for prior in reversed(earlier):
+        if prior not in totals.allowed:
+            continue
+        other = totals.get(prior, country, flow, series)
+        if other is None or other["status"] == "missing":
+            continue
+        got = volume(other, series, prior)
+        other_value = _float(other.get("value_usd", ""))
+        if got is None or not other_value or not got[0]:
+            continue
+        amount = got[0] * (value / other_value)
+        if series == CRUDE:  # kb/d depends on the month's days
+            amount = amount * days_in(prior) / days_in(month)
+        kept = {k: v for k, v in found.items() if k not in ("value", "label", "reason", "source")}
+        return {**kept, "value": _round(amount), "label": ESTIMATED,
+                "source": f"{found['source']}; volume = this month's value ${value:,.0f} at "
+                          f"{prior}'s unit value (${other_value:,.0f} for {got[0]:g} "
+                          f"{FLOW_UNIT[series]}), the latest earlier month with both"}
+    return found
+
+
+# Owner decisions of November 17, 2026 for the holdout window (recorded deviations):
+# H1 B2 stand-ins for Russia's and Iran's energy totals count as estimates; H2 China's
+# crude, LNG and pipeline-gas exports from 2025 are zero; H3 Iran's crude imports are
+# zero; H4 (PSD_ACCEPTED) Iran's soybeans and wheat use the October 2026 PSD download.
+HOLDOUT_DECISIONS = "owner decision {code}, November 17, 2026 ({what}; a recorded deviation)"
+
+
+def holdout_decision_cell(
+    found: dict[str, Any], country: str, flow: str, series: str
+) -> dict[str, Any]:
+    if found["label"] != PROVISIONAL:
+        return found
+    kept = {k: v for k, v in found.items() if k not in ("value", "label", "reason", "source")}
+    method = found.get("table_method")
+    if method == energy_fill.STAND_IN_METHOD and found["value"] is not None:
+        note = HOLDOUT_DECISIONS.format(code="H1", what="the B2 stand-in counts as an estimate")
+        return {**kept, "value": found["value"], "label": ESTIMATED,
+                "source": f"{found['source']}; {note}"}
+    zero = None
+    if country == "CHN" and flow == "export" and series in energy_fill.ENERGY and (
+            method == energy_fill.NO_VALUE_METHOD):
+        zero = HOLDOUT_DECISIONS.format(code="H2", what="China's energy exports set to zero")
+    elif country == "IRN" and flow == "import" and series == CRUDE and found["value"] is None:
+        zero = HOLDOUT_DECISIONS.format(code="H3", what="Iran's crude imports set to zero")
+    if zero is None:
+        return found
+    return {**kept, "value": 0, "label": ESTIMATED, "source": f"{found['source']}; {zero}"}
 
 
 def flow_cell(
@@ -830,6 +907,8 @@ def flow_cell(
                 **kept, "value": _round(filled[0]), "label": ESTIMATED,
                 "source": f"{found['source']}; {filled[1]}",
             }  # fmt: skip
+    if found["value"] is None and found.get("reason") == VALUE_ONLY_REASON and row is not None:
+        found = unit_value_cell(found, totals, row, country, flow, series, month)
     found = seasonal_cell(found, country, flow, series, month, profiles)
     if (
         found.get("table_method") == "psd_spread"
@@ -838,7 +917,9 @@ def flow_cell(
         and (country, series) in PSD_ACCEPTED
     ):
         kept = {k: v for k, v in found.items() if k not in ("label", "reason", "source")}
-        found = {**kept, "label": ESTIMATED, "source": f"{found['source']}; {PSD_DEVIATION}"}
+        found = {**kept, "label": ESTIMATED,
+                 "source": f"{found['source']}; {PSD_ACCEPTED[(country, series)]}"}
+    found = holdout_decision_cell(found, country, flow, series)
     found = opec_vintage(found, totals, country, flow, series, month, as_of)
     return wasde_vintage(found, totals, country, flow, series, month, as_of)
 
@@ -1186,6 +1267,19 @@ HORMUZ_CLOSURE = ("H1", "H4")
 IRAN_CHINA_CLOSURE = ("H1", "H2", "H4")
 LIFTS = {"H3": ("H1", "H2")}
 CHINA_TARIFFS = ("T1", "T3", "T4", "T5", "T6")
+# ADR 0042 Decision 6: g_k, each buyer's 2024 import share by weight from origins exporting
+# through the Strait of Hormuz (Bahrain, Iran, Iraq, Kuwait, Qatar, Saudi Arabia, United
+# Arab Emirates). UN Comtrade annual HS imports by partner, 2024, downloaded November 17,
+# 2026 (public preview API); saved copies and sha256 in
+# docs/research/hormuz-shares-2024.md. Russia and Iran report no 2024 imports; partners'
+# exports to them show Kazakhstan's crude to Russia only, so their shares are zero.
+G_SHARES = {
+    "CHN": {CRUDE: 0.369, LNG: 0.2506},
+    "USA": {CRUDE: 0.0807, LNG: 0.0},
+    "RUS": {CRUDE: 0.0, LNG: 0.0},
+    "IRN": {CRUDE: 0.0, LNG: 0.0},
+}
+G_SOURCE = "UN Comtrade 2024 imports by partner, by weight; docs/research/hormuz-shares-2024.md"
 G_REASON = (
     "g_k is the buyer's 2024 import share from origins exporting through the Strait of "
     "Hormuz (ADR 0042 Decision 6); the four-commodity tables hold only the four countries, "
@@ -1226,26 +1320,90 @@ def event_rules(window: Window, events: list[Event]) -> list[Rule]:
             for series in (CRUDE, LNG):
                 rules.append(
                     Rule(f"event_{key}", "dated", WORLD, buyer, series, "limited", None,
-                         PROVISIONAL, source(event) + "; limit (1 - g_k) x the buyer's lagged need, "
-                         "converted to stored units (kb, mcm or kt) for the round month",
-                         G_REASON, event.rule_month, ends.get(key, ""), (key,))
+                         ESTIMATED, source(event) + "; limit (1 - g_k) x the buyer's lagged need, "
+                         f"converted to stored units (kb, mcm or kt) for the round month; g_k = "
+                         f"{G_SHARES[buyer][series]:g}, {G_SOURCE}",
+                         "", event.rule_month, ends.get(key, ""), (key,))
                 )  # fmt: skip
-    for key in CHINA_TARIFFS:
-        event = by_id[key]
-        for code in event.products:
-            if code not in HS_TO_SERIES:
-                continue
+    for series, steps in china_tariff_steps(by_id).items():
+        for i, (keys, month, rate, note) in enumerate(steps):
+            end = steps[i + 1][1] if i + 1 < len(steps) else ""
             rules.append(
-                Rule(f"event_{key}", "dated", "USA", "CHN", HS_TO_SERIES[code], "tariff", None,
-                     PROVISIONAL, source(event) + "; China's rate on the US good, set, raised, "
-                     "lowered or lifted per the event's notice",
-                     "the rate comes from the rule table (ADR 0042 Decision 5), which is not "
-                     "built yet", event.rule_month, "", (key,))
+                Rule(f"event_{'_'.join(keys)}", "dated", "USA", "CHN", series, "tariff", rate,
+                     ESTIMATED, "; ".join(source(by_id[k]) for k in keys) + f"; China's total "
+                     f"additional rate on the US good: {note}; rule table {TARIFF_RULE_TABLE}",
+                     "", month, end, keys)
             )  # fmt: skip
     return rules
 
 
-def access_table(window: Window, rules: list[Rule]) -> dict[str, Any]:
+# The rule table for China's tariffs on US goods (ADR 0042 Decision 5), from the frozen
+# event texts (holdout_events.json). Each step gives China's total additional rate on the
+# US good from the event's rule month: the rate in force at the first warm-up month
+# (CHINA_TARIFF_IN_FORCE), plus T1's or T3's additions while in force, plus the rate on all
+# US goods (125% from T4, 10% from T5). T6 lifts T3's list and keeps the 10%.
+TARIFF_RULE_TABLE = "china-us-tariffs-holdout-1"
+FENTANYL_REPLY = {CRUDE: 0.10, LNG: 0.15}  # T1, 2025 No. 1
+MARCH_LIST = {SOYBEANS: 0.10, WHEAT: 0.15}  # T3, 2025 No. 2; lifted by T6
+ALL_GOODS = {"T4": 1.25, "T5": 0.10}  # rate on all US goods after the event
+
+
+def china_tariff_steps(
+    by_id: dict[str, Event],
+) -> dict[str, list[tuple[tuple[str, ...], str, float, str]]]:
+    """Per series, China's rate on the US good from each rule month that changes it, with
+    every event whose measure the rate includes, in rule-month order."""
+    steps: dict[str, list[tuple[tuple[str, ...], str, float, str]]] = {}
+    ordered = sorted(CHINA_TARIFFS, key=lambda k: (by_id[k].rule_month, CHINA_TARIFFS.index(k)))
+    for series in SERIES:
+        base = CHINA_TARIFF_IN_FORCE[series][0]
+        fentanyl = march = all_goods = 0.0
+        all_key = ""
+        found: list[tuple[tuple[str, ...], str, float, str]] = []
+        for key in ordered:
+            event = by_id[key]
+            if not any(HS_TO_SERIES.get(code) == series for code in event.products):
+                continue
+            if key == "T1":
+                fentanyl = FENTANYL_REPLY.get(series, 0.0)
+            elif key == "T3":
+                march = MARCH_LIST.get(series, 0.0)
+            elif key in ALL_GOODS:
+                all_goods, all_key = ALL_GOODS[key], key
+            elif key == "T6":
+                march = 0.0
+            rate = round(base + fentanyl + march + all_goods, 4)
+            events = tuple(k for k, on in (("T1", fentanyl), ("T3", march), (all_key, all_goods))
+                           if k and on) or (key,)
+            if key == "T6":
+                events = tuple(sorted({*events, "T6"}))
+            note = (f"{base:g} in force + {fentanyl:g} (T1) + {march:g} (T3) "
+                    f"+ {all_goods:g} (all US goods) = {rate:g}")
+            step = (events, event.rule_month, rate, note)
+            if found and found[-1][1] == event.rule_month:
+                found[-1] = step  # several events in one rule month: the last state
+            else:
+                found.append(step)
+        if found:
+            steps[series] = found
+    return steps
+
+
+def hormuz_limit(need: dict[str, Any]) -> Callable[[str, str, str], float | None]:
+    """ADR 0042 Decision 6: (1 - g_k) x the buyer's lagged need in stored units."""
+    def limit(buyer: str, series: str, month: str) -> float | None:
+        found = need.get(buyer, {}).get(series, {}).get(month)
+        if found is None or found["value"] is None or found["label"] == PROVISIONAL:
+            return None
+        scale = days_in(month) if series == CRUDE else 1000
+        return _round((1 - G_SHARES[buyer][series]) * found["value"] * scale, 3)
+    return limit
+
+
+def access_table(
+    window: Window, rules: list[Rule],
+    limit_of: Callable[[str, str, str], float | None] | None = None,
+) -> dict[str, Any]:
     """One row per directed pair, series and round month with a ground that is not plain open.
 
     The most restrictive ground sets the state (closed > limited > discounted > tariff >
@@ -1262,9 +1420,16 @@ def access_table(window: Window, rules: list[Rule]) -> dict[str, Any]:
         deciding = sorted(
             (r for r in found if STATE_RANK[r.state] == top), key=lambda r: LABEL_RANK[r.label]
         )
+        if top == STATE_RANK["tariff"]:
+            # A dated tariff step replaces the rate in force before it (rule table).
+            latest = max(r.start for r in deciding)
+            deciding = [r for r in deciding if r.start == latest]
         best = deciding[0]
         parameters = {r.value for r in deciding}
         parameter = best.value if len(parameters) == 1 else None
+        if best.state == "limited" and parameter is None and limit_of is not None and (
+                exporter == WORLD and set(best.events) <= set(HORMUZ_CLOSURE)):
+            parameter = limit_of(importer, series, month)
         needs_parameter = best.state in PARAMETER_UNIT
         label = PROVISIONAL if needs_parameter and parameter is None else best.label
         reason = best.reason
@@ -1638,11 +1803,17 @@ SOURCES_DOC = "docs/research/m6-sources-2026-11-15/storage.md"
 CHECKED = f"rechecked on its page, November 15, 2026 ({SOURCES_DOC})"
 # Owner decision, November 15, 2026: where no WASDE edition lists the country, the October
 # 2026 PSD download is accepted, a recorded deviation from ADR 0045 Decision 3's vintage.
-PSD_ACCEPTED = {("RUS", SOYBEANS)}  # need and sell spread from the PSD download (owner)
 PSD_DEVIATION = (
     "October 2026 PSD download, accepted by the owner on November 15, 2026 as a recorded "
     "deviation from the vintage rule: no WASDE edition lists this country and series"
 )
+PSD_DEVIATION_H4 = PSD_DEVIATION.replace("November 15", "November 17")
+# need and sell spread from the PSD download, accepted by the owner
+PSD_ACCEPTED = {
+    ("RUS", SOYBEANS): PSD_DEVIATION,
+    ("IRN", SOYBEANS): PSD_DEVIATION_H4,  # holdout decision H4
+    ("IRN", WHEAT): PSD_DEVIATION_H4,
+}
 DEFAULT = "ADR 0045 Decision 4: 90 days of use, default, no published figure"
 # US split: NASS Grain Stocks, January 12, 2024: capacity on-farm 13,592 + off-farm 11,875.9
 # million bu; December 1, 2023 stocks (thousand bu) corn 12,168,869, sorghum 188,345, oats
@@ -1921,8 +2092,8 @@ def build(window: Window, sources: Sources, built: str = "") -> dict[str, Any]:
     if window.kind == HOLDOUT:
         parameters["g_k"] = {
             buyer: {
-                s: cell(None, "share of lagged need", PROVISIONAL, "ADR 0042 Decision 6",
-                        reason=G_REASON)
+                s: cell(G_SHARES[buyer][s], "share of lagged need", ESTIMATED,
+                        f"ADR 0042 Decision 6; {G_SOURCE}")
                 for s in (CRUDE, LNG)
             }
             for buyer in COUNTRIES
@@ -1954,7 +2125,7 @@ def build(window: Window, sources: Sources, built: str = "") -> dict[str, Any]:
         "parameters": parameters,
         "treasury": treasury(window, totals, prices, earlier, profiles),
         "storage_capacity": storage(window, totals, profiles),
-        "access": access_table(window, rules),
+        "access": access_table(window, rules, hormuz_limit(need)),
     }
     provisional = []
     for path, found in walk_cells(document):
