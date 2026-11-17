@@ -529,16 +529,28 @@ November 12, 2026** (`docs/research/stage2-owner-decisions.md`).
     in any month of the run, so a refusal in the warm-up also marks the run as
     one in which the treasury bound.
 
+## Exporting a version 11 recording
+
+`export_v11.py` (Milestone 8) turns one finished version 11 recording into rows of
+`simulated_flows.csv`, `offers.csv`, `slots.csv`, `menus.csv`, `round_end.csv` and
+`refusals.csv`, appended to one directory:
+
+```
+uv run python -m holdout_scoring.export_v11 TRACE --condition country --run 1 --out DIR
+```
+
+It refuses a stopped run (owner decision, November 16, 2026: a stopped holdout run is
+reported as a failure and rerun with the next seed), a run already in `DIR`, and a
+condition the recording's served models contradict. Its readings are in its docstring.
+`offers.csv` has no `history_through` column, so it defaults to `seq − 1`.
+
 ## Not built
 
-- an exporter from engine traces to `simulated_flows.csv` and `offers.csv`
-  (waits on the real-data engine);
 - the engine files the 1.1 measures read (`access.csv`, `sell_amounts.csv`,
   `measure_inputs.json`) and `offers.csv`'s `direction`, `price_point` and
   `size_step` columns: the real-data engine (ADRs 0040–0045) does not produce
   them yet;
-- the slot, menu, round-end, refusal, statement, action and swap extracts
-  (the real-data trace does not exist yet), the swap replay itself (it needs
+- the statement, action and swap extracts, the swap replay itself (it needs
   the adapters on Stetson) and the random baseline's 100 runs (they need the
   real-data engine; `random_policy.py` fixes the draws only);
 - 1.6's historical-analogy baseline (it uses 1.1(e)'s statistic on the analog
