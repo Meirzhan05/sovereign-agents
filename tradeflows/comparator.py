@@ -147,10 +147,8 @@ FROZEN_COMPARATOR: dict[str, str] = {
 
 RESULTS_FILE = (
     Path(__file__).resolve().parent.parent
-    / "docs"
-    / "research"
-    / "probe-results"
-    / "2026-11-05-primary-comparator.json"
+    / "data"
+    / "comparison-forecast.json"
 )
 
 

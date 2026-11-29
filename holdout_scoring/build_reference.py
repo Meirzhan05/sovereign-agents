@@ -1,7 +1,7 @@
 """Build stage 3's ``reference.csv`` and ``scoring_rules.json`` (plan 7.3 TM2, TM6).
 
     uv run python -m holdout_scoring.build_reference --gacc DIR --comtrade DIR \\
-        --freeze docs/research/known-events-freeze-2026-11-16.json --out DIR
+        --freeze data/known-events-2026-11-16.json --out DIR
 
 Real flows into China, in reference units (plan 1.0: crude kb/d, gas bcm, soybeans
 and wheat kt):

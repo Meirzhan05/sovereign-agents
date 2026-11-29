@@ -86,7 +86,7 @@ FORBIDDEN_MARKERS = ("acled", "rferl", "rfe/rl", "radio free europe", "radiofree
 FORBIDDEN_PATTERN = re.compile(
     r"(?<![a-z0-9])(?:" + "|".join(re.escape(m) for m in FORBIDDEN_MARKERS) + r")")
 # Inputs of the screen and the selection whose uncommitted edits mark the build dirty.
-TRACKED_INPUTS = ("corpus", "probes/event_scan.py", "docs/research/probe-set",
+TRACKED_INPUTS = ("corpus", "probes/event_scan.py", "data/event-phrases",
                   "tradeflows/holdout_events.json", "pyproject.toml", "uv.lock")
 
 Counter_ = Callable[[Sequence[str]], list[int]]

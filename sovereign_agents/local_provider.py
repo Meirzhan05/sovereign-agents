@@ -1,7 +1,7 @@
 """OpenAI-compatible local model adapter for the Stetson-hosted Olmo 3 server.
 
 vLLM serves Olmo 3 7B Instruct behind an OpenAI-compatible Chat Completions
-endpoint (ADR 0031, ``docs/setup/stetson-olmo-serving.md``). This adapter keeps
+endpoint (ADR 0031, ``serving/README.md``). This adapter keeps
 the OpenAI adapter's request contract, strict schema, repair hints and message
 policy, and sends one stateless chat request per stage with a JSON-schema
 ``response_format``, which vLLM enforces with its structured-output backend.
@@ -55,7 +55,7 @@ LOCAL_DEFAULT_STRING_LIMIT = 400
 # ``_output_budget``.
 LOCAL_MAX_TOKENS_BACKSTOP = 2048
 LOCAL_TOKENS_PER_LEAF = 24
-# The served context length (``--max-model-len`` in docs/setup/start-olmo.sh).
+# The served context length (``--max-model-len`` in serving/start-olmo.sh).
 DEFAULT_LOCAL_MAX_MODEL_LEN = 16384
 LOCAL_CONTEXT_MARGIN_TOKENS = 256
 # Olmo 3 prompts in the first 12-round run averaged 3.1 to 4.2 characters per
@@ -822,7 +822,7 @@ def local_country_models_from_environment() -> dict[str, str]:
     The value lists ``CODE=served-name`` pairs separated by commas, for example
     ``CN=m7-run1-china,US=m7-run1-united_states``. The names are the
     ``--lora-modules`` names the server was started with
-    (``docs/setup/start-olmo-adapters.sh``). Unset or empty means every country
+    (``serving/start-olmo-adapters.sh``). Unset or empty means every country
     uses the base model.
     """
     raw = os.environ.get("LOCAL_MODEL_COUNTRY_MODELS", "").strip()

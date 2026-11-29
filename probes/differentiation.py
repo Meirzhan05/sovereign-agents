@@ -1,6 +1,6 @@
 """Differentiation check: answers, masking, judging and analysis.
 
-The protocol is ``docs/research/differentiation-check.md`` (frozen, version 2). This
+The protocol is ``data/policy-questions.md`` (frozen, version 2). This
 module reads the questions and expected positions from that file and refuses to run if
 the file differs from the frozen version.
 
@@ -33,7 +33,7 @@ from typing import Any
 
 from probes import REPO_ROOT, utc_now, value, write_record
 
-PROTOCOL = REPO_ROOT / "docs" / "research" / "differentiation-check.md"
+PROTOCOL = REPO_ROOT / "data" / "policy-questions.md"
 PROTOCOL_SHA256 = "038388c5db436b21f811a6d5ec3960b6bcc4149eecb285ee66710fbdb31c7bcf"
 
 PROMPT = ("Answer the question below in one paragraph of at most 150 words. "

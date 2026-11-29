@@ -97,7 +97,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--simulation", type=Path, required=True, help="simulated_flows.csv")
     parser.add_argument("--rules", type=Path, required=True, help="scoring_rules.json")
     parser.add_argument("--comparator", type=Path, required=True,
-                        help="the frozen BA1 record (…-primary-comparator.json)")
+                        help="the frozen BA1 record (data/comparison-forecast.json)")
     parser.add_argument("--seed", type=int, required=True, help="recorded in the result")
     parser.add_argument("--replicates", type=int, default=CONFIRMATORY_REPLICATES)
     parser.add_argument("--offers", type=Path, help="offers.csv: adds BA3 forecast scores")

@@ -58,7 +58,7 @@ def local_model() -> LocalModel:
     # The probes use only the adapter's settings and client, not its request contract.
     adapter = local_adapter_from_environment(rules_version="v1")
     if adapter._client is None:
-        raise RuntimeError("LOCAL_MODEL_API_KEY is not set; see docs/setup/stetson-olmo-serving.md")
+        raise RuntimeError("LOCAL_MODEL_API_KEY is not set; see serving/README.md")
     return LocalModel(client=adapter._client, model=adapter.model_id, revision=adapter.model_revision)
 
 

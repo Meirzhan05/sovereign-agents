@@ -50,7 +50,7 @@ from corpus.schema import CUTOFF
 from probes.event_scan import RULE_SETS, RULES, SIGNAL_SETS, WINDOW, compile_rules, match_rule
 
 REPO = Path(__file__).resolve().parent.parent
-PROBE_SET = REPO / "docs" / "research" / "probe-set"
+PROBE_SET = REPO / "data" / "event-phrases"
 PHRASE_FILES = (PROBE_SET / "phrases-v1.json", PROBE_SET / "phrases-v2.json")
 EVENTS_FILE = REPO / "tradeflows" / "holdout_events.json"
 RULES_FILE = REPO / "probes" / "event_scan.py"

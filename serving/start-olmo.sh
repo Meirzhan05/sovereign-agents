@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start Olmo 3 7B Instruct with vLLM, per docs/setup/stetson-olmo-serving.md.
+# Start Olmo 3 7B Instruct with vLLM, per serving/README.md.
 # Copy to ~/sovereign-agents/start-olmo.sh on the server (mode 700); the API key
 # stays in ~/.olmo_api_key. If you change a flag here, change
 # EXPECTED_SERVER_SETTINGS in sovereign_agents/local_provider.py too.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start Olmo 3 7B Instruct with vLLM and the LoRA adapters of one training run
 # (the four country adapters, and the neutral adapter when the run has one),
-# per docs/setup/stetson-olmo-serving.md ("Serving the country adapters"). Same settings as start-olmo.sh, plus LoRA. The base model stays
+# per serving/README.md ("Serving the country adapters"). Same settings as start-olmo.sh, plus LoRA. The base model stays
 # available under its own name, so base-model and adapter runs share one server.
 # Copy to ~/sovereign-agents/start-olmo-adapters.sh on the server (mode 700).
 # Usage: start-olmo-adapters.sh <gpu-index> <training-run-dir>

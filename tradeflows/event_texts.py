@@ -70,8 +70,8 @@ FULL_ROUNDS = 2  # ADR 0044, Decision 2: the full text in its month and the next
 RECENT_ROUNDS = 6  # then the one-line entry for six more rounds
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PHRASES_V1 = REPO_ROOT / "docs" / "research" / "probe-set" / "phrases-v1.json"
-PHRASES_V2 = REPO_ROOT / "docs" / "research" / "probe-set" / "phrases-v2.json"
+PHRASES_V1 = REPO_ROOT / "data" / "event-phrases" / "phrases-v1.json"
+PHRASES_V2 = REPO_ROOT / "data" / "event-phrases" / "phrases-v2.json"
 
 # The template's measure types. ADR 0044 names seven (tariff, sanction designation,
 # import ban, price cap, production decision, military action, agreement); the other

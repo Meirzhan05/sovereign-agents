@@ -487,7 +487,7 @@ def comparator_from_record(data: Mapping[str, Any], source: str = "comparator") 
 
 
 def load_comparator(path: Path) -> Comparator:
-    """Load the frozen BA1 record (``docs/research/probe-results/*-primary-comparator.json``)."""
+    """Load the frozen BA1 record (``data/comparison-forecast.json``)."""
     data = json.loads(path.read_text(encoding="utf-8"))
     comparator = comparator_from_record(data, source=path.name)
     return Comparator(

@@ -87,10 +87,8 @@ The full study is described in the final paper, which is submitted separately.
 | `probes/` | The JSON format check, the policy-question check and the event-text search |
 | `holdout_scoring/` | Export of runs to tables and the test measures |
 | `baseline_forecasts/` | The simple forecast used as a comparison |
-| `docs/adr/` | Design decision records, one per decision, in order |
-| `docs/research/` | Study protocols, data source records and decision records |
-| `docs/research/probe-results/` | Saved results of the adapter checks, the training recipe trial and the chosen comparison forecast |
-| `docs/setup/` | How to serve Olmo 3 and the adapters with vLLM on a GPU server |
+| `data/` | Fixed study files the code reads: the policy questions, the event phrase lists, the comparison forecast and the known-events list |
+| `serving/` | Scripts and a guide to serve Olmo 3 and the adapters with vLLM on a GPU server |
 | `pyproject.toml`, `uv.lock` | Python project and exact locked dependency versions |
 | `.env.example` | Template for local settings (copy to `.env`) |
 
@@ -108,7 +106,7 @@ The full study is described in the final paper, which is submitted separately.
 **To train adapters and run new simulations (GPU server):**
 
 - One or two NVIDIA GPUs with 24 GB of memory (the study used two RTX 4090 cards).
-- vLLM 0.32.0 to serve the model and adapters (`docs/setup/stetson-olmo-serving.md`).
+- vLLM 0.32.0 to serve the model and adapters (see [`serving/README.md`](serving/README.md)).
 - The training environment in `training/requirements-train.txt` (PyTorch,
   Transformers, PEFT, TRL, Accelerate, Datasets, bitsandbytes and their dependencies).
 - Disk space for the model (about 15 GB), the Wikipedia dump (11.6 GB), the other
@@ -183,7 +181,7 @@ The full study needs the GPU server. The steps below follow the order of the pap
 Each package README gives the details and all options.
 
 1. **Serve the base model** with vLLM and open an SSH tunnel to it. See
-   [`docs/setup/stetson-olmo-serving.md`](docs/setup/stetson-olmo-serving.md).
+   [`serving/README.md`](serving/README.md).
 2. **Build the corpora** ([`corpus/README.md`](corpus/README.md)). One source (the UN
    General Debate Corpus) needs a short form on Harvard Dataverse before download.
 
@@ -194,7 +192,8 @@ Each package README gives the details and all options.
 
 3. **Train the five adapters** ([`training/README.md`](training/README.md)), with the
    configurations in `training/configs/m7-run1-*.toml`, then serve them with
-   [`docs/setup/start-olmo-adapters.sh`](docs/setup/start-olmo-adapters.sh).
+   [`serving/start-olmo-adapters.sh`](serving/start-olmo-adapters.sh). The training run in
+   the study is named `m7-run1`, so its adapters are served as `m7-run1-china` and so on.
 4. **Build the simulation's input file** from published data
    ([`tradeflows/README.md`](tradeflows/README.md)), and check it:
 
@@ -217,7 +216,7 @@ Each package README gives the details and all options.
    ```
 
 7. **Run the policy-question check.** The questions, expected positions and measures
-   are fixed in [`docs/research/differentiation-check.md`](docs/research/differentiation-check.md).
+   are fixed in [`data/policy-questions.md`](data/policy-questions.md).
    Only the judging step is paid; it reads the Anthropic key from a file.
 
    ```bash
@@ -293,11 +292,14 @@ Exact versions are in `uv.lock` and `training/requirements-train.txt`.
 | [World Agricultural Supply and Demand Estimates and PSD](https://www.usda.gov/oce/commodity/wasde), USDA | Soybean and wheat supply and use | Public domain |
 | [World Bank Commodity Price Data (Pink Sheet)](https://www.worldbank.org/en/research/commodity-markets) | Monthly world prices | CC BY 4.0 |
 | OPEC Annual Statistical Bulletin, editions 2019–2024 | Russia's and Iran's energy totals | OPEC terms; cited |
-| United Against Nuclear Iran tanker tracker | Estimates of Iran's crude exports | UANI terms of use; cited |
+| United Against Nuclear Iran tanker tracker | A secondary estimate of Iran's crude exports, in scoring | UANI terms of use; cited |
+| [JODI-Oil](https://www.jodidata.org/oil/) | Monthly crude oil totals, 2010–2015 | JODI terms; cited |
+| UN Energy Statistics Yearbook and Canada Energy Regulator conversion tables | Unit conversion factors | Publishers' terms; cited |
+| News pages on Russia's 2025 energy exports | Rough yearly totals where no official figure exists | Cited in `tradeflows/energy_fill.py` |
 
-Every source is recorded with its URL, date and hash in `docs/research/` (files ending
-in `-sources.md` and `-source-record.md`) and in the package READMEs. Full references
-are in the paper.
+Each download step records the source, the retrieval date and a SHA-256 hash for every
+file it downloads. The package READMEs describe the sources, and the final paper
+gives the full references.
 
 ## Known limitations
 
@@ -325,7 +327,8 @@ are in the paper.
 - **No automated test suite.** The repository keeps only the checks whose results the
   paper reports, not the unit tests used during development.
 - **Earlier stages remain in the code.** The engine still supports the earlier
-  synthetic worlds (configuration versions 1 to 10) so that their recordings replay.
+  synthetic worlds that came before the real-data simulation, so that their recordings
+  still replay.
 
 The final paper discusses these limitations in full.
 

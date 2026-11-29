@@ -3,7 +3,7 @@
 **Frozen at stage 1.** ``tradeflows.comparator`` chose the primary comparator
 (BA1) with this code, and ``holdout_scoring.baselines`` scores with it at stage
 3. Changing any formula, or the order of any sum, changes the frozen stage-1
-record (``docs/research/probe-results/2026-11-05-primary-comparator.json``).
+record (``data/comparison-forecast.json``).
 ``tests/test_baseline_forecasts.py`` pins exact outputs without the snapshot;
 ``python -m tradeflows.comparator choose`` recomputes the record from it.
 
