@@ -568,7 +568,7 @@ with st.sidebar:
         )
         world_file_text = ""
         if world_version == REAL_WORLD_VERSION:
-            # Version 11 is built from one world-inputs file (Milestone 6 PR 7). Loading it
+            # Version 11 is built from one world-inputs file. Loading it
             # is free; the file's notice and provisional count show before the paid action.
             world_file_text = st.text_input(
                 "World-inputs file",

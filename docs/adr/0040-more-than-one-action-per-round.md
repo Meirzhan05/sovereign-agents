@@ -1,7 +1,7 @@
 # More than one action per round
 
-**Date:** November 3, 2026; revised November 4 after an independent review of
-PR #52. **Status:** Accepted (owner decision, November 5, 2026): Option 2b
+**Date:** November 3, 2026; revised November 4 after an independent review.
+**Status:** Accepted (owner decision, November 5, 2026): Option 2b
 with every recommended value in [Parameters to choose](#parameters-to-choose),
 including that 2b meets holdout plan 1.0's precondition. The new-run default
 stays open, as the table says: the owner decides it after test-world runs.
@@ -12,7 +12,7 @@ stays open, as the table says: the owner decides it after test-world runs.
 [Consequences](#consequences) (`AGENTS.md`, `GLOSSARY.md`, ADRs 0004, 0005 and
 0032) now describe version 10 next to the earlier rules. Proposal B4 in the
 [world rulebook](../reports/Sovereign_Agents_World_Rules.html). The owner's
-Milestone 6 roadmap (a claude.ai artifact, not a repository file) lists it as
+The project roadmap lists it as
 "Write an ADR for more than one action per round, then build it". Numbered 0040
 because 0035–0039 are taken on unmerged branches.
 
@@ -29,7 +29,7 @@ to incoming offers do not use up a turn. The order is a seeded shuffle rotated b
 one position each round. `AGENTS.md` fixes this: "Each country initiates at most
 one 3-unit offer per round".
 
-Three things make this rule too narrow for Milestone 6:
+Three things make this rule too narrow for the real-data world:
 
 - **A round is one real month (ADR 0031)** with four commodities (crude oil,
   pipeline gas and LNG, soybeans, wheat). In a real month China buys crude from
@@ -431,7 +431,7 @@ notebooks, one run takes about:
 - the pre-cutoff comparison, free-running only (20 runs);
 - the 16 adapter-to-seat runs of 1.2(b).
 
-The pending ME5 revision on `claude/milestone3-test-design-37b052` runs the
+The pending ME5 revision on a separate branch runs the
 pre-cutoff comparison in both modes as well, which makes 96 runs. That figure
 is conditional on the owner accepting ME5.
 
@@ -532,7 +532,7 @@ a test-world run.
 
 ## Holdout measures that change
 
-The plan says a measure is revised and frozen again if a Milestone 6 ADR changes
+The plan says a measure is revised and frozen again if a real-data world ADR changes
 something it depends on. If this ADR is accepted, these Section 1 items need
 revising. This ADR does not edit the plan. Another session is working on it,
 and the revisions belong in the plan once the owner decides.
@@ -578,7 +578,7 @@ pairwise precedence only with commodities pooled. With two (or four)
 commodities each commodity sees only half of the eight cycle orders: with seed
 42 over 12 rounds only Russia and China ever move first in food, and some pairs
 precede each other 9:3 within one commodity. The owner chose ("Fix them all",
-PR #58 review) a counter per commodity that advances by one per round:
+code review) a counter per commodity that advances by one per round:
 `g(r, k) = (r − 1) + ⌊2n · i(k) / m⌋`, where `i(k)` is commodity `k`'s index
 in the seeded base phase order. Over every `2n` rounds (8 with four countries)
 each commodity's phases see every order once, so in each commodity every

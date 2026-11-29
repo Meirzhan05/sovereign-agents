@@ -1,4 +1,4 @@
-"""Differentiation check (Milestone 8): answers, masking, judging and analysis.
+"""Differentiation check: answers, masking, judging and analysis.
 
 The protocol is ``docs/research/differentiation-check.md`` (frozen, version 2). This
 module reads the questions and expected positions from that file and refuses to run if

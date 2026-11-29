@@ -2,7 +2,7 @@
 
 On October 13, 2026, the owner found the dashboard overwhelming and hard to
 follow before, during and after a run, asked for much less unnecessary text,
-asked that milestone labels ("M4") stop appearing in the interface, and approved
+asked that internal labels ("M4") stop appearing in the interface, and approved
 a redesign that splits the single long page into views by purpose.
 
 With no run open, the start page explains the experiment in one paragraph and
@@ -25,7 +25,7 @@ four lazily rendered tabs follow:
   every turn, observations, notebook versions and every recorded attempt.
 
 Interface text names rules in plain words ("changing conditions", "earlier
-rules", "configuration version 8") instead of milestone labels. Internal
+rules", "configuration version 8") instead of internal labels. Internal
 identifiers, recorded rules versions, validation errors and frozen report
 evidence are unchanged, so recordings, replay and saved reports keep their
 meaning and integrity checks.

@@ -1,4 +1,4 @@
-"""Knowledge-cutoff probes for the served models (Milestone 3, holdout plan Section 3.6).
+"""Knowledge-cutoff probes for the served models (holdout plan Section 3.6).
 
 Each probe sends stateless requests to the local model server and writes a JSON record
 of every prompt, sampling setting and answer. Downloads and raw records stay outside

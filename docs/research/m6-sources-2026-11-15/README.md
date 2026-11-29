@@ -1,6 +1,6 @@
-# Milestone 6 open values: sources and owner decisions (November 15, 2026)
+# Open values of the real-data world: sources and owner decisions (November 15, 2026)
 
-Four delegated searches looked for the pages that the accepted Milestone 6 ADRs
+Four delegated searches looked for the pages that the accepted real-data world ADRs
 (0041, 0042, 0045) still needed. Their full notes are in this folder:
 
 - `access.md`: pipeline-gas links, Iran's LNG exports and Iran's crude buyers (ADR 0042 Decision 5);

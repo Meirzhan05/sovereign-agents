@@ -1,4 +1,4 @@
-# Holdout scoring (Milestone 3)
+# Holdout scoring
 
 The scoring pipeline for the holdout test: China's import-share error and its
 pool, the 1.6 baselines, C1 and C2 with Holm's procedure and their bootstrap,
@@ -17,10 +17,6 @@ It does not choose the comparator. It reads the frozen file that BA1's
 stage-1 computation writes and checks it against ADR 0038's candidates.
 
 ## Run
-
-```bash
-uv run pytest -q holdout_scoring
-```
 
 ```bash
 uv run python -m holdout_scoring --reference reference.csv --simulation simulated_flows.csv --rules scoring_rules.json --comparator docs/research/probe-results/2026-11-05-primary-comparator.json --offers offers.csv --clusters clusters.csv --cluster-values cluster_values.csv --seed 20261105 --out result.json
@@ -154,7 +150,7 @@ still to be written.
 ### The comparator — the frozen BA1 record
 
 `--comparator` takes the stage-1 record that `tradeflows/comparator.py` writes
-(`docs/research/probe-results/2026-11-05-primary-comparator.json`, PR #56) as
+(`docs/research/probe-results/2026-11-05-primary-comparator.json`) as
 it is. The scorer reads the choices under `series.<commodity>.choice`:
 
 ```json
@@ -531,7 +527,7 @@ November 12, 2026** (`docs/research/stage2-owner-decisions.md`).
 
 ## Exporting a version 11 recording
 
-`export_v11.py` (Milestone 8) turns one finished version 11 recording into rows of
+`export_v11.py` turns one finished version 11 recording into rows of
 `simulated_flows.csv`, `offers.csv`, `slots.csv`, `menus.csv`, `round_end.csv` and
 `refusals.csv`, appended to one directory:
 

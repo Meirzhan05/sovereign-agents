@@ -1,4 +1,4 @@
-"""The simulation JSON check for the country adapters (Milestone 7).
+"""The simulation JSON check for the country adapters.
 
     uv run python -m probes.adapter_json_check BASE_TRACE ADAPTER_TRACE [--out DIR]
 

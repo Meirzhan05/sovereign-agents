@@ -58,6 +58,6 @@ One run each under the same seeds: descriptive, not a finding. The schema rules 
   Mean selection gap: base 17.0, adapters 10.5. Forecast improvement from the first to
   the last four rounds: base -0.331, adapters -0.317. One run each: descriptive, not a
   finding, and not a measure of the adapters' forecasting.
-- **Verdict for Milestone 7's format check:** training on plain documents did not
+- **Verdict for adapter training's format check:** training on plain documents did not
   break the adapters' ability to answer the game's requests (234 of 237 first tries
   valid against the base model's 214 of 214, and the October 30 base run's 224 of 226).

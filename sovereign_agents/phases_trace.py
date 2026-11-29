@@ -35,7 +35,7 @@ from .phases import iterate_slots, phase_order
 from .versions import M4_PROMPT_KEYS, PROMPT_VERSIONS
 
 SCHEMA_VERSION = 10
-# Version 11 (Milestone 6) keeps the commodity phases and is validated the
+# Version 11 keeps the commodity phases and is validated the
 # same way: by replay through the engine plus engine-independent checks.
 REAL_WORLD_SCHEMA_VERSION = 11
 SCHEMA_VERSIONS = (SCHEMA_VERSION, REAL_WORLD_SCHEMA_VERSION)

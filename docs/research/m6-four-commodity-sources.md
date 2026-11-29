@@ -265,7 +265,7 @@ Two more flags come from the method rather than a contradiction:
 
 ### Review fixes, November 8
 
-An xhigh review of PR #66 found these; each is fixed and tested, and the
+A code review found these; each is fixed and tested, and the
 `2026-11-07` tables were rebuilt from commit `45f4ea5` (a git checkout, so the
 manifest names it):
 

@@ -1,4 +1,4 @@
-"""The version 11 report (Milestone 6 PR 7), built only from a recording.
+"""The version 11 report, built only from a recording.
 
     uv run python -m sovereign_agents.report_v11 TRACE [--markdown OUT] [--json OUT]
 

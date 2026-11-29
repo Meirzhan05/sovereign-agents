@@ -1,4 +1,4 @@
-"""Forgetting test on text unrelated to the training topics (Milestone 8).
+"""Forgetting test on text unrelated to the training topics.
 
     # 1. Draw the sample (CPU only, reads the local Wikipedia dump)
     python -m training.forgetting sample --raw-root ~/sovereign-agents-data/raw \\
@@ -8,7 +8,7 @@
     python -m training.forgetting evaluate --sample FILE.jsonl --out DIR --gpu 1 \\
         --adapter china=PATH --adapter united_states=PATH ... --adapter neutral=PATH
 
-Milestone 7's cross-corpus check (``training.evaluate``) measured each adapter on the
+Adapter training's cross-corpus check (``training.evaluate``) measured each adapter on the
 neutral holdout. That corpus is Wikipedia matched to the countries' topics (trade,
 energy, diplomacy, economy), so it is close to the training text and only a partial
 check of forgetting. This test uses Wikipedia articles from the same dump (1 November

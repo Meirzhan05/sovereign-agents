@@ -1,4 +1,4 @@
-# Training recipe trial (Milestone 7) — November 5, 2026
+# Training recipe trial — November 5, 2026
 
 A small LoRA trial on the Stetson server's GPU 1 to settle memory, speed and the
 first-stage recipe before the final corpora exist (ADRs 0030, 0031). It used a small
@@ -188,7 +188,7 @@ The final corpora are still being built and the balancing rule (ADR 0030's open
 question) was not decided when this trial ran, so the first rows bound the range. The
 final phase1-v5 corpora have since been built at about 4.68 million tokens each (five
 corpora, reported by the corpus session; the build is on branch
-`claude/jolly-nash-a764ec`), so the last row is the relevant one: about 42 minutes
+a separate branch), so the last row is the relevant one: about 42 minutes
 per adapter per pass on one GPU. Two passes double it (about 7 hours for all five on
 one GPU). Training alone measured about 2,020 to 2,090 tokens per second, so these
 times are about 10% high for training alone. Evaluating as often as the sweep did

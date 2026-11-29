@@ -1,7 +1,7 @@
 # Value preferred reserves without adding a trading restriction
 
 **Date:** October 11, 2026. **Status:** Accepted and implemented. See
-[STATUS](../../STATUS.md) for verification and pending genuine gates.
+STATUS for verification and pending genuine gates.
 
 M4 introduces partner preference changes alongside production and need shocks.
 The owner chose flexible priorities rather than compulsory extra reserve floors.

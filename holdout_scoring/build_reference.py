@@ -11,7 +11,7 @@ and wheat kt):
   partner's monthly quantity per 8-digit code, summed to the five series. The
   customs total is the sum over all partners.
 - **Earlier months (2023-10 to 2024-12)**, for the baselines and seasonal terms, from
-  the Milestone 6 four-commodity table (UN Comtrade, China as reporter). This is the
+  the real-data world four-commodity table (UN Comtrade, China as reporter). This is the
   series break TM2 check 4 measures.
 
 Both sources are converted from tonnes with the same factors (``tradeflows.units``),

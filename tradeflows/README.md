@@ -1,4 +1,4 @@
-# Real-world trade tables (Milestone 5)
+# Real-world trade tables
 
 Monthly trade flows from official sources, used later to set the simulation's
 starting state and needs, monthly world prices from the World Bank Pink Sheet
@@ -58,12 +58,6 @@ against its recorded sha256, refuses unlisted files, and never touches the netwo
 against its sidecar's sha256 and joins Brent to the crude table by month. `prices`
 writes the full price table from the same file (`--start`, default `2010-01`; `--end`,
 default the edition's latest month).
-
-Tests (fixtures only, no network):
-
-```bash
-uv run pytest -q tradeflows/tests
-```
 
 ## The table
 
@@ -313,7 +307,7 @@ sha256, its edition and its path (`pinksheet_path`).
 
 ## Four commodities
 
-Milestone 6 needs real starting states, each country's monthly need (its total imports
+The real-data world needs real starting states, each country's monthly need (its total imports
 of the previous month) and history for the baselines. `tradeflows/commodities/` extends
 the crude slice to all four commodities and five HS codes: crude oil (2709), LNG
 (271111), pipeline gas (271121), soybeans (1201) and wheat (1001), among China, the
@@ -560,13 +554,11 @@ the alternatives and the owner's choices. **Status: accepted** by the owner on N
 | Million mmbtu per bcm (gross) | 40 MJ/m³ × 0.9478 mmbtu/GJ × 10³ = 37.912 | Energy Institute Statistical Review 2024 (GCV standard); CER energy terms |
 
 `units` also has the conversions to the plan's units (kb/d with calendar days, bcm, kt)
-and ADR 0041's payments in $ million. `tradeflows/tests/test_units.py` checks the
-record's table against the module and fails if another module in `tradeflows` assigns a
-factor itself. The archived source copies are saved under
+and ADR 0041's payments in $ million. The archived source copies are saved under
 `~/sovereign-agents-data/raw/conversion_factors/2026-11-09/` with sidecars and a
 manifest.
 
-## World inputs (Milestone 6, configuration version 11)
+## World inputs (configuration version 11)
 
 `world_inputs.py` turns the built tables into the one file the version-11 engine loads
 for a window (ADRs 0041–0045 as accepted November 7, 2026, amended November 8). It
@@ -585,7 +577,7 @@ uv run python -m tradeflows.world_inputs --window development
 A custom window: `--name <name> --kind development|holdout|comparison --warmup
 YYYY-MM:YYYY-MM --run YYYY-MM:YYYY-MM --base YYYY-MM:YYYY-MM`. Presets: `development`
 (warm-up July–December 2021, run January–April 2022, base July 2020 – June 2021; the
-owner's November 9 choice for the Milestone 6 timed run) and `holdout` (warm-up July–
+owner's November 9 choice for the real-data world timed run) and `holdout` (warm-up July–
 December 2024, test January 2025 – August 2026, base July 2023 – June 2024). Only a
 holdout window may reach 2025; a development window stays inside January 2019 – April
 2022 (TM1).
@@ -688,14 +680,14 @@ spans of the by-origin table (ADRs 0041, 0042).
 ## The holdout event table
 
 `holdout_events.json` has one row for each of the 38 holdout test events (T1–T9,
-S1–S9, R1–R11, O1–O5, H1–H4). Milestone 6 will turn it into simulation rules:
+S1–S9, R1–R11, O1–O5, H1–H4). The real-data world will turn it into simulation rules:
 sanctions as blocked pairs, tariffs as an added cost. It is written by hand, so it
 lives in git beside the code. Every fact comes from four documents; the only web pages
 opened were the cited sources, on November 3, 2026, to read their publication dates,
 and three pages added on November 4 (below):
 
 - `docs/research/holdout-plan.md`, Sections 2.1–2.8 and 3.4, as of commit `12a941f`
-  on `milestone3-event-probes`. That branch adds S9 and revises T6 and T9; the plan on
+  on a separate branch. That branch adds S9 and revises T6 and T9; the plan on
   `master` still lists 37 events until the branch is merged.
 - The three November 3, 2026 anticipation results on the same branch
   (`docs/research/probe-results/2026-11-03-anticipated-events.md` and the two
@@ -725,7 +717,7 @@ build or run that uses the table records.
 | `event_month` | `t_e`, the announcement month (plan 1.0); checked against the announcement |
 | `information_month` | the month the event's text may first reach the models (ADR 0036): the earliest month in `source_published`. Later than `t_e` for T6 and R9 (both still before their rules bind); blank for S4 and S5, whose pages could not be dated |
 | `actor`, `target` | codes below; for an agreement both parties are actors and each is the other's target. `target` follows the plan's Countries column (rule below) |
-| `countries_plan`, `commodities_plan`, `description` | the plan's Countries, Commodities and Event columns, as written. **`description` is researcher-only** and must never be shown to a model: it mixes in facts from pages later than `information_month` (H1's March to May shut-ins and April Brent prices, H4's September and October facts). No field of the table is model-visible text; Milestone 6 writes that text from the pages published by `information_month` (ADR 0036) |
+| `countries_plan`, `commodities_plan`, `description` | the plan's Countries, Commodities and Event columns, as written. **`description` is researcher-only** and must never be shown to a model: it mixes in facts from pages later than `information_month` (H1's March to May shut-ins and April Brent prices, H4's September and October facts). No field of the table is model-visible text; the real-data world writes that text from the pages published by `information_month` (ADR 0036) |
 | `measures` | one or more of `tariff`, `tariff_reduction`, `purchase_commitment`, `agreement`, `sanction`, `price_cap`, `import_ban`, `export_restriction`, `production_decision`, `membership_change`, `supply_disruption`, `blockade` |
 | `products` | HS codes: `2709` crude oil, `271111` LNG, `271121` pipeline gas (natural gas in gaseous state), `1201` soybeans, `1001` wheat. The plan's "All four" is all five codes |
 | `links` | the scored links of plan 2.7: `exporter`, `importer`, `product`, `direction` (`+` or `-`) and the plan's reason. Nodes are the four countries and `W`, the world market |
@@ -772,7 +764,7 @@ of the effective date. R9 applies from March 18 and binds in April; T4's rule bi
 China's April 12 date, which its scored links follow. No scored event's text may reach
 the models after its rule binds.
 
-**Pages added outside the plan** (November 4, 2026, after the PR #49 review). The
+**Pages added outside the plan** (November 4, 2026, after the code review). The
 plan's pages for H1, H3 and H4 all date from after the month the rule binds, so the
 engine would have closed or reopened the Hormuz links one or two rounds before any
 country was told. One dated page from each event's own month was added after the
@@ -815,11 +807,7 @@ known event without its evidence and months, or whose window does not start in i
 event month; a blank field without a reason; an event with both links and a context
 reason, or neither; repeated IDs, links, sources, products or measures; unknown or
 missing keys. Validation does not read `description` or the notes, which are
-researcher-only. The tests pin every event's announcement and effective dates, Countries
-and Commodities text, links, directions, 1.1(g) dates and sources to the plan's values
-(`tradeflows/tests/holdout_plan.py`), the three added pages, their dates and snapshots,
-and the table's sha256 (which only says the file changed; the content pins catch
-drift).
+researcher-only.
 
 **Left blank, because the sources do not fill them:**
 
@@ -852,7 +840,7 @@ drift).
   August 2025 extension, the effective dates of China's T6 notices, General License
   126's wind-down date (R6), whether T1's tariffs still apply after November 2025,
   and tariff rates and cap levels as numbers (they are in the descriptions only).
-  Milestone 6 needs the rates and end dates for its rule table.
+  the real-data world needs the rates and end dates for its rule table.
 
 ## The event texts (stage 2, draft)
 

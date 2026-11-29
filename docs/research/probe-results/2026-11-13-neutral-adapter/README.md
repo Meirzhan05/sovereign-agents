@@ -1,6 +1,6 @@
 # Neutral adapter: training, held-out loss and simulation JSON check (November 13, 2026)
 
-The neutral control adapter of the first training run (Milestone 7; ADR 0031;
+The neutral control adapter of the first training run (ADR 0031;
 owner decision B4). Its event probes are reported with the country adapters' in
 `../2026-11-12-adapter-event-probes.md`.
 

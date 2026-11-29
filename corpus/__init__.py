@@ -1,4 +1,4 @@
-"""Country-document corpus for the per-country LoRA adapters (Milestone 4, phase 1).
+"""Country-document corpus for the per-country LoRA adapters (phase 1).
 
 Raw downloads and built corpora live outside git, under ``data_root()``.
 """

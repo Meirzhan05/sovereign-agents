@@ -18,7 +18,7 @@ researcher when this plan was fixed". That reason no longer holds:
 - October 2026 has passed, so its events were known when the remaining test
   design was written;
 - 1.0 "Preconditions" lets the measures be revised and frozen again after the
-  Milestone 6 ADRs, which come after the test design.
+  the real-data world ADRs, which come after the test design.
 
 The plan also leaves three gaps for later months:
 - it has no rule for which events are shown or scored; the shortlist ends with
@@ -111,7 +111,7 @@ The plan also leaves three gaps for later months:
      as secondary comparisons. They use ADR 0038's bootstrap with 95%
      intervals.
 
-   Prospective scoring is not a gate for Milestone 3 or for the retrospective
+   Prospective scoring is not a gate for the holdout test design or for the retrospective
    holdout result.
 8. **`gpt-6-luna`.** Its prospective rounds are described as leakage-free only
    if its model identifier is a fixed snapshot, recorded at the measure freeze
@@ -143,7 +143,7 @@ The plan also leaves three gaps for later months:
     decisions late, because EIA often reports them in the next month's STEO.
 - **A hash committed before the data** is the only evidence, visible to
   others, that the simulated month came first.
-  - The adapters (Milestone 7) may not exist for the first prospective months,
+  - The adapters may not exist for the first prospective months,
     so those can only be post-freeze.
   - They stay free of design leak as long as nothing is tuned on them (plan
     Section 7, TM1).
@@ -193,7 +193,7 @@ The plan also leaves three gaps for later months:
 - Plan 4.1's "Prospective: October 2026 onward" and the 4.2 paragraph on
   prospective months are replaced by this rule. The buffer row covers
   September 2026 to the month before the prospective start.
-- The start depends on when the Milestone 6 ADRs are accepted and is likely
+- The start depends on when the real-data world ADRs are accepted and is likely
   to be months after the stage-1 freeze.
 - Each prospective and buffer month needs a small, fixed piece of work: check
   the listed sources, then write and commit the event texts. Once the system

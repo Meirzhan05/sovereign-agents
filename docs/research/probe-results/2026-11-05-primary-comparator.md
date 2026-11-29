@@ -108,9 +108,9 @@ scoring vintage at stage 3 (TM2), not from this download.
     same for every candidate.
 - **Shared Comtrade rules.** The country-total filter, the weight pick (`netWgt`, else
   `qty` or `altQty` in kg) and the value pick (CIF first for imports) are the ones in
-  `tradeflows/sources.py`, shared with the Milestone 5 HS 2709 reader. China's
+  `tradeflows/sources.py`, shared with the trade-table HS 2709 reader. China's
   `primaryValue` equals its CIF value in all 724 total records here, and no record of
-  the Milestone 5 2024 snapshot has its weight only in `altQty`, so sharing changed
+  the trade-table 2024 snapshot has its weight only in `altQty`, so sharing changed
   neither output.
 - **Empty and filtered months.** A month file with no rows is Comtrade's unfiled month.
   A file with rows for a series but no country-total row among them is refused rather

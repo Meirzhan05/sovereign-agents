@@ -14,14 +14,7 @@ dependencies = [
 corpus = [
     "tokenizers>=0.21,<1",
 ]
-dev = ["pytest>=8,<10", "mypy>=1.18,<2", "ruff>=0.13,<1"]
-
-[tool.pytest.ini_options]
-testpaths = [
-  "tests", "corpus/tests", "probes/tests", "tradeflows/tests", "holdout_scoring/tests",
-  "baseline_forecasts/tests", "training/tests",
-]
-pythonpath = ["."]
+dev = ["mypy>=1.18,<2", "ruff>=0.13,<1"]
 
 [tool.mypy]
 python_version = "3.12"

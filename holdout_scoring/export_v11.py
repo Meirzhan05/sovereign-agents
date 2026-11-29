@@ -1,4 +1,4 @@
-"""Export one finished version 11 recording to the scoring tables (Milestone 8).
+"""Export one finished version 11 recording to the scoring tables.
 
     uv run python -m holdout_scoring.export_v11 TRACE --condition country --run 1 --out DIR
 

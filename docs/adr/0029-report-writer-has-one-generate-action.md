@@ -3,8 +3,8 @@
 On October 13, 2026, the owner directed that the dashboard's Report writer
 offer a single **Generate report** button. The researcher or professor uses
 the report; a separate factual preview step was an extra control they did not
-need. A first version (#33) was merged on the earlier layout and reverted
-(#34) so the redesigned dashboard (ADR 0028) could merge; this decision applies
+need. A first version was merged on the earlier layout and reverted
+so the redesigned dashboard (ADR 0028) could merge; this decision applies
 to the Report view of that redesign and to Saved reports on its start page.
 
 The dashboard no longer shows **Prepare factual preview**, the saved factual

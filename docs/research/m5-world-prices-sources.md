@@ -1,8 +1,8 @@
-# Milestone 5: monthly world prices from the World Bank Pink Sheet
+# Monthly world prices from the World Bank Pink Sheet
 
 Monthly world prices for crude oil, LNG, pipeline gas, soybeans and wheat, built by
 `tradeflows/prices.py` (series, columns and rules in
-[`tradeflows/README.md`](../../tradeflows/README.md#world-prices)). Milestone 6's
+[`tradeflows/README.md`](../../tradeflows/README.md#world-prices)). The real-data world's
 passive world market will trade at these prices (ADR 0031). Every number comes from
 one saved file. No web page was opened and nothing was downloaded for this step.
 
@@ -128,8 +128,8 @@ about 2.8%. The figure comes from the API gravity convention, specific gravity =
 141.5 / (API + 131.5), here 141.5 / 169.5 = 0.835, and the 42-US-gallon barrel of
 158.987 litres. Together they give 1 / (0.835 × 0.158987) = 7.53 barrels per ton,
 against 7.32 (7.32 / 7.53 = 0.972). Specific gravity is read as tons per cubic metre;
-scaling by water's density at 60 °F (0.999) moves the result by 0.1%. The PR #50
-review's first estimate of 3–4% was too high. The tables keep 7.32, the sourced
+scaling by water's density at 60 °F (0.999) moves the result by 0.1%. The code review's
+first estimate of 3–4% was too high. The tables keep 7.32, the sourced
 factor, and label the price `estimated`. For a comparison with Comtrade unit values of light crude, use the
 price per barrel and the records' own barrels. Per ton, the unit values will look
 higher than Brent by about this gap.

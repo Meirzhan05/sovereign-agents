@@ -1,4 +1,4 @@
-# Neutral control adapter (ADR 0031) for the first training run (Milestone 7): the same
+# Neutral control adapter (ADR 0031) for the first training run: the same
 # recipe as the four country adapters (owner decision B3, November 10, 2026: rank 64,
 # learning rate 4e-4, two passes, stage 1 only; m7-run1-<country>.toml). Only the
 # corpus and the names differ. The corpus is phase1-v7's neutral corpus, which matches

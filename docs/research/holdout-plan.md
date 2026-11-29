@@ -1,4 +1,4 @@
-# Milestone 3 holdout plan
+# Holdout plan
 
 **Date:** October 26, 2026. **Status:** Draft for the owner's review. Nothing in
 this plan has been run against a model. The owner decided three design
@@ -256,7 +256,7 @@ so a country could initiate trade on only one link per month; that rule now
 applies only to versions 1–9 and their recordings (ADR 0040). Under that rule simulated flows cannot be
 expressed in real units, and direction and share agreement would be capped by
 the rule, not by the model. These measures are therefore **conditional on the
-Milestone 6 ADR for more than one action per round** and on the ADRs that adopt
+The real-data world ADR for more than one action per round** and on the ADRs that adopt
 B1, B2, D1 and C1. No holdout run is scored before those ADRs are accepted. If
 an accepted ADR changes something a measure depends on, the measure is revised
 here, marked as revised, and frozen again before any holdout run.
@@ -266,7 +266,7 @@ here, marked as revised, and frozen again before any holdout run.
 November 7, 2026, each with every recommended value. The engine does not have
 these rules yet. The revision and re-freeze of the measures they touch is now
 due; `STATUS.md` lists those measures under "Measures the re-freeze must
-revisit", in its section "Remaining Milestone 6 ADRs drafted (0041–0045)".
+revisit", in its section "Remaining real-data world ADRs drafted (0041–0045)".
 
 *Re-freeze 1 (accepted November 9, 2026).* The revisions are made in 1.0–1.6,
 3.7 and TM2 (check 5), and 2.7's engine column is checked against ADR 0042 as
@@ -1668,7 +1668,7 @@ answer pairs and simulation-format examples):
   `gpt-6-luna` runs (ADR 0031).
 - **Simulation-format examples are a backup, not in the first training run
   (owner decision, November 5, 2026).** The untuned model already answered in
-  valid JSON on the first try 224 times out of 226 (Milestone 2), the obvious
+  valid JSON on the first try 224 times out of 226, the obvious
   source of "right" answers is the numerical comparator that the selection gap
   scores against, and the examples would have to wait for the ADR 0040 turn
   format. The adapters are trained on the country documents and their
@@ -1900,7 +1900,7 @@ scored: 3,898 to 9,216 tokens a month. Code: `probes/cutoff_steo.py`. Record:
   2024; a hand-placed rise after June 2025) is unchanged. No label, measure
   or holdout month changes. Details:
   `docs/research/probe-results/2026-11-10-eia-named-documents-read.md`.
-- Repeat the probes on the neutral and country adapters (Milestone 7).
+- Repeat the probes on the neutral and country adapters.
 
 ## 4. Holdout window
 
@@ -2142,7 +2142,7 @@ The alternative, giving the baselines month `t`'s total, was not taken.
 independent reviews. **Status:** Accepted (owner decision, November 5, 2026):
 every recommendation below is in force as written, except the prospective
 items, which were dropped (ADR 0037 rejected). The recommendations keep their
-"Recommendation" wording as the record. It settles the Milestone 3
+"Recommendation" wording as the record. It settles the holdout test design
 roadmap item "choose test months, measures and baselines" by listing what the
 plan already fixes, what is still open, and a recommendation for each open
 choice. Six choices change fixed text or an owner decision (TM4, TM7, ME1, ME2,
@@ -2156,7 +2156,7 @@ link for other origins, accepted).
 0037 is rejected, and TM5, TM7 and SS2 and the prospective items of TM4 no
 longer apply. They are kept below as the record of the proposal. TM4's rules
 on re-freezes stand as proposed, with ADR 0038. ADR 0040 (more than one action
-per round, a Milestone 6 ADR that 1.0's re-freeze follows) is accepted.
+per round, a real-data world ADR that 1.0's re-freeze follows) is accepted.
 Later the same day the owner accepted ADR 0038 (TM4's re-freeze rules, ME1,
 ME2, BA1, SS1, SS3) and stated that Stetson has no Kpler access, so UANI's
 tracker is the only listed tanker-tracking series (ME7). The owner then
@@ -2232,7 +2232,7 @@ here and in ADRs 0037–0039:
 **What the author of this section had seen.** No by-origin series of China's
 imports for a test month was opened for this section. Its facts are the event
 table (2.7–2.8), the known events (3.4, 3.6), the anticipation labels (3.3,
-step 5), ADR 0036 and the data availability recorded by Milestone 5. But the
+step 5), ADR 0036 and the data availability recorded by the trade-table work. But the
 plan itself records test-period outcomes, and the author read them:
 - **2.5:** the 2026 shut-in volumes and Brent prices; China's crude imports in
   the second quarter of 2026, 32% below the first; and waterborne imports from
@@ -2273,7 +2273,7 @@ so.
 | Four-month rule for the event/other split; 100 offers for a reliability table | 1.0, 1.3(a) |
 | Known-event exclusion by cluster and by link-month; freeze before scoring; the "more than half excluded" warning | 6(a) |
 | Before any holdout run: unit conversion factors, re-frozen measures, the engine-enforced column of 2.7, the event-text file after its second reader's check, the tanker-tracking sources' pages, methods and licenses | 1.0, 1.1(g), 2.7, 3.7, 6(b) step 1 |
-| Event text from the month its cited source was published (`information_month`); engine rules from the first restriction (`rule_month`); no scored rule binds before its text; scoring months stay at the announcement month `t_e`; H1's rule from 2026-03 (owner decision November 4, `rule_month_override`) | ADR 0036 as amended November 3–4 (accepted; on the PR #49 branch with `tradeflows/holdout_events.json`, not merged yet); 1.0, 3.7 |
+| Event text from the month its cited source was published (`information_month`); engine rules from the first restriction (`rule_month`); no scored rule binds before its text; scoring months stay at the announcement month `t_e`; H1's rule from 2026-03 (owner decision November 4, `rule_month_override`) | ADR 0036 as amended November 3–4 (accepted, with `tradeflows/holdout_events.json`); 1.0, 3.7 |
 | Partly anticipated events reported as anticipated | 3.3, step 5 |
 
 ADR 0036's amendment supersedes the sentence in 1.0 and 3.7 that a text
@@ -2377,7 +2377,7 @@ The primary 1.1(b) result for four of the five series is therefore mostly a
 **Data availability.** China's customs bulletin is the only by-origin source
 for flows into China from January 2025:
 - UN Comtrade has China's monthly data only to December 2024.
-- The Milestone 5 crude slice found that stats.customs.gov.cn refuses automated
+- The first crude-oil slice found that stats.customs.gov.cn refuses automated
   requests (HTTP 412).
 - Russia has filed no monthly data with Comtrade since December 2021, and Iran
   none since March 2010. Their flows exist only as partner (mirror) records,
@@ -2449,7 +2449,7 @@ or comparison months. Limiting months also does not limit what text written in
 *Alternatives:*
 - tuning on the comparison window (rejected: it would no longer measure memory
   against reasoning, 4.2);
-- no development window (rejected: the Milestone 6 frictions need calibration
+- no development window (rejected: the real-data world frictions need calibration
   on some months, and naming them is the only protection);
 - simulation-format examples through December 2024, as 3.7 allows (rejected
   for the reason above);
@@ -2471,7 +2471,7 @@ not monthly or breaks.
   - Data downloaded earlier for development are not used for any score.
 - **Download.** If automated requests fail, the owner downloads China's
   bulletin tables by hand. Each file is saved with a sha256 sidecar, like the
-  Milestone 5 raw snapshots.
+  the trade-table raw snapshots.
 - **Checks at stage 3, by script.** The checks run after the vintage is
   downloaded.
   - **What they record.** A committed script records structure only: which
@@ -2606,7 +2606,7 @@ frozen at stage 1" on stand as proposed (ADR 0038).
 October 2026 on "were unknown to both the models and the researcher when this
 plan was fixed". The plan is not frozen, and October 2026 has passed. 1.0
 "Preconditions" also lets the measures be revised and frozen again after the
-Milestone 6 ADRs, which will come after the test design is accepted. Nothing
+The real-data world ADRs, which will come after the test design is accepted. Nothing
 stops such a revision from redefining a measure the confirmatory tests use.
 *Recommendation (ADRs 0037, 0038):*
 
@@ -2614,7 +2614,7 @@ stops such a revision from redefining a measure the confirmatory tests use.
   begins after the **measure freeze**. That is the later of:
   - the stage-1 freeze (TM6);
   - the last re-freeze of the measures under 1.0 "Preconditions", which
-    follows the Milestone 6 ADRs on more than one action per round, B1, B2,
+    follows the real-data world ADRs on more than one action per round, B1, B2,
     D1 and C1.
 - **Buffer.** Until the start, months after August 2026 are buffer: simulated,
   never scored.
@@ -2640,7 +2640,7 @@ stops such a revision from redefining a measure the confirmatory tests use.
   reason. No revision may cite, or be checked against, an outcome from a month
   after August 2026.
 
-The start therefore depends on when the Milestone 6 ADRs are accepted. It is
+The start therefore depends on when the real-data world ADRs are accepted. It is
 likely to be months after stage 1.
 *Reasons:*
 - Prospective months are clean only if the measures and the event rule were
@@ -2745,7 +2745,7 @@ How an included event is handled:
 - **Recording ahead** is the only proof, visible to others, that the
   simulation's month came before the data.
 - **Early months.** The first prospective months may come before the adapters
-  (Milestone 7) exist. Those can only be post-freeze. They stay free of design
+  exist. Those can only be post-freeze. They stay free of design
   leak as long as nothing is tuned on them (TM1).
 - **Buffer months.** The free run needs events in every month it simulates, so
   buffer months need the same rule even though they are never scored.
@@ -2781,7 +2781,7 @@ come before any holdout run, which "before any score" does not ensure:
   - the reading of T2's exclusion (ME9);
   - the tanker-tracking series that may be used: UANI only, since Stetson
     has no Kpler access (owner, November 5, 2026; ME7);
-  - the stage-3 check script's specification (TM2).
+  - the stage-3 check script's design (TM2).
 - **Re-freezes** of the measures under 1.0 "Preconditions" fall between stage 1
   and the first holdout run. Each is dated. (The last one no longer sets a
   prospective start: that window was dropped November 5, 2026.) Re-freeze 1,
@@ -2854,7 +2854,7 @@ come before any holdout run, which "before any score" does not ensure:
 
 **TM6 record: a download while choosing sources, November 5, 2026.** *Proposal
 for the owner; not decided.* While the sources of the four-commodity tables were being
-chosen (Milestone 6), before their code existed, a session downloaded USDA's bulk file
+chosen, before their code existed, a session downloaded USDA's bulk file
 `psd_grains_pulses_csv.zip` (the October 2026 release) to a scratch folder outside the
 project. One of its attributes is "TY Imp. from U.S.", each country's imports from the
 US by trade year, for the grains in the file, wheat among them. As USDA's current

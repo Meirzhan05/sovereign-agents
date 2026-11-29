@@ -2,8 +2,8 @@
 
 **Date:** November 10, 2026. **Status:** the owner decided A1–A5, A7–A12 and A14–A19 on
 November 10, 2026, and A13, B1, B2, B4, readings 16–40 and the October crude merge on
-November 12, 2026 (next sections). B3 was decided November 10 (PR #82). A6 was
-decided November 12, 2026: no second reader (below). Nothing on this list is still open. The list below is kept as it was put to the owner. It collects every open owner choice that blocks Milestone 3's stage 2
+November 12, 2026 (next sections). B3 was decided November 10. A6 was
+decided November 12, 2026: no second reader (below). Nothing on this list is still open. The list below is kept as it was put to the owner. It collects every open owner choice that blocks the holdout test design's stage 2
 (holdout plan, Section 7, TM6) or the holdout runs, from `STATUS.md`, the plan, the
 research records, `holdout_scoring/README.md` and the Fine-Tuning Roadmap's "Open
 decisions" table (read November 10).
@@ -64,7 +64,7 @@ The owner took every recommended option after the open items were explained.
 | A13 | **H2 stays "surprise".** Every label keeps one rule: public signals up to December 31, 2024. No exception for H2 and no 2025 scope. The other labels stay as the table has them | Event table unchanged; this file |
 | — | **R5, R6 and R7's RU→CN crude rows (October 2025) give one compliance change**, by the same reasoning as M4: their windows are the same three months | `holdout_scoring` README, reading 25 (confirmed); plan 2.7 |
 | — | **`holdout_scoring` readings 16–40 confirmed as written** (readings 2–15 were confirmed November 10) | `holdout_scoring/README.md` |
-| B1 | **The four source conflicts: each proposal accepted.** Iran's LNG exports from the partner mirror in every year; Iran's pipeline-gas imports from OPEC's bulletin in every year; Iran's 2018 pipeline-gas exports from the bulletin; Russia's pipeline gas 2010–2015 from the bulletin. **PSD months to December 2024 from a 2024/25 marketing year: option (c)**, spread the last complete marketing year (2023/24) instead. **China's wheat: option (b)**, add China's HS 1101 (wheat flour) world totals to 2010–2024 so both periods include flour. The 14 cells with no source stay missing | Built November 12: the `2026-11-12` trade tables (`docs/research/m6-four-commodity-sources.md`, "Missing and quality flags"; branch `claude/b1-trade-table-rebuild`) |
+| B1 | **The four source conflicts: each proposal accepted.** Iran's LNG exports from the partner mirror in every year; Iran's pipeline-gas imports from OPEC's bulletin in every year; Iran's 2018 pipeline-gas exports from the bulletin; Russia's pipeline gas 2010–2015 from the bulletin. **PSD months to December 2024 from a 2024/25 marketing year: option (c)**, spread the last complete marketing year (2023/24) instead. **China's wheat: option (b)**, add China's HS 1101 (wheat flour) world totals to 2010–2024 so both periods include flour. The 14 cells with no source stay missing | Built November 12: the `2026-11-12` trade tables (`docs/research/m6-four-commodity-sources.md`, "Missing and quality flags"; branch a separate branch) |
 | B2 | **Russia's and Iran's 2025–2026 energy totals: (a), with (b) as the fallback.** World totals only from unofficial sources (company reports, the IEA's monthly headlines), labeled estimates, each source checked first to show no by-destination figure; where no clean source exists for a series, repeat its 2024 monthly pattern, labeled a stand-in | `tradeflows/energy_fill.py`; `b2-russia-iran-energy-totals-sources.md` (November 12, 2026) |
 | B4 | **The neutral corpus matches the country corpora's topic shares**, so C2 measures viewpoint, not topic mix | Not built yet: the neutral corpus rebuild |
 | A9 | **The owner judges that non-commercial research use of UANI's monthly estimates fits its terms**, and writes to UANI as a courtesy. The storage rules stay: values outside git and exports, derived scores only, UANI cited | UANI record |
@@ -93,12 +93,12 @@ The owner took every recommended option after the open items were explained.
 | A17 | Rule for an empty simulated import | C1, C2 (scorer) | None recorded |
 | A18 | `holdout_scoring` readings 2–15 | C1, C2 and secondaries (scorer) | The readings as written |
 | A19 | T6's MOF notices (N5): close the T1, T5, T6 event notes; encode T5's suspension | Event table; the rule table (ADR 0042 Decision 5), so the runs | Close the notes; (a) T5's rows with no end date in the window |
-| B1 | Trade-table flags (PR #66) and missing cells | Engine inputs, so the runs | A proposal per flag |
+| B1 | Trade-table flags and missing cells | Engine inputs, so the runs | A proposal per flag |
 | B2 | Source for Russia's and Iran's 2025–2026 energy trade | Engine inputs, so the runs | None recorded |
 | B3 | Training recipe and the Q&A system turn | Country adapters, so the runs and the adapter probes | **Decided Nov 10:** rank 64, 4e-4, two passes, stage 1 only; the Q&A system turn waits for a Q&A stage |
 | B4 | Neutral corpus: match topic shares or tags only | Neutral adapter, so the runs | None recorded |
 
-## A. Milestone 3, stage 2
+## A. The holdout test design, stage 2
 
 ### A1. Plan 2.7's "Engine (ADR 0042)" column
 
@@ -249,7 +249,7 @@ The owner took every recommended option after the open items were explained.
 ### A11. Conversion factors
 
 - **Where:** `docs/research/conversion-factors-sources.md`, "Owner choices";
-  `tradeflows/units.py` (`STATUS` = proposed); PR #71, merged as Proposed.
+  `tradeflows/units.py` (`STATUS` = proposed), merged as Proposed.
 - **Options:**
   - **F1:** one world crude factor, or factors by origin;
   - **F2:** one gas factor for LNG and pipeline gas, or a separate pipeline-gas factor
@@ -406,7 +406,7 @@ The owner took every recommended option after the open items were explained.
 
 These are not stage-2 items in TM6's list, but no holdout run can start without them.
 
-### B1. Trade-table flags (PR #66) and missing cells
+### B1. Trade-table flags and missing cells
 
 - **Where:** `docs/research/m6-four-commodity-sources.md`, "Flags for the owner" and
   "Next steps"; STATUS, "Four-commodity trade tables"; Roadmap.
@@ -439,7 +439,7 @@ These are not stage-2 items in TM6's list, but no holdout run can start without 
 
 ### B3. Training recipe and the Q&A system turn
 
-- **Where:** STATUS, "Training recipe trial (Milestone 7)"; Roadmap.
+- **Where:** STATUS, "Training recipe trial"; Roadmap.
 - **Options:**
   - the recipe from the November 5–6 trial. Rank 64 at 4e-4 had the lowest loss after
     two passes, on one seed, and the record calls the gaps small;
@@ -465,18 +465,17 @@ These are not stage-2 items in TM6's list, but no holdout run can start without 
 
 ## C. Also blocking the runs, but not owner choices
 
-Listed so they are not mistaken for open decisions. State of `master` at `0c90afe`
-(PRs #74–#79), from `STATUS.md`:
+Listed so they are not mistaken for open decisions. State of the project on November 10, 2026:
 
 - **The engine.**
-  - **Built:** configuration version 11 (PR #74) builds ADR 0041: real units, the
+  - **Built:** configuration version 11 builds ADR 0041: real units, the
     price band, F2 forecasts and P2 payoffs. It is engine-only, and no model has run
     it.
-  - **Built:** `tradeflows/world_inputs.py` (Milestone 6 PR 2, #79) builds the
+  - **Built:** `tradeflows/world_inputs.py` builds the
     world-inputs file for the development window. Nothing in the engine reads it
     yet, and no holdout file was built.
   - **Still to build:**
-    - ADR 0042's world market (Milestone 6 PR 3) and its rule table (Decision 5:
+    - ADR 0042's world market and its rule table (Decision 5:
       tariff rates, `g_k`);
     - ADR 0043–0045's real series, storage and event texts in the engine (PRs 4–5);
     - the world-inputs loader, replay views and holdout guard that let the dashboard
@@ -492,10 +491,10 @@ Listed so they are not mistaken for open decisions. State of `master` at `0c90af
   and adapter recipes. Not written yet.
 - **In `holdout_scoring`:**
   - **Built**, on synthetic data:
-    - 1.1(e)'s response statistic and σ_L, and 1.1(f) (`responses.py`, PR #76);
+    - 1.1(e)'s response statistic and σ_L, and 1.1(f) (`responses.py`);
     - 1.1(g)'s compliance change and rerouting, with R7's and R9's LNG phases merged
-      per link (`sanctions.py`, PR #76);
-    - the rest of re-freeze 1's list (PR #78).
+      per link (`sanctions.py`);
+    - the rest of re-freeze 1's list.
   - **Still unbuilt:**
     - the trace exporter, and every extract these measures read: flows with market
       sales, offers' new columns, slots, menus, round-end, refusals, statements,

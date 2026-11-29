@@ -174,7 +174,7 @@ class EpisodeController:
         self.has_world_rules = isinstance(self.config, M4WorldEpisodeConfig)
         # ADR 0040: commodity phases replace the single primary turn (version 10).
         self.has_phases = isinstance(self.config, M4PhasesEpisodeConfig)
-        # Milestone 6 (ADRs 0041-0045): real units, band, F2 and P2 (version 11).
+        # The real-data world (ADRs 0041-0045): real units, band, F2 and P2 (version 11).
         self.has_real_world = isinstance(self.config, RealWorldEpisodeConfig)
         self.schema_version = (
             11 if self.has_real_world

@@ -42,14 +42,6 @@ uv run python -m corpus.download tehran_times mehr_news_en --per-month 50
 new download; a missing source is reported as "not downloaded". `--no-near-dedup` skips
 the slower near-duplicate pass. The full build takes a few minutes on a laptop.
 
-Tests:
-
-```bash
-uv run pytest corpus/tests -q
-```
-
-The corpus tests also run with the rest of the suite (`uv run pytest`).
-
 Text without a clear license (`terms_unclear`, the two Iranian news sites) is left out
 by default. Including it is an explicit choice, and the manifest records it
 (`terms_unclear_included`); keep such a build apart from the default one:

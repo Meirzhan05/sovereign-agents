@@ -1,7 +1,7 @@
 # Revise private strategy notebooks after completed interactions
 
 **Date:** October 11, 2026. **Status:** Accepted and implemented with API-free
-verification. See [STATUS](../../STATUS.md) for the pending genuine gate.
+verification. See STATUS for the pending genuine gate.
 
 M4 adds revisable strategy notebooks alongside recent observed interactions in
 the existing autonomous world. The owner chose updates after each completed
@@ -35,4 +35,4 @@ and at most twelve observed-evidence references. Validate structure and
 provenance without certifying interpretations. Include the current notebook in
 all forecasting, selection and response stages; fresh state, objectives and
 legal rules take precedence. Further detail is recorded in the
-[M4 interview](../Sovereign_Agents_M4_Design.md).
+M4 interview.

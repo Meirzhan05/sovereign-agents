@@ -1,15 +1,14 @@
 # Research question: what country fine-tuning changes in what the agents say and do
 
 **Date:** November 17, 2026. **Status:** Accepted (owner decision, November 17,
-2026: Package A of the Milestone 9 options report). The question is
-**exploratory**: it was chosen after the Milestone 8 results were seen.
+2026: Package A of the research question options report). The question is
+**exploratory**: it was chosen after the holdout run results were seen.
 
 This replaces the proposal's research question (forecast error or choice
 error) as the main question of the draft, the poster and the paper. ADR 0030
 allowed a replacement if it is recorded in its own decision and labeled
 exploratory. The options report compared eight questions and four packages on
-six criteria, after an independent review for bias and numbers:
-the Milestone 9 research question options report (a private planning page).
+six criteria, after an independent review for bias and numbers.
 
 ## Decision
 

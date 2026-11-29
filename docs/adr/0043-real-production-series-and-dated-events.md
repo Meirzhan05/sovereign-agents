@@ -2,7 +2,7 @@
 
 **Date:** November 5, 2026. **Status:** Accepted (owner decision, November 7, 2026): every recommended value in [Parameters to choose](#parameters-to-choose), including Option A (production follows the real series, no investment in real-data versions). No engine code is written.
 Proposal C1 in the [world rulebook](../reports/Sovereign_Agents_World_Rules.html),
-one of the Milestone 6 ADRs that holdout plan 1.0 "Preconditions" waits for.
+one of the real-data world ADRs that holdout plan 1.0 "Preconditions" waits for.
 It also answers the owner's open question: **does production respond to the
 countries' own decisions?** Companions: ADRs 0041 (prices and units), 0042
 (market and access), 0044 (what agents see about events), 0045 (storage).

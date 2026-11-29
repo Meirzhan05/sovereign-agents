@@ -1,4 +1,4 @@
-"""Build the world-inputs file of one window for configuration version 11 (Milestone 6).
+"""Build the world-inputs file of one window for configuration version 11.
 
     uv run python -m tradeflows.world_inputs --window development --download-legal
     uv run python -m tradeflows.world_inputs --window development
@@ -204,7 +204,7 @@ def _window(name: str, kind: str, warmup: str, run: str, base: str) -> Window:
     return Window(name, kind, tuple(_span(warmup)), tuple(_span(run)), tuple(_span(base)))
 
 
-# The owner's November 9, 2026 development window for the Milestone 6 timed run, and the
+# The owner's November 9, 2026 development window for the real-data world timed run, and the
 # holdout window of plan 1.0 (warm-up July - December 2024, test January 2025 - August 2026).
 PRESETS = {
     "development": _window(

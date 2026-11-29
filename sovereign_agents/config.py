@@ -1048,13 +1048,13 @@ class M4PhasesEpisodeConfig(M4WorldEpisodeConfig):
 # passive world market, its transport spread and the access table). The test
 # world uses a constant synthetic reference price (ADR 0041 "Versioning");
 # the real-data inputs, real series, storage capacities and event texts
-# arrive with the later Milestone 6 slices.
+# arrive with the later real-data world slices.
 REAL_WORLD_VERSION = 11
 PRICE_POLICY_V11 = "world_band"
 FORECAST_FORMAT_V11 = "F2"
 PAYOFF_VARIANT_V11 = "P2"
 WORLD_SOURCE_SYNTHETIC = "synthetic-constant"
-# Milestone 6 PR 6: a run built from one world-inputs file (tradeflows.world_inputs)
+# a run built from one world-inputs file (tradeflows.world_inputs)
 # by ``world_loader.config_from_world_inputs``.
 WORLD_SOURCE_INPUTS = "world-inputs-file"
 WORLD_SOURCES_V11 = (WORLD_SOURCE_SYNTHETIC, WORLD_SOURCE_INPUTS)
@@ -1135,7 +1135,7 @@ DEFAULT_V11_LADDER_TOPS = {
 }
 # ADR 0042 Decision 2: half the 2015-2021 median CIF/FOB margin per series.
 # The test world uses one provisional, unsourced value; the world-inputs file
-# (Milestone 6 PR 2) computes the sourced one.
+# computes the sourced one.
 V11_TRANSPORT_HALF_SPREAD_PROVISIONAL = "0.05"
 MARKET_POLICY_V11 = "passive_world_market"
 # ADR 0043: need and sell amount follow the monthly series; no random events or investment.
@@ -1193,7 +1193,7 @@ class RealWorldEpisodeConfig(M4PhasesEpisodeConfig):
     ``production``, read as the monthly need and sell amount).
     ``anchoring`` chooses a free-running or a re-anchored run (plan 1.6).
 
-    Milestone 6 PR 6: with ``world_source`` ``"world-inputs-file"`` the run is built
+    with ``world_source`` ``"world-inputs-file"`` the run is built
     from one world-inputs file (``world_loader``): ``reference_by_month`` gives
     each series' reference price per round month (``W(t-1)``, ADR 0041),
     ``world_inputs`` records the file's identity, labels and any stand-ins, and
@@ -1500,7 +1500,7 @@ def config_from_dict(value: dict[str, Any]) -> EpisodeConfig | M1EpisodeConfig:
 
 # Configuration versions the dashboard and CLI offer for a new run; version 8
 # stays the default. Version 10 (ADR 0040) is selectable; the owner decides its
-# default status after test-world runs. Version 11 (ADRs 0041-0045, Milestone 6
+# default status after test-world runs. Version 11 (ADRs 0041-0045, the real-data world
 # PR 7) is offered only as a run built from a world-inputs file
 # (``world_loader.load_world_file``); its synthetic test world stays engine-only.
 NEW_RUN_CONFIG_VERSIONS = (8, 9, 10, REAL_WORLD_VERSION)
@@ -1552,7 +1552,7 @@ def current_m4_config(
 
     The historical ``preset_config`` factory remains available for retained
     recordings and migration tests. New entry points use this single current
-    M4 contract instead of exposing milestone choices. Version 8 is the
+    M4 contract instead of exposing internal choices. Version 8 is the
     default; version 9 (the ADR 0032/0033 world) and version 10 (that world
     with ADR 0040 commodity phases) are explicit selections, and making either
     the default is an owner decision.
@@ -1580,7 +1580,7 @@ def current_m4_config(
 
 
 def require_current_m4_config(value: EpisodeConfig | M1EpisodeConfig) -> M4FullNotebookEpisodeConfig:
-    """Reject historical milestone configurations at new-run boundaries."""
+    """Reject historical configurations at new-run boundaries."""
     if (not isinstance(value, M4FullNotebookEpisodeConfig)
             or value.as_dict().get("version") not in NEW_RUN_CONFIG_VERSIONS):
         raise ValueError(

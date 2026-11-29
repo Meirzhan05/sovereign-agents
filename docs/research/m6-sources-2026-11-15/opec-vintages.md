@@ -21,7 +21,7 @@ of month t" each edition first applies from the following month (e.g. 2019 editi
 
 ## 2. Files (https://www.opec.org/assets/assetdb/asb-{edition}.pdf, downloaded 2026-11-15)
 
-Saved in <local download folder>/opec/
+Saved in a local folder (not in the repository)
 
 | Edition | sha256 |
 |---|---|

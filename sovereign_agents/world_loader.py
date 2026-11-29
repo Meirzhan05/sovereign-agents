@@ -1,4 +1,4 @@
-"""Version 11 runs built from one world-inputs file (Milestone 6 PR 6).
+"""Version 11 runs built from one world-inputs file.
 
     uv run python -m sovereign_agents.world_loader FILE              # check and summarize
     uv run python -m sovereign_agents.world_loader FILE --out CONFIG  # also write the config
@@ -572,7 +572,7 @@ def summary(config: Any) -> list[str]:
     return lines
 
 
-# Milestone 6 PR 7: the dashboard and the run CLI name a world-inputs file by path; this
+# the dashboard and the run CLI name a world-inputs file by path; this
 # environment variable gives the default path.
 WORLD_INPUTS_ENV = "SOVEREIGN_WORLD_INPUTS"
 

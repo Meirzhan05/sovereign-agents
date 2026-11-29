@@ -1,4 +1,4 @@
-# Holdout runs: readiness report (Milestone 8, items 3 and 4)
+# Holdout runs: readiness report (items 3 and 4)
 
 **Date:** November 17, 2026. **Answer first:** the holdout file now passes the holdout
 guard (0 provisional cells, frozen event texts, no stand-ins), and the 30 holdout runs
@@ -82,7 +82,7 @@ download) moves after the draft.
 | Re-anchored mode from the command line | Built: `--anchoring re_anchored` (version 11 only). Before this, half of the 30 runs could not be started from the CLI. |
 | Holdout world-inputs file | Built once on Stetson, `world_inputs_holdout_2026-11-17.json` (content sha256 `48045dd2…`): warm-up July–December 2024, test January 2025 – August 2026, **26 rounds per run**. 580 provisional cells. |
 | Holdout runs (item 3) | Not started: blocked by the 580 cells. |
-| Stage 3 scoring download (item 4) | Not started: the plan places it after the holdout runs (holdout plan, Milestone 8 list). |
+| Stage 3 scoring download (item 4) | Not started: the plan places it after the holdout runs (holdout plan, list for the holdout runs). |
 
 **Run time, corrected.** The timed run gave about 2.5 minutes per month with four
 adapters on one RTX 4090. A holdout run has 26 rounds, so about 65 minutes per run and

@@ -71,7 +71,7 @@ WORLD_INSTRUCTIONS_TEMPLATE = (
     "You are answering the {stage} stage."
 )
 
-# Version 11 (Milestone 6, prompt ``m4-real-world-2026-11-13``): the commodity
+# Version 11 (prompt ``m4-real-world-2026-11-13``): the commodity
 # phases in real units with a price band (ADR 0041). The rule sentence itself
 # lives in the observation; the instruction names the world and the reply shape.
 # Since PR 6 the instruction leaves the data's origin to each request's notice: a

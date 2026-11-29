@@ -1,4 +1,4 @@
-# Adapter training (Milestone 7)
+# Adapter training
 
 LoRA adapters on `allenai/Olmo-3-7B-Instruct`, revision
 `6e5971d9eba42665f5bd5a0fcf047f299ce1dccc` (the revision `olmo-serve` runs), with one

@@ -1,4 +1,4 @@
-"""Scoring pipeline for the Milestone 3 holdout test (plan Sections 1 and 7, ADRs 0038–0039).
+"""Scoring pipeline for the holdout test (plan Sections 1 and 7, ADRs 0038–0039).
 
 Built against synthetic and fixture data only. It has never been run on real
 2025–2026 data: the scoring vintage is downloaded only at stage 3, after the

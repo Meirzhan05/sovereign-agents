@@ -17,7 +17,7 @@ reason is recorded in the event's ``blanks``. Columns and rules are in
 No field is text for the models. ``description`` and the notes are researcher-only:
 they mix facts from pages published after an event's ``information_month`` (H1's
 description has March to May shut-ins, H4's September facts), and must never be put in
-an observation. Milestone 6 writes the model-visible text from the pages published by
+an observation. The real-data world writes the model-visible text from the pages published by
 that month (ADR 0036).
 
 ``load_events`` parses and validates the file and raises ``EventTableError`` listing
@@ -192,7 +192,7 @@ class Event:
     def informs_by(self, month: str) -> bool:
         """True when the event's text has reached the models by ``month`` (YYYY-MM).
 
-        The Milestone 6 rule table must hold this for every rule it enforces in its
+        The real-data world rule table must hold this for every rule it enforces in its
         binding month, including actor-level and context-only rules (ADR 0036)."""
         return bool(self.information_month) and self.information_month <= month
 

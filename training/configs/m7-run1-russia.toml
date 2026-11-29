@@ -1,4 +1,4 @@
-# First training run (Milestone 7), owner decision B3, November 10, 2026: rank 64,
+# First training run, owner decision B3, November 10, 2026: rank 64,
 # learning rate 4e-4, two passes, stage 1 (continued pretraining) only; no Q&A stage.
 # The values are the November 5-6 trial's lowest held-out loss (one seed;
 # docs/research/probe-results/2026-11-05-training-recipe-trial.md). The four country

@@ -90,7 +90,7 @@ unit-free gap share (ADR 0041, Decision 6). It does scale gas gaps in $ million.
   <https://web.archive.org/web/20241109081044/https://unstats.un.org/unsd/energystats/pubs/yearbook/>,
   sha256 `c12f19a05ab4b67d441d52b89c53636750663bc1ebc3502d2a381d6dfa3b3b85`.
 
-**Correction to the earlier citation.** The code and the Milestone 5 and 6 records
+**Correction to the earlier citation.** The code and the earlier trade-table and real-data world records
 cited the *2023* Yearbook's Table II. That PDF was created December 12, 2025 and first
 archived in 2026, after the December 2024 cutoff. Its sha256 is
 `a51d6169d75383fe22b2251641b8f6aefc939ab6f24ad4dd2f57870d7cb925f9`, the same file the
@@ -202,7 +202,7 @@ too.
     <https://web.archive.org/web/20241203232430/https://www.energyinst.org/statistical-review/resources-and-data-downloads>
     (December 3, 2024), sha256
     `fc2827236899997a5c06c1cd8d756cc646687496f9464d056a8f2129878426b5` (decoded). EI's
-    own site refused scripted requests in Milestone 5 (HTTP 403), so the archived copy
+    own site refused scripted requests in the trade-table work (HTTP 403), so the archived copy
     is the one read.
 - **F4b, gigajoules to mmbtu.** The CER page under F2, section "Energy Terms": "1.0
   Gigajoules (GJ) | 0.9478 Million British thermal units (MMBtu)". EI's "1 British

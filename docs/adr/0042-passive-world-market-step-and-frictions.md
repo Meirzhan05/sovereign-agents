@@ -220,7 +220,7 @@ legally a choice for the buyer, and that choice is what 1.1(g) measures.
 | O1, O2 | text only (they act through production data, ADR 0043) | — | scored in 1.1(e) (RU→CN crude +), no 1.1(g) date |
 | O3–O5, S4–S6, T2 | text only (O3 and O4 act through production data, ADR 0043) | — | context |
 
-> **Decided by the owner, November 8, 2026 (PR #62 review).** R7 and R9 both
+> **Decided by the owner, November 8, 2026 (code review).** R7 and R9 both
 > ban EU imports of Russian LNG under short-term contracts from about April 25,
 > 2026, so the rows above, read as written, would remove the EU's demand twice.
 > The owner's rule:
@@ -243,8 +243,7 @@ legally a choice for the buyer, and that choice is what 1.1(g) measures.
 >
 > **Applied, November 8, 2026 (owner).** The search found no page published by
 > December 2024 stating the short-term share of Russia's 2024 exports to the EU,
-> for LNG or pipeline gas (`docs/research/r7-r9-short-term-share-search.md`,
-> added by PR #69).
+> for LNG or pipeline gas (`docs/research/r7-r9-short-term-share-search.md`).
 > GIIGNL's June 2024 report allows a 2023 LNG figure (about 42% for the EU
 > countries it lists) and ACER's April 2024 report a 2023 bound; neither states
 > a 2024 share. So R7 and R9 are text only inside the window, as the table

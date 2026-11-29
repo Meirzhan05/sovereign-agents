@@ -55,7 +55,7 @@ domestic output consumed at home.
   ADR 0041 (kb for crude, bcm for gas, kt for grains). For crude the flow is
   already a daily rate in kb/d; for gas and grains the daily flow is each
   month's volume divided by that month's days, averaged over the basis
-  months (Decision 2). (Corrected November 8, 2026, PR #62 review: the
+  months (Decision 2). (Corrected November 8, 2026, code review: the
   accepted text divided a monthly mean by 30.4, which for crude, already in
   kb/d, gave a wrong unit. The rule, days of use times the traded flow, is
   unchanged.) The ratio carries over from the national system to the traded

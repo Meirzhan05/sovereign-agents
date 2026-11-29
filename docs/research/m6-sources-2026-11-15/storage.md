@@ -1,7 +1,7 @@
 # ADR 0045 source recheck and gap fill (run Nov 15, 2026)
 
 Method: I opened each page with a fetch tool (or curl for files) on Nov 15, 2026. "Confirmed" = I opened the page and the figure is on it. "Snippet" = seen only in a search result. Archive access: WebFetch cannot open web.archive.org, but curl can.
-Local copies: <local download folder>/storage-dl/ (subfolders n, x, w, psd, eia, t).
+Local copies: a local folder (not in the repository) (subfolders n, x, w, psd, eia, t).
 
 ## A. Recheck of the table in docs/research/m6-storage-capacity-sources.md
 

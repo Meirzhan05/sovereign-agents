@@ -4,7 +4,7 @@
         --out ~/sovereign-agents-data/training/m7-run1/eval --gpu 1 \\
         --adapter china=~/sovereign-agents-data/training/m7-run1/china-r64-lr4e-4-p2/adapter ...
 
-Two Milestone 7 checks come from one table of losses (nats per token):
+Two adapter training checks come from one table of losses (nats per token):
 
 - **Country specificity.** For each corpus, the gain of each adapter over the base model
   (base loss minus adapter loss). The corpus's own adapter should have the largest gain.

@@ -24,7 +24,7 @@ marks either done.
 - **S4 and S5 have no text.** Neither has a confirmed information month, so neither ever
   reaches the models (ADR 0036). They are listed under `not_shown`.
 - **The form follows ADR 0044's template.** The owner accepted ADR 0044 on November 7,
-  2026 with every recommended value; it is on master (PR #62). The template
+  2026 with every recommended value; it is on master. The template
   is written once, in `tradeflows/event_texts.py`.
   - **One part per page used:** `[Month D, YYYY], [publisher]: [actor] [announced |
     reported] [measure type] on [commodities] ([rates, volumes, caps and conditions the
@@ -315,8 +315,8 @@ TM1 extends the same rule to every text written in 2026 that a model sees or the
 builds in: prompts, observation templates, engine-rule text, friction descriptions and
 adapter recipe documents. Such a text states no fact, number, date or named entity from
 after December 2024. The versions of these texts for the real-data runs do not exist
-yet: the Milestone 6 observation builder, rule text and frictions (ADRs 0041–0045) and
-the adapter recipes (Milestone 7) are unwritten.
+yet: the real-data world observation builder, rule text and frictions (ADRs 0041–0045) and
+the adapter recipes are unwritten.
 
 `python -m tradeflows.event_texts --scan PATH` runs the TM1 scan.
 - **What it reads:** `.py`, `.md`, `.json`, `.yaml`, `.yml`, `.txt`, `.toml`, `.jinja`

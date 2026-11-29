@@ -3,25 +3,25 @@
 **Date:** November 3, 2026.
 **Status:** Accepted (owner decision, November 3, 2026). Settles the roadmap item "Choose
 announcement or effective date for events". Numbered 0036 because 0035 is taken
-on the unmerged `claude/milestone4-iran-corpus-8a0458` branch.
+on a separate, unmerged branch.
 **Amended November 3, 2026 (owner):** an event's text reaches the models no
 earlier than the month its cited source was published (`information_month`), and
 an engine rule binds from the first date a scored link is restricted
 (`rule_month`), which moves R9 from March to April.
-**Amended November 4, 2026 (owner, PR #49 review):** no scored event's rule binds
+**Amended November 4, 2026 (owner, code review):** no scored event's rule binds
 before its text reaches the models (`information_month` no later than `rule_month`);
 H1, H3 and H4 each gained one dated page from their own month to meet it.
-**Amended again November 4, 2026 (owner, second PR #49 review):** a scored event
+**Amended again November 4, 2026 (owner, second code review):** a scored event
 needs a confirmed `information_month`; an owner decision can move a rule month
 through `rule_month_override` without changing the plan's dates; every rule the
-Milestone 6 rule table enforces needs its text by its binding month; the table's
+The real-data world rule table enforces needs its text by its binding month; the table's
 `description` is researcher-only.
 **Owner decision, November 4, 2026:** H1's rule waits until March (option (a)
 below), recorded in `rule_month_override`.
 
 Each of the 38 holdout events has an announcement date, and 12 have a separate
 effective date (`tradeflows/holdout_events.json`, `effective_basis` `stated`).
-Milestone 6 turns the events into simulation rules: sanctions as blocked pairs,
+The real-data world turns the events into simulation rules: sanctions as blocked pairs,
 tariffs as an added cost, price caps and import bans (world rulebook C1 and D1).
 One round is one calendar month (ADR 0031), so the question is which month an
 event acts in.
@@ -44,7 +44,7 @@ Use each date for what it marks.
    of the 38 events. The text states only what pages published by that month
    said, including the effective date when the page gave it. A fact found only
    on a later page, or on a page whose date is not confirmed, stays out of the
-   text. Milestone 6 writes that text; no field of the event table is it.
+   text. The real-data world writes that text; no field of the event table is it.
    `description` and the notes are researcher-only and mix in later facts
    (H1's description has the March to May shut-ins, H4's the September
    blockade and pipeline attack and October STEO prices), so they must never
@@ -65,7 +65,7 @@ Use each date for what it marks.
    pipeline gas on four dates from 2026-04-25 to 2027-09-30; R7's LNG ban
    starts within six months for short-term contracts and on 2027-01-01 for
    long-term ones. The table keeps the event's effective date and lists the
-   phases in `date_note`. The Milestone 6 rule table gives each phase its own
+   phases in `date_note`. The real-data world rule table gives each phase its own
    row and date. R9's regulation applies from 2026-03-18, but nothing is
    restricted before the first phase-out, so its first rule binds in April.
 4. **One date means one month.** When the plan gives one date
@@ -78,7 +78,7 @@ Use each date for what it marks.
    a dated page from the rule's month is added, or the event waits on an owner
    decision; the rule is not moved silently.
 6. **Every enforced rule has its text in time.** Rule 5 is checked per event,
-   on the event's scored links and its earliest page. The Milestone 6 rule
+   on the event's scored links and its earliest page. The real-data world rule
    table has rows the event table cannot see: one per actor (R8's UK cap binds
    on 2026-01-31, but the UK FAQ entry that states it is undated, so its UK
    match is out of the text) and the engine-enforced context-only events D1
@@ -250,5 +250,5 @@ binds.
 - **Plan edit pending.** The holdout plan's Sections 2.7 and 3.7 gain the two
   rules (engine rules from the first restriction; text from the source's
   month, no later than the rule) and the three added pages in the next edit of
-  the plan, on `milestone3-event-probes`. Until then
+  the plan, on a separate branch. Until then
   this ADR and the table are the record.

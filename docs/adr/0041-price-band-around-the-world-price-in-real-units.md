@@ -2,7 +2,7 @@
 
 **Date:** November 5, 2026. **Status:** Accepted (owner decision, November 7, 2026): every recommended value in [Parameters to choose](#parameters-to-choose); the band's width still needs its pre-May-2022 source, as the table says. No engine code is written.
 Proposal B1 in the [world rulebook](../reports/Sovereign_Agents_World_Rules.html).
-One of the Milestone 6 ADRs that holdout plan 1.0 "Preconditions" waits for
+One of the real-data world ADRs that holdout plan 1.0 "Preconditions" waits for
 (B1, B2, D1, C1, with ADR 0040 for B4). Its companions are ADR 0042 (world
 market and access), ADR 0043 (production series and dated events), ADR 0044
 (what agents see about events) and ADR 0045 (storage capacities).
@@ -29,7 +29,7 @@ Three things make this unusable for the real-data world:
 - **The fine-tuned models learned barrels, tonnes and dollars** (rulebook B1,
   E1). Synthetic units throw that away.
 
-Milestone 5 built the monthly world prices: World Bank Pink Sheet, October 2026
+The trade-table work built the monthly world prices: World Bank Pink Sheet, October 2026
 edition, 2010-01 to 2026-09 (`tradeflows/prices.py`,
 `docs/research/m5-world-prices-sources.md`). The primary series are Brent
 ($/bbl), Japan LNG ($/mmbtu), Europe TTF as a pipeline-gas proxy ($/mmbtu),
@@ -58,7 +58,7 @@ no conversion when scored:
 | soy | kt | $/t | kt × $/t ÷ 1,000 = $ million |
 | wheat | kt | $/t (US HRW) | as soybeans |
 
-**Stocks are volumes** (clarification, PR #62 review, November 8, 2026; no
+**Stocks are volumes** (clarification, code review, November 8, 2026; no
 accepted value changes). Crude is traded as a rate (kb/d for the month) but
 stored as a volume, in thousand barrels (kb): a trade, a need, a sell amount
 or a market order of `x` kb/d in a month of `n` days moves `x × n` kb. Stock,
@@ -97,13 +97,13 @@ and cubic-metres-per-tonne factors.
 ### Which series
 
 The plan already fixes Pink Sheet Brent for crude (1.7: "One Brent series is
-used throughout"), so the Brent–Dubai spread noted in Milestone 5 is not
+used throughout"), so the Brent–Dubai spread noted in the trade-table work is not
 reopened here. LNG uses Japan LNG, the only LNG price. Wheat uses HRW.
 
 **Pipeline gas (owner choice).** No Russia–China or Central Asia–China pipeline
 price is published. Candidates:
 
-- **TTF, the Milestone 5 primary (recommended).** Sourced and built. Its level
+- **TTF, the trade-table primary (recommended).** Sourced and built. Its level
   is European, and in 2022 it rose far above Asian oil-indexed contract prices,
   so the comparison window's pipeline prices will look high. Inside one
   commodity, every source (Russia, the world market) is priced off the same
@@ -270,7 +270,7 @@ which is not decided.
   choice. "Never binds" is checked, not assumed: the engine records every
   offer or market purchase refused for affordability, and a holdout run with
   any such refusal is reported as one where the treasury bound.
-  > **Amended by the owner, November 8, 2026 (PR #62 review).** As first
+  > **Amended by the owner, November 8, 2026 (code review).** As first
   > accepted, the starting treasury was twice the sum over the run of each
   > country's lagged import bill, so the number a country sees in round 1
   > would encode 2025–2026 import totals and prices, including the Hormuz
@@ -339,7 +339,7 @@ are validated on the same menu shape before any real-data run.
 | Owner choice | Recommended | Alternatives |
 |---|---|---|
 | Reference month | `W(t−1)`, last published | `W(t)` with a price forecast |
-| Pipeline-gas reference | TTF (Milestone 5 primary), labeled proxy | Japan LNG; oil-indexed slope if sourced |
+| Pipeline-gas reference | TTF (trade-table primary), labeled proxy | Japan LNG; oil-indexed slope if sourced |
 | Soybean basis break | Use as published, labeled | — |
 | Band | ±30% in 15% steps, width confirmed from a pre-May-2022 source | ±20% in 10% steps; ±20% in 5% steps; −40% to +20% |
 | Quantities | Four-step geometric ladder, top = largest 2019 – April 2022 link | Shares of own gap or surplus; two fixed sizes |

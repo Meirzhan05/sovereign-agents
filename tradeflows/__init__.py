@@ -1,4 +1,4 @@
-"""Monthly real-world trade tables (Milestone 5).
+"""Monthly real-world trade tables.
 
 First slice: crude oil (HS 2709) among Russia, China and the United States, 2024.
 Raw downloads live outside git under ``raw_dir()``, one dated snapshot folder per

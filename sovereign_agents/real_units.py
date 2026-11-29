@@ -15,7 +15,7 @@ are fixed here and only converted for display:
 Money is stored in thousand US dollars and shown in million US dollars, the
 ADR's unit. Prices are stored in US cents per price unit.
 
-Crude is traded as a rate but stored as a volume (ADR 0041 Decision 1, PR #62
+Crude is traded as a rate but stored as a volume (ADR 0041 Decision 1,
 clarification): ``x`` kb/d in a month of ``n`` days moves ``x * n`` kb. A
 payment or a valuation is computed once from the stored volume and rounded
 half-even to a whole thousand dollars, so both sides of a trade move the same

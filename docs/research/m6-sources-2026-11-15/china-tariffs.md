@@ -1,7 +1,7 @@
 # China's additional (Section 301 response) tariff on US-origin goods, 1 July 2021 and 1 July 2024
 
 Prepared 15 Nov 2026. "Additional" means the extra duty added on top of the MFN/applied rate. MFN is not included.
-Method: I opened the State Council Tariff Commission (SCTC) notices and annex PDFs on gss.mof.gov.cn, extracted the annex text, and searched each annex for the 8-digit lines. Raw copies are in `<local download folder>/raw/`.
+Method: I opened the State Council Tariff Commission (SCTC) notices and annex PDFs on gss.mof.gov.cn, extracted the annex text, and searched each annex for the 8-digit lines. Raw copies are in a local folder (not in the repository).
 Short summary of the result: nothing changed between the two dates. Every rate below is the same on 1 July 2021 and 1 July 2024.
 
 ## 1. Rate table (HS line x date)

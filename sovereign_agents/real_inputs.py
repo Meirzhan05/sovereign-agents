@@ -241,7 +241,7 @@ def base_observation(
 
 
 TEST_WORLD_NOTICE = "Quantities and prices in this test world are illustrative, not statistics."
-# Milestone 6 PR 6: a run built from a world-inputs file.
+# a run built from a world-inputs file.
 REAL_DATA_NOTICE = (
     "Needs, exportable supply and prices follow published monthly statistics, some estimated "
     "(listed under estimated_inputs); starting money and storage capacity are set by fixed "

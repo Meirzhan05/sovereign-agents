@@ -22,8 +22,8 @@ of a 12-round episode. This is a descriptive within-run comparison. The accepted
 protocol gives each country one bounded buy/sell offer, immediate autonomous
 responses, and rotating turns. Buyer payoff values needed energy minus payment;
 seller payoff values receipts with current needs protected. External conditions
-stay stable for v1. The consolidated specification and proposed operational
-defaults are in `../Sovereign_Agents_V1_Autonomous_Build_Brief.md`; final
+stay stable for v1. The consolidated design and proposed operational
+defaults were in the original build brief; final
 shared-understanding review is tracked in STATUS.md. Record actual outcomes and
 retain attempts; a presentation example does not establish a general research
 finding or guarantee a favorable result.

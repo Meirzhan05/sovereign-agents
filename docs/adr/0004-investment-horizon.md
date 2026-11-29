@@ -50,7 +50,7 @@ between version 10 and earlier versions.
 
 The trade-off is a narrower numerical diagnosis: investment decisions receive
 no official selection-gap score. That limitation is preferable to a number with
-an undeclared horizon. A future laboratory milestone can add a unified finite-
+an undeclared horizon. A future laboratory step can add a unified finite-
 horizon policy reference once its objective and counterfactual assumptions are
 specified. M2's early/late consumption and forecast comparison remains
 descriptive; changing capacity adds another reason it cannot establish that

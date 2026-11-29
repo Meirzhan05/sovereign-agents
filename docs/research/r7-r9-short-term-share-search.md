@@ -12,7 +12,7 @@ share can be computed but is not stated. For pipeline gas only qualitative
 statements were found.
 
 **Consequence, per the owner's rule:** R7 and R9 are text only inside the window.
-That change to plan 2.7 and ADR 0042 is applied in PR #68 (commit 6e3eb04), not in
+That change to plan 2.7 and ADR 0042 is applied in a separate change, not in
 this note. The open question below on the 2023 figures remains the owner's.
 
 ## How the search was done
@@ -144,7 +144,7 @@ The following came up in searches and were not opened:
 ## For the owner
 
 1. **No qualifying page was found,** so by the rule R7 and R9 are text only inside
-   the window. PR #68 applies this to plan 2.7's engine column and ADR 0042's
+   the window. A separate change applies this to plan 2.7's engine column and ADR 0042's
    table.
 2. **Should a 2023 figure count?** GIIGNL's June 2024 report gives 2023
    short-term volumes from which a share can be computed (about 42% for the EU

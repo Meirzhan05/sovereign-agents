@@ -1,4 +1,4 @@
-<!-- Committed November 8, 2026 from the shared session notes (PR #62 review, finding 15). Written November 5, 2026 by a delegated source search for ADR 0045; figures are as that search read them and must be rechecked on their pages by a second reader before the capacity table is frozen. -->
+<!-- Committed November 8, 2026 from the shared session notes (code review, finding 15). Written November 5, 2026 by a delegated source search for ADR 0045; figures are as that search read them and must be rechecked on their pages by a second reader before the capacity table is frozen. -->
 
 # M6 storage capacity: sources by country and commodity (researched 2026-11-05)
 

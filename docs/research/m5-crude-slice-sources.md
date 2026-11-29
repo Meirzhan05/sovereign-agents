@@ -1,4 +1,4 @@
-# Milestone 5, first slice: crude oil among China, Russia and the US, 2024
+# Crude oil among China, Russia and the US, 2024
 
 Monthly crude oil (HS 2709) flows among China, Russia and the United States for
 January to December 2024, built by the `tradeflows` package (rules and columns in

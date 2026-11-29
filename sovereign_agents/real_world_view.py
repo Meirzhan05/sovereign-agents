@@ -1,4 +1,4 @@
-"""Read-only views of version 11 runs and recordings (Milestone 6 PR 7).
+"""Read-only views of version 11 runs and recordings.
 
 Version 11 (ADRs 0041-0045) trades five real series in real units. These views show
 a round's commodity phases, its world-market step, the access rules in force (closed

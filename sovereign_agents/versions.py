@@ -42,5 +42,5 @@ ROUND_FEEDBACK_SCHEMA_VERSIONS = (8, 9, 10, 11)
 WORLD_SCHEMA_VERSIONS = (9, 10, 11)
 # ADR 0040 commodity phases: several offers per country per round (version 10).
 PHASE_SCHEMA_VERSIONS = (10, 11)
-# Milestone 6 real units, price band, F2 forecasts and P2 payoffs (version 11).
+# Real-data world: real units, price band, F2 forecasts and P2 payoffs (version 11).
 REAL_WORLD_SCHEMA_VERSIONS = (11,)

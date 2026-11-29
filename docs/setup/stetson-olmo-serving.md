@@ -2,7 +2,7 @@
 
 How the untuned base model is served for the first checks, before any country
 adapter is trained (ADR 0031). First verified on October 24, 2026 on port 8000.
-The commands below, with the shared-server safeguards from the PR #39 review and
+The commands below, with the shared-server safeguards from the code review and
 the structured-output settings, were run as written on October 30, 2026: the
 server started in about 20 seconds, the port check showed the listener as ours,
 `/v1` returned 401 without the key, and a one-round simulation completed.
