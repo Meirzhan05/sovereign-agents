@@ -9,9 +9,10 @@ volumes into payments at a $/mmbtu reference price.
 
 Every value, its unit, the page it comes from (published by December 2024, with an
 archived copy and the sha256 of the bytes read) and the alternatives considered are in
-the source record ``RECORD``. ``tradeflows.tests.test_units`` checks that the record's
+the source record ``RECORD``. During development a unit test checked that the record's
 table and this module agree, and that no other module in ``tradeflows`` defines a
-factor of its own. The trade tables (``tradeflows.table``, ``tradeflows.commodities``),
+factor of its own; that test is not in this repository. The trade tables
+(``tradeflows.table``, ``tradeflows.commodities``),
 the world prices (``tradeflows.prices``) and the engine's real-unit version (ADR 0041,
 not built) import the factors from here.
 

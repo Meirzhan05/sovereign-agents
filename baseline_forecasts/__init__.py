@@ -4,8 +4,7 @@
 (BA1) with this code, and ``holdout_scoring.baselines`` scores with it at stage
 3. Changing any formula, or the order of any sum, changes the frozen stage-1
 record (``data/comparison-forecast.json``).
-``tests/test_baseline_forecasts.py`` pins exact outputs without the snapshot;
-``python -m tradeflows.comparator choose`` recomputes the record from it.
+``python -m tradeflows.comparator choose`` recomputes the record from the snapshot.
 
 This package imports nothing from either caller, so the scorer does not depend
 on the download code and the comparator does not depend on the scorer.

@@ -1,7 +1,7 @@
 [project]
 name = "sovereign-agents"
 version = "0.1.0"
-description = "A local synthetic energy-trading research demonstration"
+description = "Country-tuned LLM agents in a real-data trade simulation (senior research project)"
 requires-python = ">=3.12,<3.15"
 dependencies = [
   "streamlit>=1.50,<2",

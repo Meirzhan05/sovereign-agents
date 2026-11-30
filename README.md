@@ -92,6 +92,14 @@ The full study is described in the final paper, which is submitted separately.
 | `pyproject.toml`, `uv.lock` | Python project and exact locked dependency versions |
 | `.env.example` | Template for local settings (copy to `.env`) |
 
+**References to development records.** Comments and source labels in the code, in the
+fixed data files and in the corpus records name files under `docs/` (decision records,
+called ADRs, the test plan and source notes), `AGENTS.md` (the project rules) and
+`STATUS.md` (the progress log). These were the working documents of the project. They
+are not among the current files of this repository. The labels are kept as written,
+because many of them are written into the built data files or are in files whose hashes
+are recorded. The final paper describes the decisions that these records hold.
+
 ## Requirements and dependencies
 
 **To run the dashboard and replay (any computer):**

@@ -109,7 +109,10 @@ def _real_world_report(snapshot: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Synthetic sovereign-country trading demo")
+    parser = argparse.ArgumentParser(
+        description="Sovereign Agents: a monthly trade simulation of four countries, "
+        "each played by a language model"
+    )
     parser.add_argument(
         "--live", action="store_true", help="Compatibility flag; live mode is the default"
     )
